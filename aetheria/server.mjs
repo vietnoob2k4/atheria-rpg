@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Game, freshPlayer, maxHp, maxMp, SKILLS } from './dist/src/engine.js';
-import { makeEnemies } from './dist/src/world.js';
+import { makeEnemies, WORLD } from './dist/src/world.js';
 import { makeGuards, updateGuards } from './dist/src/guards.js';
 import { createStore, PublicError, newToken, restoreCharacter } from './lib/store.mjs';
 
@@ -101,7 +101,7 @@ export function createGameServer({store, env=process.env}) {
   function input(s,data) {
     s.game.keys=new Set((Array.isArray(data.keys)?data.keys:[]).filter(k=>allowedKeys.has(k)).slice(0,4));
     s.inputAt=Date.now();
-    if(data.target && Number.isFinite(data.target.x) && Number.isFinite(data.target.y)) s.game.target={x:Math.max(25,Math.min(1415,data.target.x)),y:Math.max(40,Math.min(1015,data.target.y))};
+    if(data.target && Number.isFinite(data.target.x) && Number.isFinite(data.target.y)) s.game.target={x:Math.max(25,Math.min(1415,data.target.x)),y:Math.max(40,Math.min(WORLD.height-25,data.target.y))};
     if(data.cancel) s.game.target=null;
   }
   function transact(s,action,data={}) {

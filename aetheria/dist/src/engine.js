@@ -264,11 +264,13 @@ export class Game {
   rewardKill(e) {
     if(e.dead) return;
     const p=this.p;
-    e.dead = e.raider ? 45 : 12;
-    p.gold += e.type === 'slime' ? 8 : 18;
-    this.gainXp(e.type === 'slime' ? 24 : 45);
+    e.dead = e.boss ? 180 : e.raider ? 45 : 12;
+    const gold = e.boss ? 500 : e.type === 'slime' ? 8 : 18;
+    p.gold += gold;
+    this.gainXp(e.boss ? 1200 : e.type === 'slime' ? 24 : 45);
     if (e.type === 'slime' && p.quest === 1) p.kills++;
-    this.emit('log', `Hạ ${e.type === 'slime' ? 'Slime xanh' : 'Sói rừng'} · +${e.type === 'slime' ? 8 : 18} vàng`);
+    if (e.boss) this.emit('toast', `Bạn đã hạ ${e.name}! +${gold} vàng · +1200 EXP`);
+    else this.emit('log', `Hạ ${e.type === 'slime' ? 'Slime xanh' : 'Sói rừng'} · +${gold} vàng`);
     if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
   }
   hireCompanion() {
@@ -432,6 +434,50 @@ export class Game {
     }
     this.effects = this.effects.filter(f => f.life > 0);
   }
+  // The dragon only fights inside its cave, telegraphs a fire cone, then resets when nobody is near.
+  bossPlan(e, dt, p, distance) {
+    e.breathCd = Math.max(0, (e.breathCd || 0) - dt);
+    e.fire = Math.max(0, (e.fire || 0) - dt);
+    const engaged = p.y > 1200 && distance < 520 && p.hp > 0;
+    if (!engaged) {
+      e.breathWind = 0;
+      e.hp = Math.min(e.maxHp, e.hp + 40 * dt);
+      return { tx: e.homeX, ty: e.homeY };
+    }
+    if (e.breathWind > 0) {
+      e.breathWind -= dt;
+      if (e.breathWind <= 0) {
+        e.fire = .7;
+        const dx = p.x - e.x, dy = p.y - (e.y - 40);
+        const diff = Math.abs(Math.atan2(dy, dx) - e.aim);
+        if (Math.hypot(dx, dy) <= 340 && Math.min(diff, Math.PI * 2 - diff) < .32 && this.invulnerable <= 0) {
+          const damage = Math.max(1, 38 - (p.armor || 0) * 2);
+          p.hp -= damage;
+          this.invulnerable = .45;
+          this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#ffb36b', life: .9 });
+          if (p.hp <= 0) this.defeatPlayer();
+        }
+      }
+      return { tx: e.x, ty: e.y };
+    }
+    e.face = p.x >= e.x ? 1 : -1;
+    if (e.breathCd <= 0 && distance < 340) {
+      e.breathWind = 1.1;
+      e.breathCd = 6.5;
+      e.aim = Math.atan2(p.y - (e.y - 40), p.x - e.x);
+      return { tx: e.x, ty: e.y };
+    }
+    return distance > 60 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
+  }
+  defeatPlayer() {
+    const p = this.p;
+    p.hp = maxHp(p);
+    p.x = WORLD.spawn.x;
+    p.y = WORLD.spawn.y;
+    p.gold = Math.max(0, p.gold - 10);
+    this.target = null;
+    this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
+  }
   updateCombatAI(dt, enemies = this.enemies) {
     const p = this.p;
     for (const e of enemies) {
@@ -444,6 +490,9 @@ export class Game {
           e.dead = 0;
           e.hp = e.maxHp;
           e.guardKill = false;
+          e.breathWind = 0;
+          e.fire = 0;
+          e.breathCd = 4;
           e.slow = 0;
           e.stun = 0;
           e.x = e.homeX;
@@ -451,6 +500,7 @@ export class Game {
         }
         continue;
       }
+      if (e.boss) e.stun = 0;
       if(e.stun>0) continue;
       const distance = Math.hypot(e.x - p.x, e.y - p.y);
       let tx = e.homeX + Math.sin(this.time * .5 + e.phase) * 35,
@@ -463,9 +513,10 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
+      if (e.boss) ({ tx, ty } = this.bossPlan(e, dt, p, distance));
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
-        const speed = (e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
+        const speed = (e.type === 'dragon' ? 52 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
         const nx = e.x + (tx - e.x) / d * dt * speed,
           ny = e.y + (ty - e.y) / d * dt * speed;
         if (!blocked(nx, ny)) {
@@ -474,8 +525,8 @@ export class Game {
         }
       }
       e.attackTimer -= dt;
-      if (distance < 31 && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2);
+      if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
+        const damage = Math.max(1, (e.type === 'dragon' ? 30 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2);
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;

@@ -302,9 +302,9 @@ function panel(type) {
       toast('Đã cập nhật tên hiệp sĩ.');
     };
   } else if (type === 'map') {
-    open(`<div class="eyebrow">BẢN ĐỒ THẾ GIỚI</div><h2>Thung lũng Ánh Dương</h2><canvas id="large-map" width="720" height="520" style="width:100%;image-rendering:pixelated;border:1px solid #65765b"></canvas><p>Chấm vàng: vị trí của bạn. Làng ở bờ tây, Slime và Sói ở bờ đông. Cầu gỗ ở giữa bản đồ.</p>`);
+    open(`<div class="eyebrow">BẢN ĐỒ THẾ GIỚI</div><h2>Thung lũng Ánh Dương</h2><canvas id="large-map" width="720" height="780" style="width:100%;image-rendering:pixelated;border:1px solid #65765b"></canvas><p>Chấm vàng: vị trí của bạn. Làng ở bờ tây, Slime và Sói ở bờ đông. Cầu gỗ ở giữa bản đồ. Hang Rồng nằm ở cực nam, theo con đường mòn từ làng đi xuống.</p>`);
     const c = $('large-map').getContext('2d');
-    c.drawImage(renderer.terrain, 0, 0, 720, 520);
+    c.drawImage(renderer.terrain, 0, 0, 720, 780);
     c.fillStyle = '#fff3a1';
     c.beginPath();
     c.arc(p.x / 2, p.y / 2, 6, 0, 7);
