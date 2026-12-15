@@ -1,5 +1,6 @@
 import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
 import { weaponId, WEAPONS } from './weapons.js';
+import { daylight, worldSeconds } from './daylight.js';
 import { SKILLS } from './engine.js';
 import { WORLD, TREES, NPCS, hash, riverX } from './world.js';
 const C = {
@@ -436,7 +437,24 @@ export class Renderer {
     vignette.addColorStop(1, '#071e2255');
     c.fillStyle = vignette;
     c.fillRect(0, 0, w, h);
+    this.drawDaylight(c,game,w,h);
     this.drawMini(game);
+  }
+  drawDaylight(c,game,w,h) {
+    const sky=daylight(worldSeconds(game)), darkness=sky.nightAmount;
+    if(darkness<=0) return;
+    c.save();
+    c.fillStyle=`rgba(12,20,57,${darkness*.46})`;c.fillRect(0,0,w,h);
+    // Village lamps and a small pool of light keep paths and characters readable.
+    c.globalCompositeOperation='screen';
+    const lights=[[game.p.x,game.p.y-20,100,'172,203,240'],[300,365,115,'255,191,103'],[525,330,100,'255,202,119'],[725,505,65,'255,212,128'],[865,505,65,'255,212,128']];
+    for(const [wx,wy,rgbRadius,color] of lights) {
+      const x=wx-Math.floor(this.cam.x),y=wy-Math.floor(this.cam.y);
+      const glow=c.createRadialGradient(x,y,3,x,y,rgbRadius);
+      glow.addColorStop(0,`rgba(${color},${darkness*.25})`);glow.addColorStop(1,`rgba(${color},0)`);
+      c.fillStyle=glow;c.fillRect(x-rgbRadius,y-rgbRadius,rgbRadius*2,rgbRadius*2);
+    }
+    c.restore();
   }
   drawWeaponEffect(c,v,t) {
     const weapon=WEAPONS[v.weapon];

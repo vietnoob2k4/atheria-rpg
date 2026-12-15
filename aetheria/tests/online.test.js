@@ -269,3 +269,17 @@ test('server validates healer hire, heals authoritatively and broadcasts both al
    await sleep(90);live.game.p.gold=100;await request(app.origin,'action',{action:'hire-healer'},a.cookie);assert.equal(live.game.p.gold,100);
  } finally {await app.close();}
 });
+
+test('new arrivals share the room daylight clock independently of character simulation',async()=>{
+ const app=await start(await createStore({}));
+ try {
+  const a=await request(app.origin,'join',{name:'Người đến trước'});await sleep(120);
+  const b=await request(app.origin,'join',{name:'Người đến sau'});
+  const live=app.sessions.get(a.cookie.split('=')[1]);live.game.time=9999;
+  const state=await request(app.origin,'state',null,a.cookie);
+  assert.ok(state.data.worldTime>=.1);assert.ok(Math.abs(state.data.worldTime-b.data.worldTime)<.1);
+  assert.ok(state.data.time>9000);assert.ok(state.data.worldTime<10);
+  const socket=await connect(app.origin,b.cookie);
+  const tick=await socket.next(m=>m.type==='state');assert.ok(tick.state.worldTime>=b.data.worldTime);
+ } finally {await app.close();}
+});

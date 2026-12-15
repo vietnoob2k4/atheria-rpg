@@ -27,6 +27,7 @@ export class Network {
     this.game.effects=state.effects;this.game.vfx=state.vfx || [];this.game.walking=state.walking;
     this.game.devCheats=state.devCheats===true;
     this.game.companions=state.companions || [];
+    this.game.worldTime=Number.isFinite(state.worldTime)?state.worldTime:0;
     this.game.snapshotAt=performance.now();
     this.account=state.account;this.persistence=state.persistence;
     for(const e of state.events) this.game.emit(e.type,e.text);

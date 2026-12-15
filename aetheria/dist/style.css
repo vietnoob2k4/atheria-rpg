@@ -1038,3 +1038,5 @@ dialog.arsenal-modal { width:min(820px,94vw); max-height:86vh; overflow-y:auto; 
 
 .dev-status { margin-top:8px; color:#ffe58f; font-size:11px; border-left:2px solid #edc268; padding:6px 10px; background:#a4792320; }
 .dev-status[hidden] { display:none; }
+.day.night>span { color:#b9cafa; }
+.day.night small { color:#bac9e4; }

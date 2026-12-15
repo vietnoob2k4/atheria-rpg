@@ -79,6 +79,8 @@ export class Game {
       ...Object.fromEntries(Object.keys(SKILLS).map(key => [key, 0]))
     };
     this.time = 0;
+    this.worldStarted = performance.now();
+    this.worldTime = 0;
     this.attackAnim = 0;
     this.invulnerable = 0;
     this.walking = false;
@@ -308,6 +310,7 @@ export class Game {
     }
   }
   update(dt, simulateEnemies = true) {
+    this.worldTime = (performance.now()-this.worldStarted)/1000;
     if (this.paused) return;
     dt = Math.min(dt, .05);
     this.time += dt;

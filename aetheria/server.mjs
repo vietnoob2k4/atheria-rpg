@@ -23,6 +23,7 @@ async function body(req) {
 export function createGameServer({store, env=process.env}) {
   const sessions = new Map(), accounts = new Map(), loading = new Map(), authAttempts = new Map();
   const enemies = makeEnemies();
+  const worldStarted=performance.now();
   const secure = env.COOKIE_SECURE === 'true' || env.NODE_ENV === 'production';
   const capacity = 20;
   const devCheatsAllowed=env.NODE_ENV!=='production' && env.DEV_CHEATS!=='false';
@@ -86,7 +87,7 @@ export function createGameServer({store, env=process.env}) {
   function snapshot(s) {
     const g=s.game;
     const active=[...sessions.values()].filter(p=>Date.now()-p.seen<30000);
-    return {player:g.p, enemies, cool:g.cool, time:g.time, devCheats:g.devCheats,
+    return {player:g.p, enemies, cool:g.cool, time:g.time, worldTime:(performance.now()-worldStarted)/1000, devCheats:g.devCheats,
       players:active.filter(p=>p!==s).map(p=>({...p.game.p, id:p.accountId || p.publicId})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),

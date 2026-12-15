@@ -2,6 +2,7 @@ import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, attackDamage } from '.
 import { drawWeapon } from './weapon-art.js';
 import { Network } from './network.js';
 import { Game, readSave, maxHp, maxMp, nextXp, SKILLS } from './engine.js';
+import { daylight, worldSeconds } from './daylight.js';
 import { Renderer } from './render.js';
 const $ = id => document.getElementById(id),
   modal = $('modal'),
@@ -282,6 +283,11 @@ function panel(type) {
   if ($('guide-close')) $('guide-close').onclick = close;
 }
 function sync() {
+  const sky=daylight(worldSeconds(game));
+  $('day-icon').textContent=sky.night?'☾':'☀';
+  $('day-label').textContent=`Ngày ${String(sky.day).padStart(2,'0')}`;
+  $('day-detail').textContent=`${sky.label} · ${sky.countdown} đến ${sky.night?'ngày':'đêm'}`;
+  $('world-day').classList.toggle('night',sky.night);
   $('save-status').textContent = network.persistence?.error ? 'Chưa lưu được lên DB · đang thử lại' : network.account ? 'Nhân vật được lưu trên DB online' : network.managed ? 'Chơi khách · chưa lưu lên DB' : 'Lưu trên trình duyệt';
   const p = game.p;
   const weapon=equippedWeapon(p);

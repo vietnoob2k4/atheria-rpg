@@ -168,3 +168,7 @@ Bình đứng tại (640, 610), phía đông nam làng, gần cầu. Đến gầ
 Bình mặc quân phục xanh, đội mũ cối và cầm AK. Đồng đội tự tìm đường theo chủ qua cầu, bắn quái nhìn thấy trong 13 m, gây 12 sát thương mỗi 0,45 giây. Vàng, EXP và tiến độ nhiệm vụ từ quái bị hạ được tính cho chủ. Đồng đội không chiếm ô vũ khí của nhân vật và được đồng bộ cho người chơi khác trong phòng.
 
 Linh — nữ pháp sư mặc áo tím, tóc dài, cầm trượng pha lê — đứng tại (520, 710), phía nam làng. Nhấn **E** gần cô ấy để thuê với **100 vàng**. Linh tự đi theo và hồi **25 HP mỗi 3 giây** khi chủ mất máu, trong tầm **9 m** và có đường nhìn thông thoáng. Không hồi vượt HP tối đa. Có thể thuê đồng thời cả Linh và Bình; cả hai được lưu cùng nhân vật và đồng bộ online.
+
+### Chu kỳ ngày đêm
+
+Ban ngày kéo dài **10 phút thực**, ban đêm **10 phút**, tổng một chu kỳ **20 phút**. Ánh sáng chuyển dần trong 30 giây hoàng hôn/bình minh; ban đêm có ánh sáng ở nhân vật, nhà và cầu. Thanh trên bản đồ hiển thị ngày hiện tại và thời gian đến lần đổi tiếp theo. Online dùng chung đồng hồ của phòng nên người vào sau vẫn thấy cùng ngày/đêm. Đồng hồ tiếp tục khi mở hộp thoại. Phòng bắt đầu ở ngày 1 khi server khởi động; bản chơi đơn bắt đầu ở ngày 1 khi tải trang.
