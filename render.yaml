@@ -18,5 +18,5 @@ services:
         value: "true"
       - key: DATABASE_URL
         sync: false
-      - key: PUBLIC_ORIGIN
-        sync: false
+      - key: DEV_CHEATS
+        value: "false"

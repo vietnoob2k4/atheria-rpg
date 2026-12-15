@@ -283,3 +283,57 @@ test('new arrivals share the room daylight clock independently of character simu
   const tick=await socket.next(m=>m.type==='state');assert.ok(tick.state.worldTime>=b.data.worldTime);
  } finally {await app.close();}
 });
+
+test('LAN accounts change password securely, preserve progress and share a real room',async()=>{
+ const db=new PGlite();
+ const pool={query:(sql,params)=>params?db.query(sql,params):sql.includes(';')?db.exec(sql).then(r=>r.at(-1)):db.query(sql),end:async()=>{}};
+ const store=new PostgresStore(pool);await store.init();
+ const app=await start(store,{DEV_CHEATS:'false'});
+ try {
+   const config=await request(app.origin,'config');assert.equal(config.data.persistent,true);assert.equal(config.data.devCheats,false);assert.ok(Array.isArray(config.data.lanUrls));
+   const a=await request(app.origin,'auth/register',{username:'lan_player_a',password:'initial-password-123'});
+   const b=await request(app.origin,'auth/register',{username:'lan_player_b',password:'initial-password-456'});
+   assert.equal(a.status,200);assert.equal(b.status,200);
+   assert.doesNotMatch(a.raw.headers.get('set-cookie'),/; Secure/,'LAN HTTP must accept session cookies');
+   const observer=await connect(app.origin,b.cookie),client=await connect(app.origin,a.cookie);
+   client.send({type:'chat',text:'Bạn chơi LAN đây!',id:501});await client.next(m=>m.type==='ack' && m.id===501);
+   const shared=await observer.next(m=>m.type==='state' && m.state.events.some(e=>e.text.includes('Bạn chơi LAN đây!')));
+   assert.equal(shared.state.room.online,2);assert.equal(shared.state.room.capacity,20);
+   assert.ok(shared.state.players.some(p=>p.name==='lan_player_a'));
+   const live=app.sessions.get(a.cookie.split('=')[1]);live.game.p.gold=147;
+   assert.equal((await request(app.origin,'auth/password',{currentPassword:'wrong-password',newPassword:'updated-password-123'},a.cookie)).status,401);
+   assert.equal((await request(app.origin,'auth/password',{currentPassword:'initial-password-123',newPassword:'short'},a.cookie)).status,400);
+   assert.equal((await request(app.origin,'auth/password',{currentPassword:'initial-password-123',newPassword:'updated-password-123'},a.cookie,{Origin:'http://foreign.invalid'})).status,403);
+   const changed=await request(app.origin,'auth/password',{currentPassword:'initial-password-123',newPassword:'updated-password-123'},a.cookie);
+   assert.equal(changed.status,200);
+   assert.equal((await request(app.origin,'auth/login',{username:'lan_player_a',password:'initial-password-123'})).status,401);
+   const login=await request(app.origin,'auth/login',{username:'lan_player_a',password:'updated-password-123'});
+   assert.equal(login.status,200);assert.equal(login.data.player.gold,147);
+   assert.equal((await request(app.origin,'state',null,a.cookie)).status,401);
+   const guest=await request(app.origin,'join',{name:'Khách'});
+   assert.equal((await request(app.origin,'auth/password',{currentPassword:'initial-password-456',newPassword:'updated-password-456'},guest.cookie)).status,401);
+ } finally {await app.close();await db.close();}
+});
+
+test('public hosting advertises its shared HTTPS URL and provides preconfigured clients',async()=>{
+ const app=await start(await createStore({}),{NODE_ENV:'production',RENDER_EXTERNAL_URL:'https://aetheria.example.com'});
+ try {
+  const config=await request(app.origin,'config');assert.equal(config.data.publicUrl,'https://aetheria.example.com');assert.deepEqual(config.data.lanUrls,[]);assert.equal(config.data.devCheats,false);
+  const download=await fetch(app.origin+'/download/client.zip');assert.equal(download.status,200);assert.equal(download.headers.get('content-type'),'application/zip');
+  const archive=Buffer.from(await download.arrayBuffer());assert.equal(archive.readUInt32LE(0),0x04034b50);assert.ok(archive.includes(Buffer.from('https://aetheria.example.com')));
+  const joined=await request(app.origin,'join',{name:'Public player'},undefined,{Origin:'https://aetheria.example.com'});
+  assert.equal(joined.status,200);assert.match(joined.raw.headers.get('set-cookie'),/; Secure/);
+  assert.equal((await request(app.origin,'join',{},undefined,{Origin:'https://other.example.com'})).status,403);
+ } finally {await app.close();}
+ const local=await start(await createStore({}));
+ try {assert.equal((await fetch(local.origin+'/download/client.zip')).status,503);} finally {await local.close();}
+});
+test('shared hosting proxy permits different accounts but rate-limits repeated account guesses',async()=>{
+ const store={persistent:true,async login(){throw Object.assign(Error('Wrong password'),{status:401});},async close(){},async health(){}};
+ const app=await start(store);
+ try {
+  for(let i=0;i<12;i++) assert.equal((await request(app.origin,'auth/login',{username:`user_${i}`,password:'wrong-password'})).status,401);
+  for(let i=0;i<10;i++) assert.equal((await request(app.origin,'auth/login',{username:'target_user',password:'wrong-password'})).status,401);
+  assert.equal((await request(app.origin,'auth/login',{username:'TARGET_USER',password:'wrong-password'})).status,429);
+ } finally {await app.close();}
+});

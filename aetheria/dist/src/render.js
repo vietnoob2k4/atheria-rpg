@@ -696,7 +696,16 @@ export class Renderer {
     })), {
       y: p.y,
       draw: () => {
-        if (game.invulnerable > 0 && Math.floor(game.time * 20) % 2) return;
+        // Damage feedback must never hide the character on alternating frames.
+        if (game.invulnerable > 0) {
+          c.save();
+          c.strokeStyle = '#ffd7a6';
+          c.lineWidth = 2;
+          c.beginPath();
+          c.ellipse(p.x, p.y - 2, 20, 8, 0, 0, Math.PI * 2);
+          c.stroke();
+          c.restore();
+        }
         this.person(c, p.x, p.y, '#81b5bc', game.walking ? game.time : 0, p.facing, true, weaponId(p));
         c.font = '9px sans-serif';
         c.textAlign = 'center';

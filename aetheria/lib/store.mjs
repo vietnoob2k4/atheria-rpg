@@ -57,6 +57,15 @@ export class PostgresStore {
     if (!account || expected.length !== derived.length || !timingSafeEqual(expected, derived)) throw new PublicError(401, 'Sai tài khoản hoặc mật khẩu.');
     return account;
   }
+  async changePassword(username,currentPassword,newPassword,token) {
+    credentials(username,newPassword);
+    const account=await this.login(username,currentPassword);
+    const salt=randomBytes(16).toString('hex');
+    const derived=await scrypt(newPassword,salt,64);
+    const result=await this.pool.query('UPDATE aetheria.accounts SET password_hash=$2, updated_at=NOW() WHERE id=$1 AND password_hash=$3 AND session_hash=$4 RETURNING id',
+      [account.id,`${salt}:${derived.toString('hex')}`,account.password_hash,tokenHash(token)]);
+    if(!result.rows.length) throw new PublicError(409,'Phiên đăng nhập đã thay đổi. Vui lòng đăng nhập lại.');
+  }
   async issueSession(accountId, token) {
     await this.pool.query("UPDATE aetheria.accounts SET session_hash=$2, session_expires=NOW()+INTERVAL '7 days' WHERE id=$1", [accountId, tokenHash(token)]);
   }

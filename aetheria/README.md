@@ -172,3 +172,21 @@ Linh — nữ pháp sư mặc áo tím, tóc dài, cầm trượng pha lê — �
 ### Chu kỳ ngày đêm
 
 Ban ngày kéo dài **10 phút thực**, ban đêm **10 phút**, tổng một chu kỳ **20 phút**. Ánh sáng chuyển dần trong 30 giây hoàng hôn/bình minh; ban đêm có ánh sáng ở nhân vật, nhà và cầu. Thanh trên bản đồ hiển thị ngày hiện tại và thời gian đến lần đổi tiếp theo. Online dùng chung đồng hồ của phòng nên người vào sau vẫn thấy cùng ngày/đêm. Đồng hồ tiếp tục khi mở hộp thoại. Phòng bắt đầu ở ngày 1 khi server khởi động; bản chơi đơn bắt đầu ở ngày 1 khi tải trang.
+
+## Chơi thật trong Wi-Fi/LAN bằng tài khoản
+
+1. Trên **một máy chủ**, chạy `./run-lan.sh` từ thư mục gốc trên Ubuntu, hoặc mở `run-lan.bat` trên Windows. Cần `.env` có `DATABASE_URL` thật; tại máy hiện tại Neon đã được cấu hình. Script LAN bắt buộc database, tắt cheat phát triển và in link LAN, ví dụ `http://192.168.1.80:4173`. Nếu cổng bận, dừng đúng phiên game cũ hoặc đặt biến môi trường `PORT` sang cổng khác; script LAN không tự tắt ứng dụng đang chiếm cổng.
+2. Những người chơi khác **không cần cài Node.js hay lấy file `.env`**. Chỉ kết nối cùng mạng và mở link LAN trên trình duyệt. Không dùng `localhost` trên máy bạn bè vì đó là chính máy họ.
+3. Chọn **Tạo tài khoản**, nhập tên 3–24 chữ/số/gạch dưới, mật khẩu tối thiểu 10 ký tự và nhập lại mật khẩu. Tài khoản mới có nhân vật mới. Chọn **Đăng nhập** để tải lại nhân vật đã lưu trên Neon. Có thể tiếp tục chơi khách nhưng khách không lưu lên DB.
+4. Nút **Phòng online** hiển thị link để sao chép, số người và tên/cấp các nhân vật trong phòng. Người chơi thấy nhau, đánh quái và trò chuyện qua WebSocket cùng server. Mỗi tài khoản chỉ có một phiên điều khiển; dùng tài khoản riêng cho từng người.
+5. Trong **Tài khoản → Đổi mật khẩu**, nhập mật khẩu hiện tại và xác nhận mật khẩu mới. Mật khẩu chỉ lưu dưới dạng băm scrypt, không lưu trong localStorage. Chưa có phục hồi mật khẩu qua email.
+
+Máy chủ cần luôn chạy; cần Internet trên máy chủ để kết nối Neon. Link LAN dùng HTTP nên chỉ dùng trong mạng riêng đáng tin cậy, không mở cổng này ra Internet; triển khai Internet dùng HTTPS và cấu hình production như mục trên. Cho phép Node.js/cổng TCP game qua tường lửa mạng riêng nếu cần; tắt cách ly thiết bị (AP/client isolation) hoặc chuyển sang cùng mạng chính nếu Wi-Fi khách chặn kết nối. Không cần mở cổng PostgreSQL hay chuyển tiếp cổng router để chơi LAN.
+
+## Bản tải về cho người chơi ở các mạng khác nhau
+
+Các máy người chơi mở **cùng URL HTTPS công khai**. Không chạy một server riêng ở mỗi máy. `../play-online.sh`, `../play-online.bat` hoặc `client/index.html` mở launcher Internet; không yêu cầu Node.js trên máy người chơi. Khi đã có URL, tạo bản ZIP cấu hình sẵn bằng `npm run client:build -- --url https://ten-mien-game-cua-ban`. Không truyền chuỗi DB vào lệnh này. ZIP chỉ chứa 6 file launcher trong `client/`; không chứa `.env`, mã backend, bản lưu hoặc thông tin tài khoản.
+
+Trên server công khai, **Phòng online** hiển thị link Internet và nút tải ZIP `/download/client.zip`; ZIP tự gắn đúng URL phòng. Trên localhost/LAN chưa có cấu hình HTTPS công khai, endpoint tải trả lỗi rõ ràng và không tạo một địa chỉ Internet giả. Launcher chấp nhận HTTPS origin, chặn localhost/IP LAN/URL chứa thông tin đăng nhập và nhắc khi thiết bị đang offline. Tài khoản được nhập trực tiếp trên website game, không nhập trong launcher.
+
+Render tự cấp biến [`RENDER_EXTERNAL_URL`](https://render.com/docs/environment-variables), được server dùng cho kiểm tra Origin và link phòng khi `PUBLIC_ORIGIN` chưa được đặt. [Web Service hỗ trợ WebSocket/WSS](https://render.com/docs/websocket); giữ một instance vì thế giới đang được mô phỏng trong RAM. DB Neon không tự thay thế server game. Muốn domain riêng, đặt `PUBLIC_ORIGIN` trùng đúng origin HTTPS. Cấu hình production tự chặn cheat, bắt buộc DB và dùng cookie Secure.

@@ -93,38 +93,74 @@ let nextAutoAttack=0, heldAttack=false;
 game.action = type => { if (game.paused || (type==='attack' && performance.now()<nextAutoAttack)) return; if(type==='attack') nextAutoAttack=performance.now()+equippedWeapon(game.p).cooldown*1000; return network.managed ? network.send(type) : localAction(type); };
 game.acceptQuest = () => network.managed ? network.send('quest') : localQuest();
 game.save = store => network.managed ? true : localSave(store);
-network.connect();
-function accountPanel() {
+network.connect().then(()=>{if(network.config?.persistent && !network.account && !modal.open) accountPanel();});
+function accountPanel(mode='login') {
   if (network.account) {
-    open(`<div class="eyebrow">TÀI KHOẢN ONLINE</div><h2>Hiệp sĩ của bạn</h2><p id="account-name"></p><p>Nhân vật tự lưu mỗi 5 giây, sau thao tác chiến đấu và khi ngắt kết nối. Đăng nhập cùng tài khoản để tiếp tục trên thiết bị khác. Mỗi tài khoản điều khiển một phiên chơi.</p><p id="account-save"></p><button class="primary" id="logout-account">Lưu và đăng xuất</button><p id="auth-message" role="status"></p>`);
-    $('account-name').textContent = network.account.username;
-    $('account-save').textContent = network.persistence?.savedAt ? `Lưu gần nhất: ${new Date(network.persistence.savedAt).toLocaleTimeString('vi-VN')}` : 'Đang chờ lần lưu đầu tiên.';
+    open(`<div class="eyebrow">TÀI KHOẢN ONLINE</div><h2>Hiệp sĩ của bạn</h2><p id="account-name"></p><p>Nhân vật được lưu trên database online. Đăng nhập cùng tài khoản để tiếp tục; mỗi tài khoản điều khiển một nhân vật tại một thời điểm.</p><p id="account-save"></p><div class="auth-actions"><button class="primary" id="open-room">Xem phòng online</button><button class="primary" id="logout-account">Lưu và đăng xuất</button></div><details class="password-settings"><summary>Đổi mật khẩu</summary><form id="password-form"><label for="current-password">Mật khẩu hiện tại</label><input id="current-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required><label for="new-password">Mật khẩu mới</label><input id="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><label for="confirm-password">Nhập lại mật khẩu mới</label><input id="confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><button class="primary" id="change-password">Lưu mật khẩu mới</button><p id="password-message" role="status"></p></form></details><p id="auth-message" role="status"></p>`);
+    $('account-name').textContent = `Tài khoản: ${network.account.username}`;
+    $('account-save').textContent = network.persistence?.error?'Chưa lưu được dữ liệu — máy chủ đang thử lại.':network.persistence?.savedAt ? `Lưu gần nhất: ${new Date(network.persistence.savedAt).toLocaleTimeString('vi-VN')}` : 'Tự lưu mỗi 5 giây và sau thao tác trong game.';
+    $('open-room').onclick=roomPanel;
+    $('password-form').onsubmit=async event=>{
+      event.preventDefault();
+      if($('new-password').value!==$('confirm-password').value) {$('password-message').textContent='Mật khẩu nhập lại chưa khớp.';return;}
+      const form=$('password-form'),message=$('password-message'),submit=$('change-password');
+      submit.disabled=true;message.textContent='Đang đổi mật khẩu…';
+      try {
+        await network.http('auth/password',{currentPassword:$('current-password').value,newPassword:$('new-password').value});
+        form.reset();message.textContent='Đã đổi mật khẩu. Lần đăng nhập sau hãy dùng mật khẩu mới.';
+      } catch(error) {message.textContent=error.message;}
+      finally {submit.disabled=false;}
+    };
     $('logout-account').onclick = async () => {
       $('logout-account').disabled = true;
       try { await network.logout(); close(); toast('Đã lưu và đăng xuất. Bạn đang ở chế độ khách.'); }
-      catch(error) { $('auth-message').textContent=error.message; $('logout-account').disabled=false; }
+      catch(error) { if($('auth-message')) {$('auth-message').textContent=error.message;$('logout-account').disabled=false;} }
     };
     return;
   }
-  open(`<div class="eyebrow">LƯU NHÂN VẬT TRÊN ĐÁM MÂY</div><h2>Tiếp tục hành trình</h2><p>Đăng nhập để chơi cùng nhân vật trên nhiều thiết bị. Tài khoản mới bắt đầu với nhân vật mới; bản chơi đơn và chơi khách được tách riêng.</p><form id="auth-form"><label for="auth-user">Tên tài khoản</label><input id="auth-user" name="username" autocomplete="username" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required><label for="auth-password">Mật khẩu (ít nhất 10 ký tự)</label><input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required><div class="auth-actions"><button class="primary" type="submit" name="mode" value="login">Đăng nhập</button><button class="primary" type="submit" name="mode" value="register">Tạo tài khoản</button></div><p id="auth-message" role="status"></p></form>`);
-  const ready = network.config?.persistent;
-  if (!ready) $('auth-message').textContent = 'Đăng nhập chưa khả dụng trên máy chủ này. Bạn vẫn có thể chơi khách.';
+  const register=mode==='register',ready=network.config?.persistent;
+  open(`<div class="eyebrow">AETHERIA · TÀI KHOẢN ONLINE</div><h2>${register?'Tạo hiệp sĩ mới':'Đăng nhập vào thế giới'}</h2><div class="auth-tabs"><button id="auth-login" class="${register?'':'selected'}">Đăng nhập</button><button id="auth-register" class="${register?'selected':''}">Tạo tài khoản</button></div><p>${register?'Tài khoản mới bắt đầu với nhân vật mới. Nhân vật chơi khách không chuyển sang tài khoản.':'Nhân vật, trang bị và đồng đội của bạn sẽ được tải từ database online.'}</p><form id="auth-form"><label for="auth-user">Tên tài khoản</label><input id="auth-user" name="username" autocomplete="username" placeholder="3–24 chữ, số hoặc dấu gạch dưới" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required autocapitalize="none" spellcheck="false"><label for="auth-password">Mật khẩu (ít nhất 10 ký tự)</label><input id="auth-password" name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="10" maxlength="128" required>${register?'<label for="auth-confirm">Nhập lại mật khẩu</label><input id="auth-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>':''}<button class="primary auth-submit" type="submit" ${ready?'':'disabled'}>${register?'Tạo tài khoản và vào game':'Đăng nhập và vào game'}</button><p id="auth-message" role="status"></p></form><button class="text-button" id="play-guest">${network.managed?'Tiếp tục chơi khách (không lưu DB)':'Tiếp tục chơi đơn'}</button>`);
+  $('auth-login').onclick=()=>accountPanel('login');$('auth-register').onclick=()=>accountPanel('register');
+  $('play-guest').onclick=close;
+  if (!ready) $('auth-message').textContent = network.managed?'Máy chủ chưa kết nối database. Chạy run-lan.sh hoặc run-lan.bat trên máy chủ để bật tài khoản.':'Đang mở bản chơi đơn. Hãy mở địa chỉ LAN do máy chủ hiển thị để đăng nhập và chơi cùng nhau.';
   $('auth-form').onsubmit = async event => {
     event.preventDefault();
     if (!ready) return;
-    const mode=event.submitter?.value || 'login';
-    const buttons=[...$('auth-form').querySelectorAll('button')];
-    buttons.forEach(button=>button.disabled=true);
+    if(register && $('auth-password').value!==$('auth-confirm').value) {$('auth-message').textContent='Mật khẩu nhập lại chưa khớp.';return;}
+    const button=$('auth-form').querySelector('button');button.disabled=true;
     $('auth-message').textContent='Đang kết nối tài khoản…';
     try {
-      await network.authenticate(mode,$('auth-user').value,$('auth-password').value);
-      close();toast(mode==='register'?'Đã tạo tài khoản và nhân vật mới.':'Đã tải nhân vật từ DB online.');
+      await network.authenticate(register?'register':'login',$('auth-user').value.trim(),$('auth-password').value);
+      close();toast(register?'Đã tạo tài khoản. Nhân vật sẽ được lưu online.':'Đã tải nhân vật từ database online.');
     } catch(error) {
-      $('auth-password').value='';$('auth-message').textContent=error.message;
-      buttons.forEach(button=>button.disabled=false);
+      if($('auth-message')) {$('auth-password').value='';$('auth-message').textContent=error.message;button.disabled=false;}
     }
   };
 }
+function updateRoomPanel() {
+  if(!$('room-players')) return;
+  $('room-state').textContent=network.online?`Đã kết nối thời gian thực · ${network.room?.online || 1}/${network.room?.capacity || 20} người trong phòng`:network.managed?'Đang kết nối lại với máy chủ…':'Chưa kết nối máy chủ online.';
+  const list=$('room-players');list.replaceChildren();
+  if(network.online) for(const p of [{...game.p,self:true},...(game.others || [])]) {
+    const row=document.createElement('li');row.textContent=`${p.self?'● Bạn: ':''}${p.name} · Cấp ${p.level}`;list.append(row);
+  }
+}
+function roomPanel() {
+  const internet=!!network.config?.publicUrl;
+  open(`<div class="eyebrow">CHƠI CÙNG BẠN BÈ</div><h2>Phòng online · ${internet?'Internet':'Wi-Fi/LAN'}</h2><p id="room-state" role="status"></p><p>${internet?'Mọi người có thể dùng các mạng khác nhau; chỉ cần Internet và cùng địa chỉ bên dưới.':'Mọi người dùng cùng Wi-Fi/LAN và mở cùng địa chỉ bên dưới.'} Mỗi người đăng ký một tài khoản riêng để lưu nhân vật.</p><label for="room-link">Link vào phòng</label><select id="room-link" aria-label="Địa chỉ phòng online"></select><div class="auth-actions"><button class="primary" id="copy-room">Sao chép link</button><button class="primary" id="room-account">${network.account?'Quản lý tài khoản':'Đăng nhập / Tạo tài khoản'}</button></div><p id="room-message" role="status"></p><ul class="room-players" id="room-players"></ul>${internet?'<p><a class="primary" href="/download/client.zip" download>Tải bản chơi online · Windows / Ubuntu</a></p><p>Bản tải về dùng cùng server này. Không cần cài database hoặc mở cổng router.</p>':'<p>Máy chủ phải tiếp tục chạy. Nếu máy khác không mở được link, kiểm tra cùng mạng, tường lửa và chế độ cách ly thiết bị Wi-Fi.</p>'}`);
+  const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+  const links=network.managed?[...new Set([...(internet?[network.config.publicUrl]:local?[]:[location.origin]),...(network.config?.lanUrls || [])])]:[];
+  for(const link of links) {const option=document.createElement('option');option.value=link;option.textContent=link;$('room-link').append(option);}
+  if(!links.length) {$('copy-room').disabled=true;$('room-message').textContent='Trên máy chủ, chạy run-lan.sh (Ubuntu) hoặc run-lan.bat (Windows) để xem địa chỉ LAN.';}
+  $('copy-room').onclick=async()=>{
+    try {
+      if(!navigator.clipboard?.writeText) throw Error();
+      await navigator.clipboard.writeText($('room-link').value);$('room-message').textContent=internet?'Đã sao chép. Bạn bè ở mạng khác có thể mở link này.':'Đã sao chép. Gửi link này cho bạn bè cùng mạng.';
+    } catch { $('room-message').textContent=`Sao chép địa chỉ này: ${$('room-link').value}`; }
+  };
+  $('room-account').onclick=()=>accountPanel();updateRoomPanel();
+}
+$('room-button').onclick=roomPanel;
 $('account-button').onclick = accountPanel;
 function open(html) {
   modal.classList.remove('arsenal-modal');
@@ -313,6 +349,7 @@ function panel(type) {
   if ($('guide-close')) $('guide-close').onclick = close;
 }
 function sync() {
+  updateRoomPanel();
   const sky=daylight(worldSeconds(game));
   $('day-icon').textContent=sky.night?'☾':'☀';
   $('day-label').textContent=`Ngày ${String(sky.day).padStart(2,'0')}`;

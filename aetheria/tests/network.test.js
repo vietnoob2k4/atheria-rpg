@@ -51,3 +51,10 @@ test('intentional logout clears cloud identity before joining as guest',async()=
   assert.equal(network.online,true);
   assert.equal(network.changingIdentity,false);
 });
+
+test('damage protection indicator follows the authoritative snapshot and clears',()=>{
+ const game=new Game(),network=new Network(game,()=>{});
+ network.apply(state(game,{invulnerable:.45}));assert.equal(game.invulnerable,.45);
+ network.apply(state(game,{invulnerable:0}));assert.equal(game.invulnerable,0);
+ network.apply(state(game,{invulnerable:NaN}));assert.equal(game.invulnerable,0);
+});

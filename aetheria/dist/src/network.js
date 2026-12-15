@@ -24,12 +24,13 @@ export class Network {
     Object.assign(this.game.cool,state.cool);
     this.game.enemies=state.enemies;this.game.time=state.time;this.game.others=state.players;
     this.game.attackAnim=state.attackAnim;this.game.whirling=state.whirling;
+    this.game.invulnerable=Math.max(0,Number.isFinite(state.invulnerable)?state.invulnerable:0);
     this.game.effects=state.effects;this.game.vfx=state.vfx || [];this.game.walking=state.walking;
     this.game.devCheats=state.devCheats===true;
     this.game.companions=state.companions || [];this.game.guards=state.guards || [];
     this.game.worldTime=Number.isFinite(state.worldTime)?state.worldTime:0;
     this.game.snapshotAt=performance.now();
-    this.account=state.account;this.persistence=state.persistence;
+    this.account=state.account;this.persistence=state.persistence;this.room=state.room;
     for(const e of state.events) this.game.emit(e.type,e.text);
   }
   async connect() {

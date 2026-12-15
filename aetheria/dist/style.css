@@ -1040,3 +1040,14 @@ dialog.arsenal-modal { width:min(820px,94vw); max-height:86vh; overflow-y:auto; 
 .dev-status[hidden] { display:none; }
 .day.night>span { color:#b9cafa; }
 .day.night small { color:#bac9e4; }
+.auth-tabs { display:flex; gap:10px; margin:18px 0; }
+.auth-tabs button { flex:1; border:1px solid var(--line); padding:12px; border-radius:4px; }
+.auth-tabs button.selected { color:var(--gold); border-color:#c6ab70; background:#c6ab7018; }
+.auth-submit { width:100%; margin-top:18px; }
+.text-button { color:var(--muted); padding:12px 0; text-decoration:underline; }
+.password-settings { margin-top:22px; border-top:1px solid var(--line); padding-top:16px; }
+.password-settings summary { cursor:pointer; color:var(--gold); }
+.room-players { list-style:none; padding:0; max-height:220px; overflow:auto; }
+.room-players li { padding:10px; border-bottom:1px solid var(--line); color:#d5e1d3; font-size:12px; }
+#room-link { width:100%; padding:12px; margin:10px 0 18px; color:#e5d5ae; background:#14262e; border:1px solid var(--line); border-radius:4px; }
+#room-message,#password-message { color:#e3c58c; min-height:24px; }

@@ -4,6 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Game, freshPlayer, maxHp, maxMp, SKILLS } from './dist/src/engine.js';
+import { createClientArchive, publicGameUrl } from './lib/client-download.mjs';
+import { lanUrls } from './lib/lan.mjs';
 import { makeEnemies, WORLD } from './dist/src/world.js';
 import { makeGuards, updateGuards } from './dist/src/guards.js';
 import { createStore, PublicError, newToken, restoreCharacter } from './lib/store.mjs';
@@ -26,13 +28,14 @@ export function createGameServer({store, env=process.env}) {
   const enemies = makeEnemies();
   const guards = makeGuards();
   const worldStarted=performance.now();
+  const publicOrigin=env.PUBLIC_ORIGIN || env.RENDER_EXTERNAL_URL || '';
   const secure = env.COOKIE_SECURE === 'true' || env.NODE_ENV === 'production';
   const capacity = 20;
   const devCheatsAllowed=env.NODE_ENV!=='production' && env.DEV_CHEATS!=='false';
   let stopping = false;
   const cookie = (token, expired=false) => `aetheria=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${expired?0:604800}${secure?'; Secure':''}`;
   const tokenFor = req => /(?:^|;\s*)aetheria=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
-  const validOrigin = req => !req.headers.origin || req.headers.origin === (env.PUBLIC_ORIGIN || `${secure?'https':'http'}://${req.headers.host}`);
+  const validOrigin = req => !req.headers.origin || req.headers.origin === (publicOrigin || `${secure?'https':'http'}://${req.headers.host}`);
   function createSession(token, account, name) {
     if (sessions.size >= capacity) throw new PublicError(503, 'Phòng đã đầy (20 người).');
     const events=[];
@@ -91,11 +94,12 @@ export function createGameServer({store, env=process.env}) {
     const active=[...sessions.values()].filter(p=>Date.now()-p.seen<30000);
     return {player:g.p, enemies, guards, cool:g.cool, time:g.time, worldTime:(performance.now()-worldStarted)/1000, devCheats:g.devCheats,
       players:active.filter(p=>p!==s).map(p=>({...p.game.p, id:p.accountId || p.publicId})),
-      events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling,
+      events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling, invulnerable:g.invulnerable,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
       companions:active.flatMap(p=>[['soldier',p.game.companion],['healer',p.game.healer]].filter(([,ally])=>ally).map(([kind,ally])=>({kind,x:ally.x,y:ally.y,facing:ally.facing,walking:ally.walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
       effects:g.effects, walking:g.walking,
       account:s.accountId?{username:s.username}:null,
+      room:{online:active.length,capacity},
       persistence:{enabled:!!s.accountId, savedAt:s.savedAt, error:s.saveError}};
   }
   function input(s,data) {
@@ -145,20 +149,29 @@ export function createGameServer({store, env=process.env}) {
     } else throw new PublicError(404,'Không có thao tác này.');
     await persist(s);
   }
-  function throttleAuth(req) {
-    const key=req.socket.remoteAddress;
-    let entry=authAttempts.get(key);
-    if(!entry || Date.now()>entry.until) {entry={count:0,until:Date.now()+60000}; authAttempts.set(key,entry);}
-    if(++entry.count>10) throw new PublicError(429,'Thử đăng nhập quá nhiều. Vui lòng đợi một phút.');
+  function throttleAuth(req,username) {
+    const ip=req.socket.remoteAddress;
+    // Hosting proxies can share an address: do not lock out the whole room
+    // after ten different people sign in. Keep the stricter account limit.
+    for(const [key,limit] of [[`ip:${ip}`,120],[`account:${ip}:${String(username).toLowerCase().slice(0,24)}`,10]]) {
+      let entry=authAttempts.get(key);
+      if(!entry || Date.now()>entry.until) {entry={count:0,until:Date.now()+60000};authAttempts.set(key,entry);}
+      if(++entry.count>limit) throw new PublicError(429,'Thử đăng nhập quá nhiều. Vui lòng đợi một phút.');
+    }
   }
   // Serialize login/session rotation for the same username.
   const authLocks=new Map();
+  async function accountLock(key,operation) {
+    const previous=authLocks.get(key) || Promise.resolve();
+    const task=previous.catch(()=>{}).then(operation);
+    authLocks.set(key,task);
+    try {return await task;} finally {if(authLocks.get(key)===task) authLocks.delete(key);}
+  }
   async function authenticate(req,data,register) {
     if(!store.persistent) throw new PublicError(503,'Chưa cấu hình database online. Hiện chỉ có chơi khách.');
-    throttleAuth(req);
+    throttleAuth(req,data.username);
     const key=String(data.username).toLowerCase();
-    const previous=authLocks.get(key) || Promise.resolve();
-    const task=previous.catch(()=>{}).then(async()=>{
+    return accountLock(key,async()=>{
       const account=await (register?store.register(data.username,data.password):store.login(data.username,data.password));
       const old=accounts.get(account.id);
       if(old) {await persist(old); account.character={...old.game.p}; account.revision=old.revision;}
@@ -174,8 +187,6 @@ export function createGameServer({store, env=process.env}) {
       s.seen=Date.now();
       return s;
     });
-    authLocks.set(key,task);
-    try {return await task;} finally {if(authLocks.get(key)===task) authLocks.delete(key);}
   }
   const server=http.createServer(async(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -183,10 +194,16 @@ export function createGameServer({store, env=process.env}) {
     try {
       if(stopping) throw new PublicError(503,'Máy chủ đang lưu dữ liệu và khởi động lại.');
       const pathname=new URL(req.url,'http://localhost').pathname;
+      if(pathname==='/download/client.zip' && ['GET','HEAD'].includes(req.method)) {
+        if(!secure || !publicOrigin) throw new PublicError(503,'Chưa cấu hình máy chủ HTTPS công khai để tải bản online.');
+        const archive=await createClientArchive(publicGameUrl(publicOrigin));
+        res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="aetheria-online-client.zip"','Content-Length':archive.length,'Cache-Control':'no-store'});
+        return res.end(req.method==='HEAD'?undefined:archive);
+      }
       if(pathname==='/healthz') {await store.health();return json(res,200,{ok:true,persistent:store.persistent});}
       if(pathname.startsWith('/api/')) {
         if(req.method==='POST' && !validOrigin(req)) throw new PublicError(403,'Origin refused');
-        if(pathname==='/api/config' && req.method==='GET') return json(res,200,{multiplayer:true,capacity,persistent:store.persistent,transport:'websocket',tickRate:20,devCheats:devCheatsAllowed});
+        if(pathname==='/api/config' && req.method==='GET') return json(res,200,{multiplayer:true,capacity,persistent:store.persistent,transport:'websocket',tickRate:20,devCheats:devCheatsAllowed,lanUrls:!secure && !publicOrigin?lanUrls(server.address().port):[],publicUrl:secure?publicOrigin:''});
         if(['/api/auth/register','/api/auth/login'].includes(pathname) && req.method==='POST') {
           const s=await authenticate(req,await body(req),pathname.endsWith('register'));
           return json(res,200,snapshot(s),{'Set-Cookie':cookie(s.token)});
@@ -204,6 +221,12 @@ export function createGameServer({store, env=process.env}) {
         if(pathname==='/api/auth/me' && req.method==='GET') return json(res,200,{account:s.accountId?{username:s.username}:null,persistent:store.persistent});
         if(req.method!=='POST') throw new PublicError(405,'Method not allowed');
         const data=await body(req);
+        if(pathname==='/api/auth/password') {
+          if(!s.accountId || !store.persistent) throw new PublicError(401,'Đăng nhập tài khoản để đổi mật khẩu.');
+          throttleAuth(req,s.username);
+          await accountLock(s.username,()=>store.changePassword(s.username,data.currentPassword,data.newPassword,s.token));
+          return json(res,200,{ok:true});
+        }
         if(pathname==='/api/auth/logout') {
           await persist(s);
           if(s.accountId) await store.revokeSession(s.token);
@@ -267,7 +290,9 @@ export function createGameServer({store, env=process.env}) {
     ws.on('close',()=>{
       if(s.socket!==ws) return;
       s.socket=null;s.game.keys.clear();s.game.target=null;
-      persist(s).catch(()=>{});
+      // A replaced login was already saved before the new session was created.
+      // Saving it again would advance the DB revision behind the new session.
+      if(sessions.get(s.token)===s) persist(s).catch(()=>{});
     });
   });
   let last=performance.now();
@@ -311,7 +336,13 @@ if(process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.
   try {
     const store=await createStore();
     const app=createGameServer({store});
-    app.server.listen(Number(process.env.PORT)||4173,'0.0.0.0',()=>console.log(`Aetheria: http://localhost:${app.server.address().port} · WebSocket 20 Hz · ${store.persistent?'PostgreSQL enabled':'guest mode (no database)'}`));
+    app.server.listen(Number(process.env.PORT)||4173,'0.0.0.0',()=>{
+      const port=app.server.address().port;
+      console.log(`Aetheria: http://localhost:${port} · WebSocket 20 Hz · ${store.persistent?'PostgreSQL enabled':'guest mode (no database)'}`);
+      if(process.env.COOKIE_SECURE!=='true' && process.env.NODE_ENV!=='production' && !process.env.PUBLIC_ORIGIN) {
+        for(const url of lanUrls(port)) console.log(`LAN: ${url} — cac may cung Wi-Fi mo dia chi nay.`);
+      }
+    });
     app.server.on('error',()=>{console.error('Cannot start server. Check PORT.');process.exit(1);});
     let closing=false;
     for(const signal of ['SIGTERM','SIGINT']) process.on(signal,async()=>{
