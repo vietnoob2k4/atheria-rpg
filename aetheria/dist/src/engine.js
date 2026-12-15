@@ -1,3 +1,4 @@
+import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { updateCompanion, updateHealer } from './companion.js';
@@ -18,7 +19,8 @@ export const SKILLS = Object.freeze({
   frost: { name: 'Băng liên', key: '4', icon: '❄', mp: 20, cooldown: 7, damage: 28, radius: 130, color: '#92efff', duration: 1.1 },
   thunder: { name: 'Thiên lôi', key: '5', icon: 'ϟ', mp: 24, cooldown: 8, damage: 58, radius: 80, color: '#c9a1ff', duration: .95 },
   nova: { name: 'Tinh tú bộc phá', key: '6', icon: '✺', mp: 40, cooldown: 16, damage: 76, radius: 180, color: '#ffb5ed', duration: 1.3 },
-  radiance: { name: 'Hào quang đỏ vàng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 52, radius: 10 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 1.6, weapon: 'hammerSickle' }
+  radiance: { name: 'Hào quang đỏ vàng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 52, radius: 10 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 1.6, weapon: 'hammerSickle' },
+  orbitSaw:{name:'Vòng cưa hộ thể',key:'8',icon:'⚙',mp:28,cooldown:14,damage:18,radius:85,color:'#cce7e3',duration:6,selfCast:true},
 });
 export const SAVE_KEY = 'aetheria-save-v1';
 export function freshPlayer() {
@@ -109,6 +111,7 @@ export class Game {
     this.time = 0;
     this.worldStarted = performance.now();
     this.worldTime = 0;
+    this.orbitSaws=null;
     this.attackAnim = 0;
     this.invulnerable = 0;
     this.walking = false;
@@ -239,12 +242,12 @@ export class Game {
     let locked=null;
     // Explicit target requests are checked against server-owned enemies. Legacy
     // clients without this field keep their existing untargeted casts.
-    if(Object.hasOwn(options,'targetId') && (skill || type==='attack')) {
+    if(Object.hasOwn(options,'targetId') && (skill || type==='attack') && !skill?.selfCast) {
       locked=this.enemies.find(e=>e.id===options.targetId && !e.dead && e.hp>0);
       if(!locked) return this.emit('toast','Chọn mục tiêu sống bằng chuột hoặc Tab trước khi dùng kỹ năng.');
       const range=skill?(type==='flame'?230:type==='thunder'?240:skill.radius):weapon.range;
       if(Math.hypot(locked.x-p.x,locked.y-p.y)>range) return this.emit('toast','Mục tiêu ngoài tầm. Hãy đến gần hơn.');
-      if((['flame','thunder'].includes(type) || (!skill && weapon.style==='ranged')) && !this.clearShot(p,locked)) return this.emit('toast','Mục tiêu bị vật cản che khuất.');
+      if((['flame','thunder'].includes(type) || (!skill && ['ranged','shotgun'].includes(weapon.style))) && !this.clearShot(p,locked)) return this.emit('toast','Mục tiêu bị vật cản che khuất.');
       this.combatTargetId=locked.id;
       if(locked.x!==p.x) p.facing=locked.x>p.x?1:-1;
     }
@@ -260,6 +263,10 @@ export class Game {
     if (skill) {
       if(!this.devCheats) p.mp -= skill.mp;
       this.cool[type] = skill.cooldown;
+      if(type==='orbitSaw') {
+        this.orbitSaws={x:p.x,y:p.y,elapsed:0,damage:skill.damage+p.level*2+weapon.skillBonus,hits:new Map()};
+        this.emit('sound','attack');return;
+      }
       this.vfx.push({ type, x: center.x, y: center.y, facing: p.facing,
         radius: skill.radius, start: this.time, duration: skill.duration });
     } else {
@@ -272,20 +279,25 @@ export class Game {
     let candidates=this.enemies.filter(e=>!e.dead && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
     candidates.sort((a,b)=>Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y));
     if(locked && !skill) candidates.sort((a,b)=>(a.id===locked.id?-1:b.id===locked.id?1:0));
+    const aim=locked?Math.atan2(locked.y-p.y,locked.x-p.x):p.facing>0?0:Math.PI;
     if(!skill) {
+      if(weapon.style==='shotgun') candidates=candidates.filter(e=>{
+        const a=Math.atan2(e.y-p.y,e.x-p.x)-aim;
+        return Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<=weapon.spread && this.clearShot(p,e);
+      });
       if(weapon.style==='ranged') candidates=candidates.filter(e=>this.clearShot(p,e));
       if(weapon.style==='pierce') candidates=candidates.filter(e=>(e.x-p.x)*p.facing>=0 && Math.abs(e.y-p.y)<=23);
       candidates=candidates.slice(0,weapon.targets);
       const target=candidates[0];
       this.vfx.push({type:'weapon',weapon:weaponId(p),x:p.x,y:p.y,facing:p.facing,
-        tx:target?target.x:p.x+p.facing*weapon.range,ty:target?target.y:p.y,
+        tx:target?target.x:p.x+p.facing*weapon.range,ty:target?target.y:p.y,aim:weapon.style==='shotgun'?aim:undefined,
         start:this.time,duration:Math.min(.4,weapon.cooldown),radius:weapon.range});
     }
     let hits = 0;
     for (const e of candidates) {
       hits++;
       const critical=!skill && weapon.kind==='dagger' && this.weaponCombo%3===0;
-      const damage=skill ? skill.damage+p.level*4+weapon.skillBonus : attackDamage(p)*(critical?2:1);
+      const damage=skill ? skill.damage+p.level*4+weapon.skillBonus : Math.max(1,Math.round(attackDamage(p)*(critical?2:1)*(weapon.style==='shotgun'?1-.5*Math.hypot(e.x-p.x,e.y-p.y)/weapon.range:1)));
       const actualDamage=Math.min(Math.max(0,e.hp),damage);
       e.hp -= damage;
       e.hit = .2;
@@ -499,6 +511,7 @@ export class Game {
       if (!blocked(x, p.y)) p.x = x;
       if (!blocked(p.x, y)) p.y = y;
     }
+    updateSawOrbit(this,dt);
     updateCompanion(this,dt);
     updateHealer(this,dt,maxHp(p));
     updatePet(this,dt,maxHp(p),maxMp(p));
@@ -579,6 +592,7 @@ export class Game {
     p.y = WORLD.spawn.y;
     p.gold = Math.max(0, p.gold - 10);
     this.target = null;
+    this.orbitSaws=null;
     this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
   }
   updateCombatAI(dt, enemies = this.enemies) {
@@ -648,6 +662,7 @@ export class Game {
           p.y = WORLD.spawn.y;
           p.gold = Math.max(0, p.gold - 10);
           this.target = null;
+          this.orbitSaws=null;
           this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
         }
       }

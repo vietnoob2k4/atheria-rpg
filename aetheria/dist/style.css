@@ -1064,3 +1064,4 @@ dialog.arsenal-modal { width:min(820px,94vw); max-height:86vh; overflow-y:auto; 
 .pet-item button { margin-top:auto; }
 .pet-art { width:120px; height:90px; max-width:100%; align-self:center; image-rendering:pixelated; }
 @media(max-width:400px) { .pet-grid { grid-template-columns:1fr; } }
+.skill.orbitSaw { color:#d7f1ec; background:radial-gradient(ellipse at top,#587c88,#1b303d 80%); border-color:#9fbfc4; }

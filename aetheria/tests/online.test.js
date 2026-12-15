@@ -399,3 +399,16 @@ test('pets are bought/equipped by server, support owner and appear for other pla
   const socket=await connect(app.origin,a.cookie);await sleep(90);socket.send({type:'action',action:'equip-pet',pet:null,id:801});const unequipped=await socket.next(m=>m.type==='ack' && m.id===801);assert.equal(unequipped.state.player.pet,null);assert.deepEqual(unequipped.state.player.pets,['sprite']);assert.deepEqual(unequipped.state.petFollowers,[]);
  } finally {await app.close();}
 });
+
+test('shotgun ownership and live orbit saws are server-owned and broadcast without trusting damage fields',async()=>{
+ const app=await start(await createStore({}));
+ try {
+  const a=await request(app.origin,'join',{name:'Cưa xoay'}),b=await request(app.origin,'join',{name:'Người xem cưa'}),live=app.sessions.get(a.cookie.split('=')[1]);
+  Object.assign(live.game.p,{x:280,y:620});await request(app.origin,'action',{action:'buy-weapon',weapon:'shotgun'},a.cookie);assert.equal(live.game.p.gold,700);assert.ok(live.game.p.weapons.includes('shotgun'));
+  await sleep(90);await request(app.origin,'action',{action:'equip-weapon',weapon:'shotgun'},a.cookie);assert.equal(live.game.p.weapon,'shotgun');
+  const enemy=live.game.enemies[0];Object.assign(enemy,{x:live.game.p.x+85,y:live.game.p.y+4,hp:1000,maxHp:1000,dead:0});
+  await sleep(90);const socket=await connect(app.origin,a.cookie);socket.send({type:'action',action:'orbitSaw',damage:999999,duration:9999,id:901});const cast=await socket.next(m=>m.type==='ack' && m.id===901);assert.ok(cast.state.cool.orbitSaw>0);assert.ok(cast.state.sawOrbits.some(v=>v.own));
+  await sleep(80);assert.ok(enemy.hp<1000 && enemy.hp>900);
+  const observer=await request(app.origin,'state',null,b.cookie);assert.ok(observer.data.sawOrbits.some(v=>!v.own && v.elapsed>0));assert.equal(observer.data.player.mp,60);
+ } finally {await app.close();}
+});

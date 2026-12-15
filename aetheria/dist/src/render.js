@@ -1,3 +1,4 @@
+import { drawSawOrbits } from './saw-orbit.js';
 import { drawPet } from './pet-art.js';
 import { PETS } from './pets.js';
 import { paintOgreCamp, drawOgre, campAmbience } from './ogre-art.js';
@@ -799,6 +800,8 @@ export class Renderer {
       c.lineWidth = 9;
       c.stroke();
     }
+    const orbits=game.sawOrbits || (game.orbitSaws?[{...game.orbitSaws,x:p.x,y:p.y}]:[]);
+    drawSawOrbits(c,orbits,game.snapshotAt===undefined?0:Math.min(.15,(performance.now()-game.snapshotAt)/1000));
     this.drawSkillEffects(c, game);
     for (const f of game.effects) {
       c.globalAlpha = Math.min(1, f.life * 2);
@@ -855,7 +858,15 @@ export class Renderer {
     c.save();c.translate(v.x,v.y-15);c.globalAlpha=(1-t)*.9;
     c.strokeStyle=weapon.color;c.fillStyle=weapon.color;c.lineWidth=3;
     const dx=v.tx-v.x,dy=v.ty-v.y;
-    if(weapon.style==='ranged') {
+    if(weapon.style==='shotgun') {
+      const aim=v.aim ?? Math.atan2(dy,dx);
+      for(let i=-3;i<=3;i++) {
+        const angle=aim+i*weapon.spread/3,length=weapon.range*(.55+.45*t);
+        c.strokeStyle=i%2?'#fff1c0':'#ffbc72';c.lineWidth=2;c.beginPath();
+        c.moveTo(Math.cos(aim)*22,Math.sin(aim)*22);c.lineTo(Math.cos(angle)*length,Math.sin(angle)*length);c.stroke();
+      }
+      this.rect(c,Math.cos(aim)*27-6,Math.sin(aim)*27-5,12,10,'#fff1ae');
+    } else if(weapon.style==='ranged') {
       c.beginPath();
       const start=weapon.kind==='ak'?0:Math.max(0,t-.2),end=weapon.kind==='ak'?1:t;
       c.moveTo(dx*start,dy*start);c.lineTo(dx*end,dy*end);c.stroke();

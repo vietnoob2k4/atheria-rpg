@@ -98,6 +98,7 @@ export function createGameServer({store, env=process.env}) {
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
       companions:active.flatMap(p=>[['soldier',p.game.companion],['healer',p.game.healer]].filter(([,ally])=>ally).map(([kind,ally])=>({kind,x:ally.x,y:ally.y,facing:ally.facing,walking:ally.walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
       petFollowers:active.filter(owner=>owner.game.petFollower).map(owner=>({kind:owner.game.p.pet,x:owner.game.petFollower.x,y:owner.game.petFollower.y,facing:owner.game.petFollower.facing,walking:owner.game.petFollower.walking,own:owner===s,owner:owner.accountId || owner.publicId,name:owner.game.p.name})),
+      sawOrbits:active.filter(owner=>owner.game.orbitSaws).map(owner=>({x:owner.game.p.x,y:owner.game.p.y,elapsed:owner.game.orbitSaws.elapsed,own:owner===s})),
       effects:g.effects, walking:g.walking,
       account:s.accountId?{username:s.username}:null,
       room:{online:active.length,capacity},

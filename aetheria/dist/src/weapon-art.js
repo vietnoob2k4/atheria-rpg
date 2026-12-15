@@ -29,6 +29,10 @@ export function drawWeapon(c,id,x,y,scale=1,facing=1) {
     r(9,-4,4,14,'#3b4954');
   } else if(kind==='hammerSickle') {
     drawCrossedHammerSickle(c,18,-8);
+  } else if(kind==='shotgun') {
+    r(6,-8,15,9,wood);r(5,-2,7,7,wood);r(18,-12,18,9,'#485b63');
+    r(32,-13,28,4,steel);r(32,-8,28,3,shade);r(36,-5,15,5,wood);
+    r(22,-4,5,8,'#36434c');r(54,-16,4,4,'#aabfc2');r(59,-13,3,9,'#2c3943');
   } else if(kind==='ak') {
     r(10,-15,26,8,'#3b4b4e');r(28,-14,17,6,wood);r(44,-13,15,3,steel);
     r(8,-12,10,11,wood);r(7,-6,5,7,wood);r(19,-7,5,11,'#36434c');
