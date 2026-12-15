@@ -1,3 +1,4 @@
+import { MOVEMENT_KEYS } from './controls.js';
 /** Authoritative 20 Hz WebSocket transport. PostgreSQL identity stays in an HttpOnly cookie. */
 export class Network {
   constructor(game,onStatus) {
@@ -22,6 +23,7 @@ export class Network {
     this.previous={player:{...this.game.p},enemies:(this.game.enemies || []).map(e=>({...e})),players:(this.game.others || []).map(p=>({...p}))};
     Object.assign(this.game.p,state.player);
     Object.assign(this.game.cool,state.cool);
+    if(this.game.combatTargetId!==null && !(state.enemies || []).some(e=>e.id===this.game.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-state.player.x,e.y-state.player.y)<=600)) this.game.combatTargetId=null;
     this.game.enemies=state.enemies;this.game.time=state.time;this.game.others=state.players;
     this.game.attackAnim=state.attackAnim;this.game.whirling=state.whirling;
     this.game.invulnerable=Math.max(0,Number.isFinite(state.invulnerable)?state.invulnerable:0);
@@ -144,6 +146,7 @@ export class Network {
     if(!this.online || this.socket?.readyState!==WebSocket.OPEN) return;
     if(performance.now()-this.lastMessage>8000) {this.disconnect();this.reconnect();return;}
     if(this.socket.bufferedAmount>8192) return;
+    if([...this.game.keys].some(k=>MOVEMENT_KEYS.has(k))) this.game.target=null;
     const target=this.game.paused?null:this.game.target;
     this.socket.send(JSON.stringify({type:'input',keys:this.game.paused?[]:[...this.game.keys],target,cancel:!target}));
   }

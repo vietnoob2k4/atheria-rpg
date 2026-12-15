@@ -1051,3 +1051,7 @@ dialog.arsenal-modal { width:min(820px,94vw); max-height:86vh; overflow-y:auto; 
 .room-players li { padding:10px; border-bottom:1px solid var(--line); color:#d5e1d3; font-size:12px; }
 #room-link { width:100%; padding:12px; margin:10px 0 18px; color:#e5d5ae; background:#14262e; border:1px solid var(--line); border-radius:4px; }
 #room-message,#password-message { color:#e3c58c; min-height:24px; }
+.target-card { position:absolute; right:18px; top:150px; width:190px; display:flex; flex-direction:column; gap:7px; padding:12px; background:#12232eee; border:1px solid #e2c27e; border-radius:6px; color:#f1d898; font-size:12px; }
+.target-card[hidden] { display:none; }
+.target-card span { color:#d9e3d2; font-size:11px; }
+.target-card button { color:#c4cfc1; font-size:11px; text-align:left; }

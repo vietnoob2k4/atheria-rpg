@@ -190,3 +190,9 @@ Các máy người chơi mở **cùng URL HTTPS công khai**. Không chạy mộ
 Trên server công khai, **Phòng online** hiển thị link Internet và nút tải ZIP `/download/client.zip`; ZIP tự gắn đúng URL phòng. Trên localhost/LAN chưa có cấu hình HTTPS công khai, endpoint tải trả lỗi rõ ràng và không tạo một địa chỉ Internet giả. Launcher chấp nhận HTTPS origin, chặn localhost/IP LAN/URL chứa thông tin đăng nhập và nhắc khi thiết bị đang offline. Tài khoản được nhập trực tiếp trên website game, không nhập trong launcher.
 
 Render tự cấp biến [`RENDER_EXTERNAL_URL`](https://render.com/docs/environment-variables), được server dùng cho kiểm tra Origin và link phòng khi `PUBLIC_ORIGIN` chưa được đặt. [Web Service hỗ trợ WebSocket/WSS](https://render.com/docs/websocket); giữ một instance vì thế giới đang được mô phỏng trong RAM. DB Neon không tự thay thế server game. Muốn domain riêng, đặt `PUBLIC_ORIGIN` trùng đúng origin HTTPS. Cấu hình production tự chặn cheat, bắt buộc DB và dùng cookie Secure.
+
+### Khóa mục tiêu và di chuyển
+
+Nhấp vào quái hoặc nhấn **Tab** để khóa/đổi mục tiêu gần (trong 20 m), **Esc** hoặc nút Bỏ khóa để bỏ chọn. Vòng vàng và bảng HP hiển thị mục tiêu đang khóa. Chọn mục tiêu trước khi dùng kỹ năng từ giao diện. Hỏa long/Thiên lôi nhắm đúng quái được chọn; Lốc kiếm/Băng liên/Nova/Hào quang vẫn đánh quanh nhân vật, yêu cầu quái đã chọn nằm trong bán kính chiêu. Mục tiêu chết hoặc cách quá 30 m tự mất khóa. Server kiểm tra ID quái, tầm và vật cản trước khi trừ mana/hồi chiêu cho lệnh nhắm mục tiêu. API cũ không gửi targetId vẫn giữ cách dùng chiêu cũ để tương thích phiên bản trước.
+
+WASD/phím mũi tên và nút di chuyển cảm ứng hủy điểm đến chuột cũ ngay trên client; server cũng ưu tiên phím nếu gói tin chứa cả phím và tọa độ. Thả phím không gửi lại điểm đến cũ. Phím game dùng vị trí phím vật lý để tránh sai WASD khi bật bộ gõ tiếng Việt.

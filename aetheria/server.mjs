@@ -105,6 +105,7 @@ export function createGameServer({store, env=process.env}) {
   function input(s,data) {
     s.game.keys=new Set((Array.isArray(data.keys)?data.keys:[]).filter(k=>allowedKeys.has(k)).slice(0,4));
     s.inputAt=Date.now();
+    if(s.game.keys.size) {s.game.target=null;return;}
     if(data.target && Number.isFinite(data.target.x) && Number.isFinite(data.target.y)) s.game.target={x:Math.max(25,Math.min(1415,data.target.x)),y:Math.max(40,Math.min(WORLD.height-25,data.target.y))};
     if(data.cancel) s.game.target=null;
   }
@@ -130,7 +131,7 @@ export function createGameServer({store, env=process.env}) {
       if(action==='rest') {p.hp=maxHp(p);p.mp=maxMp(p);}
       return;
     }
-    if(['attack','dash','potion','mana'].includes(action) || Object.hasOwn(SKILLS,action)) g.action(action);
+    if(['attack','dash','potion','mana'].includes(action) || Object.hasOwn(SKILLS,action)) g.action(action,Object.hasOwn(data,'targetId')?{targetId:data.targetId}:{});
     else throw new PublicError(400,'Kỹ năng không hợp lệ.');
   }
   async function command(s,type,data) {

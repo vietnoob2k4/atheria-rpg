@@ -741,6 +741,12 @@ export class Renderer {
     }});
     entities.sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw();
+    const locked=game.enemies.find(e=>e.id===game.combatTargetId && !e.dead && e.hp>0);
+    if(locked) {
+      c.save();c.strokeStyle='#ffe394';c.lineWidth=2;
+      c.beginPath();c.ellipse(locked.x,locked.y+2,locked.boss?48:26,locked.boss?17:10,0,0,Math.PI*2);c.stroke();
+      c.fillStyle='#ffe394';c.beginPath();c.moveTo(locked.x-6,locked.y-(locked.boss?115:65));c.lineTo(locked.x+6,locked.y-(locked.boss?115:65));c.lineTo(locked.x,locked.y-(locked.boss?105:55));c.fill();c.restore();
+    }
     if (game.target) {
       c.strokeStyle = '#e9daa2';
       c.lineWidth = 1;

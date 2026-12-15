@@ -89,6 +89,7 @@ export class Game {
     this.vfx = [];
     this.keys = new Set();
     this.target = null;
+    this.combatTargetId = null;
     this.cool = {
       attack: 0,
       whirl: 0,
@@ -153,7 +154,23 @@ export class Game {
       });
     }
   }
-  action(type) {
+  combatTarget() {
+    return this.enemies.find(e=>e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
+  }
+  selectTarget(id) {
+    if(id===null) {this.combatTargetId=null;return true;}
+    const enemy=this.enemies.find(e=>e.id===id && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600);
+    if(!enemy) return false;
+    this.combatTargetId=id;return true;
+  }
+  cycleTarget() {
+    const enemies=this.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=400)
+      .sort((a,b)=>Math.hypot(a.x-this.p.x,a.y-this.p.y)-Math.hypot(b.x-this.p.x,b.y-this.p.y));
+    if(!enemies.length) {this.combatTargetId=null;return;}
+    const index=enemies.findIndex(e=>e.id===this.combatTargetId);
+    this.selectTarget(enemies[(index+1)%enemies.length].id);
+  }
+  action(type, options={}) {
     if (this.paused) return;
     const p = this.p;
     if (type === 'potion') {
@@ -208,6 +225,18 @@ export class Game {
     if (skill?.weapon && weaponId(p)!==skill.weapon) return this.emit('toast', 'Trang bị cặp búa liềm để dùng Hào quang đỏ vàng.');
     if (this.cool[type] > 0) return;
     if (skill && !this.devCheats && p.mp < skill.mp) return this.emit('toast', `Cần ${skill.mp} MP để dùng ${skill.name}.`);
+    let locked=null;
+    // Explicit target requests are checked against server-owned enemies. Legacy
+    // clients without this field keep their existing untargeted casts.
+    if(Object.hasOwn(options,'targetId') && (skill || type==='attack')) {
+      locked=this.enemies.find(e=>e.id===options.targetId && !e.dead && e.hp>0);
+      if(!locked) return this.emit('toast','Chọn mục tiêu sống bằng chuột hoặc Tab trước khi dùng kỹ năng.');
+      const range=skill?(type==='flame'?230:type==='thunder'?240:skill.radius):weapon.range;
+      if(Math.hypot(locked.x-p.x,locked.y-p.y)>range) return this.emit('toast','Mục tiêu ngoài tầm. Hãy đến gần hơn.');
+      if((['flame','thunder'].includes(type) || (!skill && weapon.style==='ranged')) && !this.clearShot(p,locked)) return this.emit('toast','Mục tiêu bị vật cản che khuất.');
+      this.combatTargetId=locked.id;
+      if(locked.x!==p.x) p.facing=locked.x>p.x?1:-1;
+    }
     const center = { x: p.x, y: p.y };
     if (type === 'flame') center.x += p.facing * 90;
     if (type === 'thunder') {
@@ -216,6 +245,7 @@ export class Game {
       center.x = target ? target.x : p.x + p.facing * 140;
       center.y = target ? target.y : p.y;
     }
+    if(locked && ['flame','thunder'].includes(type)) {center.x=locked.x;center.y=locked.y;}
     if (skill) {
       if(!this.devCheats) p.mp -= skill.mp;
       this.cool[type] = skill.cooldown;
@@ -230,6 +260,7 @@ export class Game {
     this.emit('sound', 'attack');
     let candidates=this.enemies.filter(e=>!e.dead && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
     candidates.sort((a,b)=>Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y));
+    if(locked && !skill) candidates.sort((a,b)=>(a.id===locked.id?-1:b.id===locked.id?1:0));
     if(!skill) {
       if(weapon.style==='ranged') candidates=candidates.filter(e=>this.clearShot(p,e));
       if(weapon.style==='pierce') candidates=candidates.filter(e=>(e.x-p.x)*p.facing>=0 && Math.abs(e.y-p.y)<=23);
@@ -398,6 +429,7 @@ export class Game {
     this.time += dt;
     this.vfx = this.vfx.filter(v => this.time - v.start < v.duration);
     const p = this.p;
+    if(!this.combatTarget()) this.combatTargetId=null;
     for (const k of Object.keys(this.cool)) this.cool[k] = Math.max(0, this.cool[k] - dt);
     this.attackAnim = Math.max(0, this.attackAnim - dt);
     this.invulnerable = Math.max(0, this.invulnerable - dt);

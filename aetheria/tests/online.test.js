@@ -337,3 +337,18 @@ test('shared hosting proxy permits different accounts but rate-limits repeated a
   assert.equal((await request(app.origin,'auth/login',{username:'TARGET_USER',password:'wrong-password'})).status,429);
  } finally {await app.close();}
 });
+
+test('keyboard input overrides mouse destination and targeted skills are server-validated',async()=>{
+ const app=await start(await createStore({}));
+ try {
+  const a=await request(app.origin,'join',{name:'Keyboard knight'}),live=app.sessions.get(a.cookie.split('=')[1]);
+  const client=await connect(app.origin,a.cookie),start=live.game.p.x;
+  client.send({type:'input',keys:['d'],target:{x:start-60,y:live.game.p.y}});await sleep(180);
+  assert.equal(live.game.target,null);assert.ok(live.game.p.x>start);
+  client.send({type:'input',keys:[],cancel:true});await sleep(70);const stopped=live.game.p.x;await sleep(120);assert.equal(live.game.p.x,stopped);
+  client.send({type:'action',action:'thunder',targetId:999,id:601});const invalid=await client.next(m=>m.type==='ack' && m.id===601);assert.equal(invalid.state.cool.thunder,0);assert.ok(invalid.state.events.some(e=>e.type==='toast'));
+  const enemy=live.game.enemies[0];Object.assign(enemy,{x:live.game.p.x+80,y:live.game.p.y,hp:1000,maxHp:1000,dead:0});
+  await sleep(90);client.send({type:'action',action:'thunder',targetId:enemy.id,id:602});const cast=await client.next(m=>m.type==='ack' && m.id===602);
+  assert.ok(cast.state.cool.thunder>0);assert.ok(enemy.hp<1000);assert.ok(cast.state.vfx.some(v=>v.type==='thunder' && Math.abs(v.x-enemy.x)<15));
+ } finally {await app.close();}
+});

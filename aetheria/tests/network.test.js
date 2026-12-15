@@ -58,3 +58,10 @@ test('damage protection indicator follows the authoritative snapshot and clears'
  network.apply(state(game,{invulnerable:0}));assert.equal(game.invulnerable,0);
  network.apply(state(game,{invulnerable:NaN}));assert.equal(game.invulnerable,0);
 });
+
+test('online input discards stale click destination when movement keys are held',()=>{
+ const game=new Game(),network=new Network(game,()=>{}),sent=[];
+ network.online=true;network.lastMessage=performance.now();network.socket={readyState:WebSocket.OPEN,bufferedAmount:0,send:data=>sent.push(JSON.parse(data))};
+ game.target={x:450,y:530};game.keys.add('d');network.tick();assert.equal(game.target,null);assert.equal(sent[0].target,null);assert.equal(sent[0].cancel,true);
+ game.keys.clear();network.tick();assert.equal(sent[1].target,null);assert.deepEqual(sent[1].keys,[]);
+});
