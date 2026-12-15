@@ -194,7 +194,14 @@ function bindWeapons(refresh) {
 }
 function npcPanel(id) {
   const p = game.p;
-  if (id === 'elara') {
+  if (id === 'mercenary') {
+    open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · BÌNH</div><h2>Lính AK đội mũ cối</h2><p>Bình sẽ đi theo bạn, tự bắn quái trong tầm 13 m. Mỗi loạt gây 12 sát thương, cách nhau 0,45 giây. Quái bị hạ vẫn cho bạn vàng, EXP và tiến độ nhiệm vụ.</p><p>Thuê một lần, đồng hành lâu dài và lưu cùng nhân vật. Mỗi nhân vật có một lính thuê.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-companion" ${p.companion?'disabled':''}>${p.companion?'Bình đang đồng hành':'Thuê Bình · 100 vàng'}</button>`);
+    $('hire-companion').onclick=async()=>{
+      if(network.managed) await network.send('hire-companion');
+      else {game.hireCompanion();game.save(storage);}
+      npcPanel(id);sync();
+    };
+  } else if (id === 'elara') {
     const done = p.quest >= 2,
       ready = p.quest === 1 && p.kills >= 5;
     open(`<div class="eyebrow">TRƯỞNG LÀNG · ELARA</div><h2>${done ? 'Người hùng Ánh Dương' : ready ? 'Thung lũng ghi nhớ bạn' : 'Một lời nhờ cậy'}</h2><p>${done ? 'Nhờ có bạn, con đường qua rừng đã an toàn hơn. Hãy tiếp tục rèn luyện, hiệp sĩ trẻ.' : ready ? 'Bạn đã đánh bại những Slime quấy phá khu rừng. Đây là phần thưởng xứng đáng!' : 'Những Slime bên kia cây cầu đang làm người dân lo sợ. Bạn có thể hạ 5 Slime xanh để giúp chúng tôi không?'}</p><p class="gold">${done ? 'Nhiệm vụ đã hoàn thành.' : 'Phần thưởng: 80 vàng · 120 EXP'}</p><button class="primary" id="accept">${done ? 'Tiếp tục hành trình' : ready ? 'Nhận phần thưởng' : p.quest === 1 ? `Đã hạ ${Math.min(5, p.kills)} / 5 Slime` : 'Tôi sẽ giúp ngôi làng'}</button>`);

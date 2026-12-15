@@ -1,4 +1,5 @@
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
+import { updateCompanion } from './companion.js';
 import { WORLD, NPCS, blocked, makeEnemies } from './world.js';
 export const SKILLS = Object.freeze({
   whirl: { name: 'Lốc kiếm', key: '1', icon: '✧', mp: 18, cooldown: 5, damage: 36, radius: 115, color: '#ffe598', duration: .65 },
@@ -24,6 +25,7 @@ export function freshPlayer() {
     quest: 0,
     facing: 1,
     weapon: 'sword',
+    companion: false,
     weapons: ['sword']
   };
 }
@@ -44,6 +46,7 @@ export function readSave(storage) {
     for (const k of ['level', 'xp', 'gold', 'potions', 'kills', 'quest']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
     p.level = Math.min(99, Math.max(1, p.level));
     p.quest = Math.min(3, p.quest);
+    p.companion = s.player.companion === true;
     Object.assign(p, normalizeEquipment(s.player));
     p.name = String(s.player.name || p.name).slice(0, 20);
     if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
@@ -80,6 +83,7 @@ export class Game {
     this.paused = false;
     this.weaponCombo = 0;
     this.devCheats = false;
+    this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
   setDevCheats(enabled) {
     this.devCheats=enabled===true;
@@ -218,16 +222,29 @@ export class Game {
         color: skill ? skill.color : weapon.color,
         life: .8
       });
-      if (e.hp <= 0) {
-        e.dead = 12;
-        p.gold += e.type === 'slime' ? 8 : 18;
-        this.gainXp(e.type === 'slime' ? 24 : 45);
-        if (e.type === 'slime' && p.quest === 1) p.kills++;
-        this.emit('log', `Hạ ${e.type === 'slime' ? 'Slime xanh' : 'Sói rừng'} · +${e.type === 'slime' ? 8 : 18} vàng`);
-        if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
-      }
+      if (e.hp <= 0) this.rewardKill(e);
     }
     if (!hits && skill) this.emit('log', `${skill.name}: không có mục tiêu trong tầm.`);
+  }
+  rewardKill(e) {
+    if(e.dead) return;
+    const p=this.p;
+    e.dead = 12;
+    p.gold += e.type === 'slime' ? 8 : 18;
+    this.gainXp(e.type === 'slime' ? 24 : 45);
+    if (e.type === 'slime' && p.quest === 1) p.kills++;
+    this.emit('log', `Hạ ${e.type === 'slime' ? 'Slime xanh' : 'Sói rừng'} · +${e.type === 'slime' ? 8 : 18} vàng`);
+    if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
+  }
+  hireCompanion() {
+    const npc=NPCS.find(n=>n.id==='mercenary');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần Bình để thuê đồng đội.');return false;}
+    if(this.p.companion) {this.emit('toast','Bình đã là đồng đội của bạn.');return false;}
+    if(!this.spendGold(100)) {this.emit('toast','Cần 100 vàng để thuê Bình.');return false;}
+    this.p.companion=true;
+    this.companion={x:npc.x,y:npc.y,facing:1,cooldown:0};
+    this.emit('toast','Đã thuê Bình! Đồng đội sẽ đi theo và tự bắn quái.');
+    return true;
   }
   buyWeapon(id) {
     if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id)) return false;
@@ -263,7 +280,7 @@ export class Game {
   }
   interact() {
     const npc = this.nearestNPC();
-    if (npc) this.emit('npc', npc.id);else this.emit('toast', 'Đứng gần Elara hoặc Orin rồi nhấn E.');
+    if (npc) this.emit('npc', npc.id);else this.emit('toast', 'Đứng gần NPC rồi nhấn E.');
   }
   acceptQuest() {
     if (this.p.quest === 0) {
@@ -307,6 +324,7 @@ export class Game {
       if (!blocked(x, p.y)) p.x = x;
       if (!blocked(p.x, y)) p.y = y;
     }
+    updateCompanion(this,dt);
     if (simulateEnemies) this.updateCombatAI(dt);
     for (const f of this.effects) {
       f.life -= dt;

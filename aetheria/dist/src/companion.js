@@ -1,0 +1,60 @@
+import { blocked, WORLD } from './world.js';
+
+// Four-way navigation keeps the follower on land and routes across the bridge.
+export function companionPath(game, from, to) {
+  const cell=20, cols=Math.ceil(WORLD.width/cell), rows=Math.ceil(WORLD.height/cell);
+  const point=id=>({x:(id%cols)*cell+10,y:Math.floor(id/cols)*cell+10});
+  const start=Math.floor(from.y/cell)*cols+Math.floor(from.x/cell);
+  const queue=[start], previous=new Map([[start,null]]);
+  for(let i=0;i<queue.length;i++) {
+    const id=queue[i],p=i===0?from:point(id);
+    if(Math.hypot(p.x-to.x,p.y-to.y)<40 && game.clearShot(p,to)) {
+      const path=[{x:to.x,y:to.y}];
+      for(let n=id;n!==start;n=previous.get(n)) path.unshift(point(n));
+      return path;
+    }
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const x=id%cols+dx,y=Math.floor(id/cols)+dy,n=y*cols+x;
+      if(x<0 || x>=cols || y<0 || y>=rows || previous.has(n)) continue;
+      const q=point(n);
+      if(blocked(q.x,q.y) || !game.clearShot(p,q)) continue;
+      previous.set(n,id);queue.push(n);
+    }
+  }
+  return [];
+}
+export function updateCompanion(game,dt) {
+  const ally=game.companion,p=game.p;
+  if(!p.companion || !ally) return;
+  ally.cooldown=Math.max(0,ally.cooldown-dt);
+  ally.repath=Math.max(0,(ally.repath || 0)-dt);
+  const distance=Math.hypot(p.x-ally.x,p.y-ally.y);
+  ally.walking=false;
+  if(distance>48) {
+    let target=p;
+    if(!game.clearShot(ally,p)) {
+      if(!ally.repath) {ally.path=companionPath(game,ally,p);ally.repath=.8;}
+      while(ally.path?.length && Math.hypot(ally.path[0].x-ally.x,ally.path[0].y-ally.y)<4) ally.path.shift();
+      target=ally.path?.[0];
+    } else ally.path=[];
+    if(target) {
+      const dx=target.x-ally.x,dy=target.y-ally.y,n=Math.hypot(dx,dy),step=Math.min(n,170*dt);
+      if(n>0) {
+        const x=ally.x+dx/n*step,y=ally.y+dy/n*step;
+        if(!blocked(x,y) && game.clearShot(ally,{x,y})) {
+          ally.x=x;ally.y=y;ally.walking=true;if(dx) ally.facing=dx>0?1:-1;
+        } else ally.repath=0;
+      }
+    }
+  }
+  // Stay with the owner rather than fighting on the other side of the map.
+  if(ally.cooldown>0 || distance>340) return;
+  const target=game.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-ally.x,e.y-ally.y)<=260 && game.clearShot(ally,e))
+    .sort((a,b)=>Math.hypot(a.x-ally.x,a.y-ally.y)-Math.hypot(b.x-ally.x,b.y-ally.y))[0];
+  if(!target) return;
+  ally.facing=target.x>=ally.x?1:-1;ally.cooldown=.45;
+  target.hp-=12;target.hit=.2;
+  game.vfx.push({type:'weapon',weapon:'ak',x:ally.x,y:ally.y,tx:target.x,ty:target.y,facing:ally.facing,start:game.time,duration:.16,radius:260});
+  game.effects.push({x:target.x,y:target.y-30,text:'12',color:'#d2ee94',life:.65});
+  if(target.hp<=0) game.rewardKill(target);
+}

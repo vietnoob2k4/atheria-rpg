@@ -224,3 +224,25 @@ test('development cheat is session-only and production rejects it even with the 
     } finally {await app.close();}
   }
 });
+
+test('server owns hiring and broadcasts each companion to other players',async()=>{
+  const app=await start(await createStore({}));
+  try {
+    const a=await request(app.origin,'join',{name:'Chủ lính'}),b=await request(app.origin,'join',{name:'Người xem'});
+    const live=app.sessions.get(a.cookie.split('=')[1]);live.game.p.gold=100;
+    await request(app.origin,'action',{action:'hire-companion'},a.cookie);
+    assert.equal(live.game.p.companion,false);assert.equal(live.game.p.gold,100);
+    await sleep(90);Object.assign(live.game.p,{x:640,y:610});
+    const socket=await connect(app.origin,a.cookie);
+    socket.send({type:'action',action:'hire-companion',id:301});
+    const hired=await socket.next(m=>m.type==='ack' && m.id===301);
+    assert.equal(hired.state.player.gold,0);assert.equal(hired.state.player.companion,true);
+    assert.equal(hired.state.companions.length,1);assert.equal(hired.state.companions[0].own,true);
+    const observer=await request(app.origin,'state',null,b.cookie);
+    assert.equal(observer.data.player.companion,false);assert.equal(observer.data.companions[0].own,false);
+    assert.equal(observer.data.companions[0].name,'Chủ lính');
+    await sleep(90);live.game.p.gold=100;
+    await request(app.origin,'action',{action:'hire-companion'},a.cookie);
+    assert.equal(live.game.p.gold,100);assert.equal(live.game.companion!==null,true);
+  } finally {await app.close();}
+});

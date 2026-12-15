@@ -160,3 +160,9 @@ Kiểm tra DB cloud thật (chỉ chạy khi muốn kiểm tra lại; tạo tài
 ```sh
 npm run db:smoke
 ```
+
+### Đồng đội thuê
+
+Bình đứng tại (640, 610), phía đông nam làng, gần cầu. Đến gần và nhấn **E**, chọn **Thuê Bình · 100 vàng**. Mỗi nhân vật thuê một đồng đội; trả một lần và lưu cùng nhân vật (trình duyệt khi chơi đơn, PostgreSQL khi đăng nhập online).
+
+Bình mặc quân phục xanh, đội mũ cối và cầm AK. Đồng đội tự tìm đường theo chủ qua cầu, bắn quái nhìn thấy trong 13 m, gây 12 sát thương mỗi 0,45 giây. Vàng, EXP và tiến độ nhiệm vụ từ quái bị hạ được tính cho chủ. Đồng đội không chiếm ô vũ khí của nhân vật và được đồng bộ cho người chơi khác trong phòng.

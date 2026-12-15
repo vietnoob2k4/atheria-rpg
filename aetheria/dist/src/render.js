@@ -234,6 +234,16 @@ export class Renderer {
       r(-4, -24, 10, 2, '#e1ece0');
     }
   }
+  soldier(c, ally, time) {
+    const {x,y}=ally;
+    this.person(c,x,y,'#788c4c',time);
+    const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
+    r(-10,-47,22,8,'#4d633b');r(-7,-52,16,7,'#71834c');
+    r(-4,-54,10,3,'#879b5a');r(-14,-44,29,4,'#586e3e');
+    r(-9,-45,18,2,'#a1ac68');r(-7,-28,4,13,'#596c3e');
+    r(-9,-14,19,3,'#574b35');
+    drawWeapon(c,'ak',x,y-12,.8,ally.facing || 1);
+  }
   enemy(c, e, t) {
     const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
     r(-17, -2, 35, 8, '#244a3655');
@@ -312,7 +322,8 @@ export class Renderer {
     })), ...NPCS.map(n => ({
       y: n.y,
       draw: () => {
-        this.person(c, n.x, n.y, n.color);
+        if(n.id==='mercenary') this.soldier(c,n,0);
+        else this.person(c, n.x, n.y, n.color);
         c.textAlign = 'center';
         c.font = '9px sans-serif';
         c.fillStyle = '#e7dda7';
@@ -353,6 +364,12 @@ export class Renderer {
         c.fillText(other.name, other.x, other.y - 58);
       }
     });
+    const companions=game.companions || (game.companion?[{...game.companion,own:true}]:[]);
+    for(const ally of companions) entities.push({y:ally.y,draw:()=>{
+      this.soldier(c,ally,ally.walking?game.time:0);
+      c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
+      c.fillText(ally.own?'Bình · Đồng đội':`Bình · ${ally.name}`,ally.x,ally.y-62);
+    }});
     entities.sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw();
     if (game.target) {
