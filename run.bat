@@ -28,6 +28,13 @@ if errorlevel 1 (
     exit /b 1
 )
 :start_game
+for /f %%i in ('node --env-file-if-exists=.env -e "console.log(Number(process.env.PORT)||4173)"') do set "PORT_NUM=%%i"
+for /f "tokens=5" %%p in ('netstat -ano -p tcp ^| findstr /R /C:":%PORT_NUM% .*LISTENING"') do (
+    if not "%%p"=="0" (
+        echo Cong %PORT_NUM% dang bi chiem ^(PID %%p^). Dang tat tien trinh cu...
+        taskkill /F /PID %%p >nul 2>&1
+    )
+)
 echo Dang khoi dong Aetheria. Nhan Ctrl+C de dung.
 node --env-file-if-exists=.env server.mjs
 set "server_exit=%errorlevel%"
