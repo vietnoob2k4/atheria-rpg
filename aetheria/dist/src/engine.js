@@ -1,5 +1,5 @@
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { updateCompanion } from './companion.js';
+import { updateCompanion, updateHealer } from './companion.js';
 import { WORLD, NPCS, blocked, makeEnemies } from './world.js';
 export const SKILLS = Object.freeze({
   whirl: { name: 'Lốc kiếm', key: '1', icon: '✧', mp: 18, cooldown: 5, damage: 36, radius: 115, color: '#ffe598', duration: .65 },
@@ -26,6 +26,7 @@ export function freshPlayer() {
     facing: 1,
     weapon: 'sword',
     companion: false,
+    healer: false,
     weapons: ['sword']
   };
 }
@@ -47,6 +48,7 @@ export function readSave(storage) {
     p.level = Math.min(99, Math.max(1, p.level));
     p.quest = Math.min(3, p.quest);
     p.companion = s.player.companion === true;
+    p.healer = s.player.healer === true;
     Object.assign(p, normalizeEquipment(s.player));
     p.name = String(s.player.name || p.name).slice(0, 20);
     if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
@@ -83,6 +85,7 @@ export class Game {
     this.paused = false;
     this.weaponCombo = 0;
     this.devCheats = false;
+    this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
   setDevCheats(enabled) {
@@ -246,6 +249,16 @@ export class Game {
     this.emit('toast','Đã thuê Bình! Đồng đội sẽ đi theo và tự bắn quái.');
     return true;
   }
+  hireHealer() {
+    const npc=NPCS.find(n=>n.id==='healer');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần Linh để thuê người hồi máu.');return false;}
+    if(this.p.healer) {this.emit('toast','Linh đã là đồng đội của bạn.');return false;}
+    if(!this.spendGold(100)) {this.emit('toast','Cần 100 vàng để thuê Linh.');return false;}
+    this.p.healer=true;
+    this.healer={x:npc.x,y:npc.y,facing:1,cooldown:0};
+    this.emit('toast','Đã thuê Linh! Cô ấy sẽ đi theo và tự hồi máu cho bạn.');
+    return true;
+  }
   buyWeapon(id) {
     if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id)) return false;
     if (this.nearestNPC()?.id!=='merchant') {this.emit('toast','Đến gần Orin để mua vũ khí.');return false;}
@@ -325,6 +338,7 @@ export class Game {
       if (!blocked(p.x, y)) p.y = y;
     }
     updateCompanion(this,dt);
+    updateHealer(this,dt,maxHp(p));
     if (simulateEnemies) this.updateCombatAI(dt);
     for (const f of this.effects) {
       f.life -= dt;

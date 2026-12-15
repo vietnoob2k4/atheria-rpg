@@ -234,6 +234,20 @@ export class Renderer {
       r(-4, -24, 10, 2, '#e1ece0');
     }
   }
+  healer(c, ally, time) {
+    const {x,y}=ally;
+    this.person(c,x,y,'#b99bd4',time);
+    const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
+    // Long hair, lilac robe and a crystal-tipped staff.
+    r(-10,-48,22,8,'#633e69');r(-12,-42,5,23,'#754777');
+    r(9,-42,5,23,'#754777');r(-7,-47,16,3,'#d7a7ce');
+    r(-12,-22,26,16,'#9d79bc');r(-15,-10,32,7,'#bba1d6');
+    r(-13,-5,28,2,'#f1db9c');r(-2,-28,4,22,'#eee2b6');
+    const side=ally.facing===-1?-1:1;
+    r(side*22,-44,3,44,'#b48a60');r(side*22,-43,1,41,'#edd19c');
+    r(side*22-4,-51,11,9,'#6acdb7');r(side*22-2,-54,7,14,'#a8f7df');
+    r(side*22,-53,3,9,'#e2fff3');r(side*22-4,-40,11,3,'#e5cb83');
+  }
   soldier(c, ally, time) {
     const {x,y}=ally;
     this.person(c,x,y,'#788c4c',time);
@@ -322,7 +336,8 @@ export class Renderer {
     })), ...NPCS.map(n => ({
       y: n.y,
       draw: () => {
-        if(n.id==='mercenary') this.soldier(c,n,0);
+        if(n.id==='healer') this.healer(c,n,0);
+        else if(n.id==='mercenary') this.soldier(c,n,0);
         else this.person(c, n.x, n.y, n.color);
         c.textAlign = 'center';
         c.font = '9px sans-serif';
@@ -364,11 +379,13 @@ export class Renderer {
         c.fillText(other.name, other.x, other.y - 58);
       }
     });
-    const companions=game.companions || (game.companion?[{...game.companion,own:true}]:[]);
+    const companions=game.companions || [...(game.companion?[{...game.companion,kind:'soldier',own:true}]:[]),...(game.healer?[{...game.healer,kind:'healer',own:true}]:[])];
     for(const ally of companions) entities.push({y:ally.y,draw:()=>{
-      this.soldier(c,ally,ally.walking?game.time:0);
+      if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
+      else this.soldier(c,ally,ally.walking?game.time:0);
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
-      c.fillText(ally.own?'Bình · Đồng đội':`Bình · ${ally.name}`,ally.x,ally.y-62);
+      const name=ally.kind==='healer'?'Linh':'Bình';
+      c.fillText(ally.own?`${name} · Đồng đội`:`${name} · ${ally.name}`,ally.x,ally.y-62);
     }});
     entities.sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw();
@@ -457,6 +474,16 @@ export class Renderer {
     for (const v of game.vfx || []) {
       const progress = Math.max(0, (now - v.start) / v.duration);
       if (progress >= 1) continue;
+      if (v.type === 'heal') {
+        c.save();c.globalAlpha=1-progress;c.strokeStyle='#adffd0';c.lineWidth=3;
+        c.beginPath();c.moveTo(v.x,v.y-40);c.quadraticCurveTo((v.x+v.tx)/2,Math.min(v.y,v.ty)-75,v.tx,v.ty-20);c.stroke();
+        c.strokeStyle='#d4ffe4';c.beginPath();c.ellipse(v.tx,v.ty-3,18+progress*24,7+progress*8,0,0,Math.PI*2);c.stroke();
+        for(let i=0;i<5;i++) {
+          const x=v.tx+Math.cos(i*2.4)*22,y=v.ty-18-progress*35+Math.sin(i*2.4)*12;
+          this.rect(c,x-4,y,9,3,'#c4ffdc');this.rect(c,x-1,y-3,3,9,'#c4ffdc');
+        }
+        c.restore();continue;
+      }
       if (v.type === 'weapon') { this.drawWeaponEffect(c,v,progress); continue; }
       if (!SKILLS[v.type]) continue;
       const t = this.reducedMotion ? .45 : progress;

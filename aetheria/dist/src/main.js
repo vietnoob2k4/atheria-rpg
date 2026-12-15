@@ -194,7 +194,14 @@ function bindWeapons(refresh) {
 }
 function npcPanel(id) {
   const p = game.p;
-  if (id === 'mercenary') {
+  if (id === 'healer') {
+    open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · LINH</div><h2>Nữ pháp sư cầm trượng</h2><p>Linh đi theo bạn và tự hồi 25 HP mỗi 3 giây khi bạn mất máu, trong tầm 9 m và không bị vật cản che khuất.</p><p>Thuê một lần, lưu cùng nhân vật. Linh có thể đồng hành cùng Bình.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-healer" ${p.healer?'disabled':''}>${p.healer?'Linh đang đồng hành':'Thuê Linh · 100 vàng'}</button>`);
+    $('hire-healer').onclick=async()=>{
+      if(network.managed) await network.send('hire-healer');
+      else {game.hireHealer();game.save(storage);}
+      npcPanel(id);sync();
+    };
+  } else if (id === 'mercenary') {
     open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · BÌNH</div><h2>Lính AK đội mũ cối</h2><p>Bình sẽ đi theo bạn, tự bắn quái trong tầm 13 m. Mỗi loạt gây 12 sát thương, cách nhau 0,45 giây. Quái bị hạ vẫn cho bạn vàng, EXP và tiến độ nhiệm vụ.</p><p>Thuê một lần, đồng hành lâu dài và lưu cùng nhân vật. Mỗi nhân vật có một lính thuê.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-companion" ${p.companion?'disabled':''}>${p.companion?'Bình đang đồng hành':'Thuê Bình · 100 vàng'}</button>`);
     $('hire-companion').onclick=async()=>{
       if(network.managed) await network.send('hire-companion');

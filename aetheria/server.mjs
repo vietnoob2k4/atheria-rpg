@@ -90,7 +90,7 @@ export function createGameServer({store, env=process.env}) {
       players:active.filter(p=>p!==s).map(p=>({...p.game.p, id:p.accountId || p.publicId})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
-      companions:active.filter(p=>p.game.companion).map(p=>({x:p.game.companion.x,y:p.game.companion.y,facing:p.game.companion.facing,walking:p.game.companion.walking, owner:p.accountId || p.publicId, own:p===s, name:p.game.p.name})),
+      companions:active.flatMap(p=>[['soldier',p.game.companion],['healer',p.game.healer]].filter(([,ally])=>ally).map(([kind,ally])=>({kind,x:ally.x,y:ally.y,facing:ally.facing,walking:ally.walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
       effects:g.effects, walking:g.walking,
       account:s.accountId?{username:s.username}:null,
       persistence:{enabled:!!s.accountId, savedAt:s.savedAt, error:s.saveError}};
@@ -108,6 +108,7 @@ export function createGameServer({store, env=process.env}) {
       if(!devCheatsAllowed) throw new PublicError(403,'Chế độ phát triển đã bị tắt trên máy chủ này.');
       g.setDevCheats(!g.devCheats);return;
     }
+    if(action==='hire-healer') {g.hireHealer();return;}
     if(action==='hire-companion') {g.hireCompanion();return;}
     if(action==='buy-weapon') {g.buyWeapon(data.weapon);return;}
     if(action==='equip-weapon') {g.equipWeapon(data.weapon);return;}

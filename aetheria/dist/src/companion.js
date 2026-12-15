@@ -23,14 +23,13 @@ export function companionPath(game, from, to) {
   }
   return [];
 }
-export function updateCompanion(game,dt) {
-  const ally=game.companion,p=game.p;
-  if(!p.companion || !ally) return;
+function followOwner(game,ally,dt,spacing=48) {
+  const p=game.p;
   ally.cooldown=Math.max(0,ally.cooldown-dt);
   ally.repath=Math.max(0,(ally.repath || 0)-dt);
   const distance=Math.hypot(p.x-ally.x,p.y-ally.y);
   ally.walking=false;
-  if(distance>48) {
+  if(distance>spacing) {
     let target=p;
     if(!game.clearShot(ally,p)) {
       if(!ally.repath) {ally.path=companionPath(game,ally,p);ally.repath=.8;}
@@ -47,6 +46,12 @@ export function updateCompanion(game,dt) {
       }
     }
   }
+  return distance;
+}
+export function updateCompanion(game,dt) {
+  const ally=game.companion;
+  if(!game.p.companion || !ally) return;
+  const distance=followOwner(game,ally,dt);
   // Stay with the owner rather than fighting on the other side of the map.
   if(ally.cooldown>0 || distance>340) return;
   const target=game.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-ally.x,e.y-ally.y)<=260 && game.clearShot(ally,e))
@@ -57,4 +62,16 @@ export function updateCompanion(game,dt) {
   game.vfx.push({type:'weapon',weapon:'ak',x:ally.x,y:ally.y,tx:target.x,ty:target.y,facing:ally.facing,start:game.time,duration:.16,radius:260});
   game.effects.push({x:target.x,y:target.y-30,text:'12',color:'#d2ee94',life:.65});
   if(target.hp<=0) game.rewardKill(target);
+}
+
+export function updateHealer(game,dt,maxHealth) {
+  const ally=game.healer,p=game.p;
+  if(!p.healer || !ally) return;
+  const distance=followOwner(game,ally,dt,72);
+  if(ally.cooldown>0 || distance>180 || p.hp<=0 || p.hp>=maxHealth || !game.clearShot(ally,p)) return;
+  const amount=Math.min(25,maxHealth-p.hp);
+  p.hp+=amount;ally.cooldown=3;
+  ally.facing=p.x>=ally.x?1:-1;
+  game.vfx.push({type:'heal',x:ally.x,y:ally.y,tx:p.x,ty:p.y,start:game.time,duration:.9});
+  game.effects.push({x:p.x,y:p.y-38,text:`+${amount} HP`,color:'#a8ffbc',life:1});
 }

@@ -27,3 +27,35 @@ test('follower crosses the bridge without walking through river or buildings',()
  for(let i=0;i<500;i++) {g.update(.05,false);const a=g.companion;assert.equal(blocked(a.x,a.y),false);if(Math.abs(a.x-riverX(a.y))<40) {crossed=true;assert.ok(a.y>465 && a.y<555);}}
  assert.equal(crossed,true);assert.ok(Math.hypot(g.p.x-g.companion.x,g.p.y-g.companion.y)<55);
 });
+
+test('healer requires 100 gold nearby, coexists with soldier and persists',()=>{
+ const g=recruit();g.p.gold=100;assert.equal(g.hireHealer(),false);
+ Object.assign(g.p,{x:520,y:710,gold:99});assert.equal(g.hireHealer(),false);assert.equal(g.p.gold,99);
+ g.p.gold=100;assert.equal(g.hireHealer(),true);assert.equal(g.p.gold,0);
+ assert.ok(g.companion);assert.ok(g.healer);
+ g.p.gold=100;assert.equal(g.hireHealer(),false);assert.equal(g.p.gold,100);
+ let data;const storage={setItem:(_,v)=>data=v,getItem:()=>data};g.save(storage);
+ for(const p of [readSave(storage),restoreCharacter(JSON.parse(data).player)]) {
+   const restored=new Game(p);assert.equal(p.healer,true);assert.ok(restored.healer);assert.ok(restored.companion);
+ }
+ assert.equal(restoreCharacter({healer:'true'}).healer,false);assert.equal(new Game().healer,null);
+});
+test('healer restores 25 HP with cooldown, caps HP and skips full or dead owner',()=>{
+ const g=new Game();Object.assign(g.p,{x:520,y:710,gold:100});g.hireHealer();g.enemies=[];
+ g.update(.05,false);assert.equal(g.healer.cooldown,0);assert.equal(g.vfx.length,0);
+ g.p.hp=40;g.update(.05,false);assert.equal(g.p.hp,65);assert.equal(g.healer.cooldown,3);assert.equal(g.vfx[0].type,'heal');
+ g.update(.05,false);assert.equal(g.p.hp,65);
+ for(let i=0;i<61;i++) g.update(.05,false);assert.equal(g.p.hp,90);
+ g.healer.cooldown=0;g.p.hp=119;g.update(.05,false);assert.equal(g.p.hp,120);
+ g.healer.cooldown=0;g.p.hp=0;g.update(.05,false);assert.equal(g.p.hp,0);
+});
+test('healer respects healing range and obstacles and follows over bridge',()=>{
+ const g=new Game();Object.assign(g.p,{x:520,y:710,gold:100});g.hireHealer();g.enemies=[];
+ Object.assign(g.p,{x:730,y:650,hp:30});Object.assign(g.healer,{x:840,y:650});
+ g.update(.05,false);assert.equal(g.p.hp,30);
+ Object.assign(g.p,{x:500,y:650});Object.assign(g.healer,{x:700,y:650});
+ g.update(.05,false);assert.equal(g.p.hp,30);
+ Object.assign(g.p,{x:1020,y:650,hp:120});Object.assign(g.healer,{x:640,y:610});
+ for(let i=0;i<500;i++) {g.update(.05,false);assert.equal(blocked(g.healer.x,g.healer.y),false);}
+ assert.ok(Math.hypot(g.p.x-g.healer.x,g.p.y-g.healer.y)<80);
+});

@@ -246,3 +246,26 @@ test('server owns hiring and broadcasts each companion to other players',async()
     assert.equal(live.game.p.gold,100);assert.equal(live.game.companion!==null,true);
   } finally {await app.close();}
 });
+
+test('server validates healer hire, heals authoritatively and broadcasts both allies',async()=>{
+ const app=await start(await createStore({}));
+ try {
+   const a=await request(app.origin,'join',{name:'Chủ đồng đội'}),b=await request(app.origin,'join',{name:'Người xem'});
+   const live=app.sessions.get(a.cookie.split('=')[1]);live.game.p.gold=100;
+   await request(app.origin,'action',{action:'hire-healer'},a.cookie);
+   assert.equal(live.game.p.healer,false);assert.equal(live.game.p.gold,100);
+   Object.assign(live.game.p,{x:640,y:610});live.game.hireCompanion();
+   Object.assign(live.game.p,{x:520,y:710,gold:100,hp:40});await sleep(90);
+   const socket=await connect(app.origin,a.cookie);socket.send({type:'action',action:'hire-healer',id:401});
+   const hired=await socket.next(m=>m.type==='ack' && m.id===401);
+   assert.equal(hired.state.player.healer,true);assert.equal(hired.state.player.gold,0);
+   assert.deepEqual(hired.state.companions.map(c=>c.kind).sort(),['healer','soldier']);
+   await sleep(100);
+   const state=await request(app.origin,'state',null,a.cookie);assert.equal(state.data.player.hp,65);
+   assert.ok(state.data.vfx.some(v=>v.type==='heal'));
+   const observer=await request(app.origin,'state',null,b.cookie);
+   assert.equal(observer.data.player.healer,false);assert.equal(observer.data.companions.length,2);
+   assert.ok(observer.data.companions.every(c=>!c.own));assert.ok(observer.data.vfx.some(v=>v.type==='heal'));
+   await sleep(90);live.game.p.gold=100;await request(app.origin,'action',{action:'hire-healer'},a.cookie);assert.equal(live.game.p.gold,100);
+ } finally {await app.close();}
+});
