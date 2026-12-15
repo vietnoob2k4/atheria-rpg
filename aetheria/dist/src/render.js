@@ -1,7 +1,7 @@
 import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
 import { weaponId, WEAPONS } from './weapons.js';
 import { daylight, worldSeconds } from './daylight.js';
-import { SKILLS } from './engine.js';
+import { SKILLS, dayKey } from './engine.js';
 import { WORLD, TREES, NPCS, hash, riverX } from './world.js';
 const C = {
   grass: '#66894e',
@@ -123,6 +123,7 @@ export class Renderer {
       r(x + 1, y - 31, 2, 12, '#af7645');
       r(x - 8, y - 36, 21, 4, '#676449');
     }
+    this.decorateVillage(c);
     // Village well and garden.
     r(585, 622, 45, 25, '#425951');
     r(581, 616, 52, 15, '#b8b29a');
@@ -136,6 +137,112 @@ export class Renderer {
         r(148 + i * 17, 475 + j * 17, 6, 8, '#abc277');
         r(145 + i * 17, 479 + j * 17, 12, 3, '#627b45');
       }
+    }
+  }
+  decorateVillage(c) {
+    const r = (a, b, d, e, col) => this.rect(c, a, b, d, e, col);
+    const cobble = (x, y, w, h) => {
+      r(x - 3, y - 3, w + 6, h + 6, '#7b7157');
+      r(x, y, w, h, '#b3a883');
+      for (let yy = y; yy < y + h; yy += 8) for (let xx = x + (yy / 8 % 2) * 6; xx < x + w; xx += 12) {
+        const s = hash(xx * 3 + yy * 7);
+        r(xx, yy, 10, 6, s < .33 ? '#a79c78' : s < .66 ? '#c4b992' : '#9c926f');
+        r(xx, yy + 5, 10, 1, '#7b7157');
+      }
+    };
+    // Cobbled plaza and paths (decorative; walkable).
+    cobble(430, 482, 150, 98);
+    cobble(508, 368, 30, 114);
+    cobble(508, 580, 30, 170);
+    cobble(580, 497, 142, 26);
+    cobble(286, 404, 28, 40);
+    cobble(286, 444, 144, 26);
+    // Plaza centrepiece: small stone fountain with water.
+    r(480, 515, 54, 30, '#6a6a5c');
+    r(484, 510, 46, 28, '#8f9484');
+    r(489, 514, 36, 18, '#5eacb5');
+    r(494, 517, 14, 3, '#9cd2c4');
+    r(502, 496, 6, 18, '#8f9484');
+    r(500, 492, 10, 6, '#bac1a4');
+    r(504, 484, 2, 8, '#9cd2c4');
+    // Flower beds and pots along houses.
+    const bed = (x, y, w, cols) => {
+      r(x, y + 4, w, 12, '#5a4632');
+      r(x, y + 2, w, 3, '#7b6246');
+      for (let i = 0; i < w; i += 8) {
+        r(x + i + 2, y - 3, 2, 8, '#4d794a');
+        r(x + i, y - 6, 6, 5, cols[(i / 8) % cols.length]);
+        r(x + i + 2, y - 4, 2, 1, '#fff2b8');
+      }
+    };
+    bed(226, 410, 50, ['#e07a8f', '#f3d89b', '#c3b5d0']);
+    bed(322, 410, 50, ['#f3d89b', '#e07a8f', '#d99a5b']);
+    bed(456, 372, 48, ['#c3b5d0', '#e07a8f', '#f3d89b']);
+    bed(542, 372, 48, ['#e07a8f', '#f3d89b', '#c3b5d0']);
+    bed(200, 788, 110, ['#d99a5b', '#e07a8f', '#c3b5d0', '#f3d89b']);
+    // Market stall with striped awning next to the merchant.
+    r(305, 590, 82, 12, '#3b51384d');
+    r(309, 570, 4, 30, '#765f43');
+    r(379, 570, 4, 30, '#765f43');
+    for (let i = 0; i < 6; i++) {
+      r(305 + i * 14, 556, 14, 14, i % 2 ? '#e8e0c6' : '#b5483e');
+      r(305 + i * 14, 568, 14, 4, i % 2 ? '#c9bfa0' : '#8f3a33');
+    }
+    r(308, 584, 76, 14, '#8b6650');
+    r(308, 584, 76, 3, '#b08b51');
+    for (const [x, col] of [[314, '#cf5f4d'], [330, '#e0b04c'], [346, '#7fae5a'], [362, '#cf5f4d']]) {
+      r(x, 578, 10, 7, col);
+      r(x + 2, 576, 4, 2, '#f1d68a');
+    }
+    // Barrels, crates and sacks.
+    const barrel = (x, y) => {
+      r(x + 2, y + 18, 20, 4, '#233a3440');
+      r(x, y, 18, 20, '#7a5636');
+      r(x + 2, y, 3, 20, '#a37a4b');
+      r(x, y + 4, 18, 2, '#4b3a2a');
+      r(x, y + 14, 18, 2, '#4b3a2a');
+    };
+    const crate = (x, y) => {
+      r(x + 2, y + 17, 22, 4, '#233a3440');
+      r(x, y, 22, 18, '#9a7648');
+      r(x + 2, y + 2, 18, 14, '#b88d57');
+      r(x, y, 22, 2, '#6c5232');
+      r(x + 10, y, 2, 18, '#6c5232');
+    };
+    barrel(402, 606); barrel(422, 610); crate(398, 580);
+    barrel(330, 680); crate(325, 705);
+    r(224, 646, 16, 14, '#d4c9a0'); r(228, 642, 8, 6, '#c2b78c');
+    // Notice board near the plaza.
+    r(396, 506, 4, 36, '#6c5232'); r(432, 506, 4, 36, '#6c5232');
+    r(392, 496, 48, 30, '#8b6650');
+    r(396, 500, 40, 22, '#d9cba0');
+    r(400, 504, 12, 8, '#f4ecd0'); r(416, 506, 14, 6, '#f4ecd0'); r(402, 514, 10, 5, '#f4ecd0');
+    r(404, 505, 2, 2, '#b5483e'); r(420, 507, 2, 2, '#b5483e');
+    // Benches by the plaza.
+    for (const [x, y] of [[440, 588], [540, 588], [588, 462]]) {
+      r(x, y + 12, 36, 4, '#233a3440');
+      r(x, y, 36, 5, '#a37a4b');
+      r(x, y + 6, 36, 4, '#8b6650');
+      r(x + 3, y + 10, 4, 6, '#4b3a2a');
+      r(x + 29, y + 10, 4, 6, '#4b3a2a');
+    }
+    // Festival bunting between the two lamp posts.
+    for (let i = 0; i < 20; i++) {
+      const x = 395 + i * 11, y = 376 + Math.sin(i / 19 * Math.PI) * 12;
+      r(x, y, 12, 2, '#5b4a38');
+      r(x + 2, y + 2, 7, 7, ['#e07a8f', '#f3d89b', '#7fb5c8', '#a4c777'][i % 4]);
+      r(x + 4, y + 8, 3, 2, ['#e07a8f', '#f3d89b', '#7fb5c8', '#a4c777'][i % 4]);
+    }
+    // Village welcome sign and tall banners at the east entrance.
+    r(640, 466, 4, 30, '#6c5232');
+    r(626, 456, 32, 14, '#8b6650');
+    r(629, 459, 26, 8, '#d9cba0');
+    r(633, 462, 18, 2, '#6c5232');
+    for (const x of [570, 680]) {
+      r(x, 440, 3, 42, '#765f43');
+      r(x + 3, 442, 16, 24, '#3f6d86');
+      r(x + 3, 462, 8, 6, '#3f6d86');
+      r(x + 7, 449, 8, 8, '#f3d89b');
     }
   }
   house(c, x, y, w, h, roof) {
@@ -259,6 +366,32 @@ export class Renderer {
     r(-9,-14,19,3,'#574b35');
     drawWeapon(c,'ak',x,y-12,.8,ally.facing || 1);
   }
+  npcProp(c, n) {
+    const r = (dx, dy, w, h, color) => this.rect(c, n.x + dx, n.y + dy, w, h, color);
+    if (n.id === 'alchemist') {
+      r(-11, -52, 24, 5, '#355f55'); r(-7, -62, 16, 11, '#4a7f70'); r(-7, -53, 16, 2, '#e0c36a');
+      r(13, -28, 8, 12, '#6acdb7'); r(15, -32, 4, 5, '#c8f2e4'); r(14, -22, 6, 4, '#e07a8f');
+    } else if (n.id === 'smith') {
+      r(-9, -26, 20, 20, '#4b3a2a'); r(-9, -26, 20, 3, '#6c5232');
+      r(15, -34, 4, 28, '#765f43'); r(10, -40, 16, 9, '#8d939a'); r(10, -40, 16, 2, '#c9ced3');
+    } else if (n.id === 'gifter') {
+      r(-12, -50, 24, 5, '#b5483e'); r(-8, -58, 16, 9, '#c9574a');
+      r(12, -22, 14, 12, '#d9cba0'); r(12, -17, 14, 2, '#b5483e'); r(18, -22, 2, 12, '#b5483e');
+    } else if (n.id === 'daily') {
+      r(-9, -26, 20, 6, '#f3d89b'); r(-11, -52, 24, 4, '#8a5a8f');
+      r(14, -30, 12, 15, '#efe3b8'); r(16, -27, 8, 1, '#a38a5a'); r(16, -23, 8, 1, '#a38a5a');
+    }
+  }
+  guard(c, g, time) {
+    const {x,y}=g;
+    this.person(c,x,y,'#5b7fb0',time);
+    const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
+    r(-10,-49,22,9,'#3b5a85');r(-7,-54,16,7,'#6f90bf');r(-2,-58,5,5,'#d8c070');
+    r(-9,-30,20,16,'#6d8fc0');r(-9,-30,20,3,'#c9d4e6');r(-3,-28,6,14,'#d8c070');
+    const side=g.facing===-1?-1:1,swing=g.attacking>0?(.25-g.attacking)*60:0;
+    r(side*20+swing*side,-52,3,46,'#b9bfc7');r(side*20-3+swing*side,-56,9,7,'#e5e9ee');
+    r(side*14,-30,10,18,'#3f5f90');
+  }
   enemy(c, e, t) {
     const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
     r(-17, -2, 35, 8, '#244a3655');
@@ -339,7 +472,10 @@ export class Renderer {
       draw: () => {
         if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
-        else this.person(c, n.x, n.y, n.color);
+        else {
+          this.person(c, n.x, n.y, n.color);
+          this.npcProp(c, n);
+        }
         c.textAlign = 'center';
         c.font = '9px sans-serif';
         c.fillStyle = '#e7dda7';
@@ -347,6 +483,12 @@ export class Renderer {
         c.font = '7px sans-serif';
         c.fillStyle = '#e7e9d7';
         c.fillText(n.role, n.x, n.y - 52);
+        const mark = n.id === 'gifter' && !p.gift ? '🎁' : n.id === 'daily' && p.daily?.day !== dayKey() ? '★' : '';
+        if (mark) {
+          c.font = 'bold 16px Georgia';
+          c.fillStyle = '#ffe29a';
+          c.fillText(mark, n.x, n.y - 72 + Math.round(Math.sin(game.time * 4)) * 2);
+        }
         if (n.id === 'elara' && p.quest < 2) {
           c.font = 'bold 18px Georgia';
           c.fillStyle = '#ffe29a';
@@ -380,6 +522,11 @@ export class Renderer {
         c.fillText(other.name, other.x, other.y - 58);
       }
     });
+    for (const g of game.guards || []) entities.push({y:g.y,draw:()=>{
+      this.guard(c,g,g.walking?game.time:0);
+      c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#9fc8ff';
+      c.fillText(g.name,g.x,g.y-62);
+    }});
     const companions=game.companions || [...(game.companion?[{...game.companion,kind:'soldier',own:true}]:[]),...(game.healer?[{...game.healer,kind:'healer',own:true}]:[])];
     for(const ally of companions) entities.push({y:ally.y,draw:()=>{
       if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
@@ -644,6 +791,8 @@ export class Renderer {
       c.fillStyle = '#f4d58c';
       c.fillRect(n.x / WORLD.width * w - 1, n.y / WORLD.height * h - 1, 3, 3);
     }
+    c.fillStyle = '#7fb0ff';
+    for (const g of game.guards || []) c.fillRect(g.x / WORLD.width * w - 1, g.y / WORLD.height * h - 1, 3, 3);
     c.fillStyle = '#f6edbc';
     c.strokeStyle = '#314c40';
     c.lineWidth = 1;

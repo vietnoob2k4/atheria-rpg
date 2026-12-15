@@ -1,6 +1,16 @@
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { updateCompanion, updateHealer } from './companion.js';
 import { WORLD, NPCS, blocked, makeEnemies } from './world.js';
+import { makeGuards, updateGuards } from './guards.js';
+export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
+export const SHOP = Object.freeze({
+  potion5: { npc: 'alchemist', price: 65, name: '5 bình máu' },
+  mana: { npc: 'alchemist', price: 12, name: 'Bình mana' },
+  mana5: { npc: 'alchemist', price: 55, name: '5 bình mana' },
+  armor1: { npc: 'smith', price: 120, name: 'Giáp da', armor: 1 },
+  armor2: { npc: 'smith', price: 320, name: 'Giáp xích', armor: 2 },
+  armor3: { npc: 'smith', price: 700, name: 'Giáp thép', armor: 3 }
+});
 export const SKILLS = Object.freeze({
   whirl: { name: 'Lốc kiếm', key: '1', icon: '✧', mp: 18, cooldown: 5, damage: 36, radius: 115, color: '#ffe598', duration: .65 },
   flame: { name: 'Hỏa long', key: '3', icon: '♨', mp: 16, cooldown: 4, damage: 42, radius: 85, color: '#ff9361', duration: .9 },
@@ -21,6 +31,10 @@ export function freshPlayer() {
     hp: 120,
     mp: 60,
     potions: 5,
+    mpPotions: 0,
+    armor: 0,
+    gift: false,
+    daily: { day: 0, streak: 0 },
     kills: 0,
     quest: 0,
     facing: 1,
@@ -44,9 +58,13 @@ export function readSave(storage) {
     const s = JSON.parse(storage.getItem(SAVE_KEY));
     if (!s || s.version !== 1) return freshPlayer();
     const p = freshPlayer();
-    for (const k of ['level', 'xp', 'gold', 'potions', 'kills', 'quest']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
+    for (const k of ['level', 'xp', 'gold', 'potions', 'mpPotions', 'kills', 'quest']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
     p.level = Math.min(99, Math.max(1, p.level));
     p.quest = Math.min(3, p.quest);
+    p.armor = Math.min(3, Math.max(0, Math.floor(Number(s.player.armor)) || 0));
+    p.gift = s.player.gift === true;
+    const d = s.player.daily;
+    if (d && Number.isFinite(d.day) && Number.isFinite(d.streak)) p.daily = { day: Math.max(0, Math.floor(d.day)), streak: Math.min(7, Math.max(0, Math.floor(d.streak))) };
     p.companion = s.player.companion === true;
     p.healer = s.player.healer === true;
     Object.assign(p, normalizeEquipment(s.player));
@@ -76,6 +94,7 @@ export class Game {
       whirl: 0,
       dash: 0,
       potion: 0,
+      mana: 0,
       ...Object.fromEntries(Object.keys(SKILLS).map(key => [key, 0]))
     };
     this.time = 0;
@@ -87,6 +106,7 @@ export class Game {
     this.paused = false;
     this.weaponCombo = 0;
     this.devCheats = false;
+    this.guards = makeGuards();
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
@@ -144,6 +164,16 @@ export class Game {
       p.hp = Math.min(maxHp(p), p.hp + 80);
       this.cool.potion = 1;
       this.emit('log', 'Đã uống bình máu: +80 sinh lực.');
+      return;
+    }
+    if (type === 'mana') {
+      if (this.cool.mana > 0) return;
+      if (p.mpPotions <= 0) return this.emit('toast', 'Hết bình mana. Hãy ghé nhà giả kim Mira.');
+      if (p.mp >= maxMp(p)) return this.emit('toast', 'Năng lượng đã đầy.');
+      p.mpPotions--;
+      p.mp = Math.min(maxMp(p), p.mp + 60);
+      this.cool.mana = 1;
+      this.emit('log', 'Đã uống bình mana: +60 năng lượng.');
       return;
     }
     if (type === 'dash') {
@@ -234,7 +264,7 @@ export class Game {
   rewardKill(e) {
     if(e.dead) return;
     const p=this.p;
-    e.dead = 12;
+    e.dead = e.raider ? 45 : 12;
     p.gold += e.type === 'slime' ? 8 : 18;
     this.gainXp(e.type === 'slime' ? 24 : 45);
     if (e.type === 'slime' && p.quest === 1) p.kills++;
@@ -259,6 +289,51 @@ export class Game {
     this.p.healer=true;
     this.healer={x:npc.x,y:npc.y,facing:1,cooldown:0};
     this.emit('toast','Đã thuê Linh! Cô ấy sẽ đi theo và tự hồi máu cho bạn.');
+    return true;
+  }
+  nearNpc(id, label) {
+    if (this.nearestNPC()?.id === id) return true;
+    this.emit('toast', `Đến gần ${label} trước.`);
+    return false;
+  }
+  buyItem(id) {
+    if (typeof id !== 'string' || !Object.hasOwn(SHOP, id)) return false;
+    const item = SHOP[id], p = this.p;
+    if (!this.nearNpc(item.npc, item.npc === 'smith' ? 'Gorn' : 'Mira')) return false;
+    if (item.armor) {
+      if ((p.armor || 0) >= item.armor) {this.emit('toast', 'Bạn đã có giáp này hoặc tốt hơn.'); return false;}
+      if (item.armor !== (p.armor || 0) + 1) {this.emit('toast', 'Hãy mua giáp theo thứ tự: da, xích, thép.'); return false;}
+    }
+    if (!this.spendGold(item.price)) {this.emit('toast', `Cần ${item.price} vàng để mua ${item.name}.`); return false;}
+    if (id === 'potion5') p.potions += 5;
+    else if (id === 'mana') p.mpPotions++;
+    else if (id === 'mana5') p.mpPotions += 5;
+    else p.armor = item.armor;
+    this.emit('toast', `Đã mua ${item.name}.`);
+    return true;
+  }
+  claimGift() {
+    if (!this.nearNpc('gifter', 'Tom')) return false;
+    const p = this.p;
+    if (p.gift) {this.emit('toast', 'Bạn đã nhận quà tân thủ rồi.'); return false;}
+    p.gift = true;
+    p.gold += 50;
+    p.potions += 3;
+    p.mpPotions += 2;
+    this.emit('toast', 'Tom tặng bạn quà tân thủ: 50 vàng, 3 bình máu, 2 bình mana!');
+    return true;
+  }
+  claimDaily(now = Date.now()) {
+    if (!this.nearNpc('daily', 'Sera')) return false;
+    const p = this.p, today = dayKey(now);
+    if (p.daily?.day === today) {this.emit('toast', 'Hôm nay bạn đã nhận thưởng. Hãy quay lại vào ngày mai.'); return false;}
+    const streak = p.daily?.day === today - 1 ? p.daily.streak % 7 + 1 : 1;
+    const gold = 30 + streak * 10 + (streak === 7 ? 100 : 0), potions = streak === 7 ? 3 : 1, mana = streak >= 3 ? (streak === 7 ? 3 : 1) : 0;
+    p.daily = { day: today, streak };
+    p.gold += gold;
+    p.potions += potions;
+    p.mpPotions += mana;
+    this.emit('toast', `Thưởng ngày ${streak}/7: +${gold} vàng, +${potions} bình máu${mana ? `, +${mana} bình mana` : ''}.`);
     return true;
   }
   buyWeapon(id) {
@@ -291,7 +366,12 @@ export class Game {
     return true;
   }
   nearestNPC() {
-    return NPCS.find(n => Math.hypot(n.x - this.p.x, n.y - this.p.y) < 80);
+    let best = null, bestD = 80;
+    for (const n of NPCS) {
+      const d = Math.hypot(n.x - this.p.x, n.y - this.p.y);
+      if (d < bestD) {best = n; bestD = d;}
+    }
+    return best;
   }
   interact() {
     const npc = this.nearestNPC();
@@ -342,7 +422,10 @@ export class Game {
     }
     updateCompanion(this,dt);
     updateHealer(this,dt,maxHp(p));
-    if (simulateEnemies) this.updateCombatAI(dt);
+    if (simulateEnemies) {
+      this.updateCombatAI(dt);
+      updateGuards(this.guards, this.enemies, dt);
+    }
     for (const f of this.effects) {
       f.life -= dt;
       f.y -= dt * 23;
@@ -360,6 +443,7 @@ export class Game {
         if (e.dead <= 0) {
           e.dead = 0;
           e.hp = e.maxHp;
+          e.guardKill = false;
           e.slow = 0;
           e.stun = 0;
           e.x = e.homeX;
@@ -371,7 +455,11 @@ export class Game {
       const distance = Math.hypot(e.x - p.x, e.y - p.y);
       let tx = e.homeX + Math.sin(this.time * .5 + e.phase) * 35,
         ty = e.homeY + Math.cos(this.time * .4 + e.phase) * 30;
-      if (distance < 175 && p.x > 875) {
+      if (e.raider) {
+        tx = 500 + Math.sin(this.time * .5 + e.phase) * 40;
+        ty = 520 + Math.cos(this.time * .4 + e.phase) * 30;
+      }
+      if (distance < 175 && (p.x > 875 || e.raider)) {
         tx = p.x;
         ty = p.y;
       }
@@ -387,7 +475,7 @@ export class Game {
       }
       e.attackTimer -= dt;
       if (distance < 31 && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = e.type === 'wolf' ? 14 : 8;
+        const damage = Math.max(1, (e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2);
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;

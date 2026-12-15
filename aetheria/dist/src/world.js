@@ -7,6 +7,34 @@ export const WORLD = {
   }
 };
 export const NPCS = [{id:'healer', name:'Linh', role:'Nữ pháp sư hồi máu · 100 vàng', x:520, y:710, color:'#b69acf'}, {id:'mercenary', name:'Bình', role:'Lính thuê AK · 100 vàng', x:640, y:610, color:'#798b4e'}, {
+  id: 'alchemist',
+  name: 'Mira',
+  role: 'Nhà giả kim · Bình máu/mana',
+  x: 350,
+  y: 520,
+  color: '#7fb9a0'
+}, {
+  id: 'smith',
+  name: 'Gorn',
+  role: 'Thợ rèn · Bán giáp',
+  x: 180,
+  y: 620,
+  color: '#a8694f'
+}, {
+  id: 'gifter',
+  name: 'Tom',
+  role: 'Quà tân thủ',
+  x: 570,
+  y: 425,
+  color: '#e0b66a'
+}, {
+  id: 'daily',
+  name: 'Sera',
+  role: 'Thưởng hằng ngày',
+  x: 460,
+  y: 650,
+  color: '#d98aa0'
+}, {
   id: 'elara',
   name: 'Elara',
   role: 'Trưởng làng',
@@ -43,7 +71,7 @@ export function blocked(x, y) {
   return TREES.some(t => Math.hypot(t.x - x, t.y - y) < 14 * t.size);
 }
 export function makeEnemies() {
-  return Array.from({
+  const enemies = Array.from({
     length: 11
   }, (_, i) => ({
     id: i,
@@ -59,4 +87,11 @@ export function makeEnemies() {
     attackTimer: 0,
     phase: hash(i) * 6.28
   }));
+  // Raiders cross the bridge now and then; town guards intercept them.
+  for (const [i, type] of [[11, 'slime'], [12, 'wolf']]) enemies.push({
+    id: i, x: 900, y: 505 + (i - 11) * 20, homeX: 900, homeY: 505 + (i - 11) * 20, type,
+    hp: type === 'slime' ? 45 : 85, maxHp: type === 'slime' ? 45 : 85,
+    dead: 25 + (i - 11) * 20, hit: 0, attackTimer: 0, phase: hash(i) * 6.28, raider: true
+  });
+  return enemies;
 }

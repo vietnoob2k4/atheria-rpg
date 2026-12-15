@@ -1,7 +1,7 @@
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, attackDamage } from './weapons.js';
 import { drawWeapon } from './weapon-art.js';
 import { Network } from './network.js';
-import { Game, readSave, maxHp, maxMp, nextXp, SKILLS } from './engine.js';
+import { Game, readSave, maxHp, maxMp, nextXp, SKILLS, SHOP, dayKey } from './engine.js';
 import { daylight, worldSeconds } from './daylight.js';
 import { Renderer } from './render.js';
 const $ = id => document.getElementById(id),
@@ -209,6 +209,35 @@ function npcPanel(id) {
       else {game.hireCompanion();game.save(storage);}
       npcPanel(id);sync();
     };
+  } else if (id === 'alchemist' || id === 'smith') {
+    const items = Object.entries(SHOP).filter(([, it]) => it.npc === id);
+    const next = (p.armor || 0) + 1;
+    const title = id === 'alchemist' ? ['NHÀ GIẢ KIM · MIRA', 'Bình thuốc của Mira', 'Bình máu hồi 80 HP, bình mana hồi 60 MP (phím R). Mua theo gói để rẻ hơn.'] : ['THỢ RÈN · GORN', 'Giáp của Gorn', `Mỗi cấp giáp giảm 2 sát thương từ quái. Giáp hiện tại: cấp ${p.armor || 0}/3. Mua theo thứ tự da → xích → thép.`];
+    open(`<div class="eyebrow">${title[0]}</div><h2>${title[1]}</h2><p>${title[2]}</p><p class="gold">Bạn có ${goldLabel()} vàng · Bình máu ${p.potions} · Bình mana ${p.mpPotions || 0}</p><div class="items">${items.map(([key, it]) => {
+      const locked = it.armor && it.armor !== next;
+      const label = it.armor && it.armor <= (p.armor || 0) ? 'Đã sở hữu' : `Mua · ${it.price} vàng`;
+      return `<div class="item">${it.name}<button class="primary" data-shop="${key}" ${locked || (it.armor && it.armor <= (p.armor || 0)) || !game.canSpendGold(it.price) ? 'disabled' : ''}>${label}</button></div>`;
+    }).join('')}</div>`);
+    content.querySelectorAll('[data-shop]').forEach(b => b.onclick = async () => {
+      if (network.managed) await network.send('buy-item', { item: b.dataset.shop });
+      else { game.buyItem(b.dataset.shop); game.save(storage); }
+      npcPanel(id); sync();
+    });
+  } else if (id === 'gifter') {
+    open(`<div class="eyebrow">QUÀ TÂN THỦ · TOM</div><h2>Món quà chào mừng</h2><p>Tom tặng mỗi nhân vật một gói quà một lần: 50 vàng, 3 bình máu và 2 bình mana.</p><button class="primary" id="claim-gift" ${p.gift ? 'disabled' : ''}>${p.gift ? 'Đã nhận quà' : 'Nhận quà'}</button>`);
+    $('claim-gift').onclick = async () => {
+      if (network.managed) await network.send('claim-gift');
+      else { game.claimGift(); game.save(storage); }
+      npcPanel(id); sync();
+    };
+  } else if (id === 'daily') {
+    const claimed = p.daily?.day === dayKey(), streak = p.daily?.streak || 0;
+    open(`<div class="eyebrow">THƯỞNG HẰNG NGÀY · SERA</div><h2>Điểm danh mỗi ngày</h2><p>Nhận thưởng mỗi ngày và giữ chuỗi liên tiếp để được nhiều hơn. Ngày 3+ có bình mana, ngày 7 nhận thưởng lớn (+100 vàng, 3 bình máu, 3 bình mana). Bỏ lỡ một ngày sẽ làm chuỗi quay lại ngày 1.</p><p class="gold">Chuỗi hiện tại: ${streak}/7</p><button class="primary" id="claim-daily" ${claimed ? 'disabled' : ''}>${claimed ? 'Hôm nay đã nhận' : 'Nhận thưởng hôm nay'}</button>`);
+    $('claim-daily').onclick = async () => {
+      if (network.managed) await network.send('claim-daily');
+      else { game.claimDaily(); game.save(storage); }
+      npcPanel(id); sync();
+    };
   } else if (id === 'elara') {
     const done = p.quest >= 2,
       ready = p.quest === 1 && p.kills >= 5;
@@ -248,8 +277,9 @@ function npcPanel(id) {
 function panel(type) {
   const p = game.p;
   if (type === 'inventory') {
-    open(`<div class="eyebrow">HÀNH TRANG · 1 Ô VŨ KHÍ</div><h2>Kho vũ khí của bạn</h2><p>◈ ${goldLabel()} vàng · Đang cầm <b>${equippedWeapon(p).name}</b>. Trang bị món mới sẽ thay món đang cầm, không cộng dồn chỉ số. Cặp búa liềm tính là một bộ vũ khí.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id)).join('')}</div><div class="item">♥ Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div>`);
+    open(`<div class="eyebrow">HÀNH TRANG · 1 Ô VŨ KHÍ</div><h2>Kho vũ khí của bạn</h2><p>◈ ${goldLabel()} vàng · Đang cầm <b>${equippedWeapon(p).name}</b>. Trang bị món mới sẽ thay món đang cầm, không cộng dồn chỉ số. Cặp búa liềm tính là một bộ vũ khí.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id)).join('')}</div><div class="item">♥ Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div><div class="item">✦ Bình mana × ${p.mpPotions || 0} · Giáp cấp ${p.armor || 0}<button class="primary" id="use-mana">Dùng · Hồi 60 MP (R)</button></div>`);
     bindWeapons(()=>panel('inventory'));
+    $('use-mana').onclick = () => { close(); game.action('mana'); sync(); };
     $('use-potion').onclick = () => {
       close();
       game.action('potion');
@@ -368,6 +398,7 @@ window.addEventListener('keydown', e => {
   for (const [id, skill] of Object.entries(SKILLS)) if (k === skill.key) game.action(id);
   if (k === '2') game.action('dash');
   if (k === 'q') game.action('potion');
+  if (k === 'r') game.action('mana');
   if (k === 'e') game.interact();
   if (k === 'b') panel('inventory');
   if (k === 'm') panel('map');

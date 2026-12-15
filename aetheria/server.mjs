@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Game, freshPlayer, maxHp, maxMp, SKILLS } from './dist/src/engine.js';
 import { makeEnemies } from './dist/src/world.js';
+import { makeGuards, updateGuards } from './dist/src/guards.js';
 import { createStore, PublicError, newToken, restoreCharacter } from './lib/store.mjs';
 
 const root = fileURLToPath(new URL('./dist/', import.meta.url));
@@ -23,6 +24,7 @@ async function body(req) {
 export function createGameServer({store, env=process.env}) {
   const sessions = new Map(), accounts = new Map(), loading = new Map(), authAttempts = new Map();
   const enemies = makeEnemies();
+  const guards = makeGuards();
   const worldStarted=performance.now();
   const secure = env.COOKIE_SECURE === 'true' || env.NODE_ENV === 'production';
   const capacity = 20;
@@ -87,7 +89,7 @@ export function createGameServer({store, env=process.env}) {
   function snapshot(s) {
     const g=s.game;
     const active=[...sessions.values()].filter(p=>Date.now()-p.seen<30000);
-    return {player:g.p, enemies, cool:g.cool, time:g.time, worldTime:(performance.now()-worldStarted)/1000, devCheats:g.devCheats,
+    return {player:g.p, enemies, guards, cool:g.cool, time:g.time, worldTime:(performance.now()-worldStarted)/1000, devCheats:g.devCheats,
       players:active.filter(p=>p!==s).map(p=>({...p.game.p, id:p.accountId || p.publicId})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
@@ -111,6 +113,9 @@ export function createGameServer({store, env=process.env}) {
     }
     if(action==='hire-healer') {g.hireHealer();return;}
     if(action==='hire-companion') {g.hireCompanion();return;}
+    if(action==='buy-item') {g.buyItem(data.item);return;}
+    if(action==='claim-gift') {g.claimGift();return;}
+    if(action==='claim-daily') {g.claimDaily();return;}
     if(action==='buy-weapon') {g.buyWeapon(data.weapon);return;}
     if(action==='equip-weapon') {g.equipWeapon(data.weapon);return;}
     if(action==='quest') {if(g.nearestNPC()?.id==='elara') g.acceptQuest(); return;}
@@ -121,7 +126,7 @@ export function createGameServer({store, env=process.env}) {
       if(action==='rest') {p.hp=maxHp(p);p.mp=maxMp(p);}
       return;
     }
-    if(['attack','dash','potion'].includes(action) || Object.hasOwn(SKILLS,action)) g.action(action);
+    if(['attack','dash','potion','mana'].includes(action) || Object.hasOwn(SKILLS,action)) g.action(action);
     else throw new PublicError(400,'Kỹ năng không hợp lệ.');
   }
   async function command(s,type,data) {
@@ -277,6 +282,7 @@ export function createGameServer({store, env=process.env}) {
       const nearest=active.reduce((best,s)=>!best || Math.hypot(s.game.p.x-enemy.x,s.game.p.y-enemy.y)<Math.hypot(best.game.p.x-enemy.x,best.game.p.y-enemy.y)?s:best,null);
       if(nearest) nearest.game.updateCombatAI(dt,[enemy]);
     }
+    if(active.length) updateGuards(guards,enemies,dt);
     for(const s of active) if(s.socket?.readyState===WebSocket.OPEN) send(s.socket,{type:'state',state:snapshot(s)});
   },50);
   const autosave=setInterval(()=>{

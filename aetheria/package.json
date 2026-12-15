@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node --env-file-if-exists=.env server.mjs",
     "test": "node --test tests/*.test.js",
-    "check": "node --check server.mjs && node --check lib/store.mjs && node --check db/migrate.mjs && node --check dist/src/main.js && node --check dist/src/network.js && node --check dist/src/engine.js && node --check dist/src/render.js && node --check dist/src/world.js && node --check dist/src/weapons.js && node --check dist/src/weapon-art.js && node --check dist/src/companion.js && node --check dist/src/daylight.js",
+    "check": "node --check server.mjs && node --check lib/store.mjs && node --check db/migrate.mjs && node --check dist/src/main.js && node --check dist/src/network.js && node --check dist/src/engine.js && node --check dist/src/render.js && node --check dist/src/world.js && node --check dist/src/weapons.js && node --check dist/src/weapon-art.js && node --check dist/src/companion.js && node --check dist/src/daylight.js && node --check dist/src/guards.js",
     "db:migrate": "node --env-file-if-exists=.env db/migrate.mjs",
     "db:smoke": "node --env-file-if-exists=.env tests/cloud-smoke.mjs"
   },
