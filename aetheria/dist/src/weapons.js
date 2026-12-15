@@ -1,0 +1,31 @@
+export const WORLD_UNITS_PER_METRE = 20;
+// Shared by client and authoritative server. One equipped id, separate ownership list.
+export const WEAPONS = Object.freeze({
+  sword: { name:'Kiếm tập sự', kind:'sword', icon:'⚔', damage:19, scaling:4, cooldown:.42, range:75, targets:3, skillBonus:0, price:0, color:'#e7dfad', strength:'Cân bằng tốc độ và sát thương; chém tối đa 3 quái gần.', style:'sweep' },
+  ironSword: { name:'Kiếm sắt', kind:'sword', icon:'⚔', damage:31, scaling:4, cooldown:.42, range:75, targets:3, skillBonus:12, price:100, color:'#dceeff', strength:'Bản nâng cấp của kiếm: +12 sát thương đòn thường và skill.', style:'sweep' },
+  spear: { name:'Thương phong hành', kind:'spear', icon:'➶', damage:27, scaling:4, cooldown:.65, range:135, targets:4, skillBonus:7, price:90, color:'#8cf4cd', strength:'Đâm xa, xuyên tối đa 4 quái trên một đường hẹp phía trước.', style:'pierce' },
+  dagger: { name:'Dao ảnh nguyệt', kind:'dagger', icon:'†', damage:12, scaling:3, cooldown:.24, range:48, targets:1, skillBonus:4, price:60, color:'#e2b4ff', strength:'Đánh rất nhanh; mỗi đòn thứ 3 gây gấp đôi sát thương.', style:'duel' },
+  bow: { name:'Cung tinh linh', kind:'bow', icon:'⌁', damage:34, scaling:4, cooldown:.85, range:310, targets:1, skillBonus:6, price:120, color:'#b3f399', strength:'Tầm xa nhất; tự ngắm quái gần nhất có đường bắn thông thoáng.', style:'ranged' },
+  axe: { name:'Rìu cuồng chiến', kind:'axe', icon:'⚒', damage:43, scaling:5, cooldown:.95, range:90, targets:5, skillBonus:10, price:140, color:'#ffb075', strength:'Sát thương lớn, chém lan tối đa 5 quái gần.', style:'sweep' },
+  hammer: { name:'Búa địa chấn', kind:'hammer', icon:'✚', damage:37, scaling:4, cooldown:1.15, range:85, targets:6, skillBonus:9, price:150, color:'#ffd87a', strength:'Đập diện rộng, làm choáng quái trúng đòn trong 0,6 giây.', style:'slam' },
+  chainsaw: { name:'Máy cưa lốc xoáy', kind:'chainsaw', icon:'▰', damage:11, scaling:2, cooldown:.2, range:58, targets:2, skillBonus:4, price:180, color:'#ffad68', strength:'Giữ Space/nút đánh để cưa liên tục; đánh tối đa 2 quái ở sát bên.', style:'saw', auto:true },
+  hammerSickle: { name:'Cặp búa liềm', kind:'hammerSickle', icon:'☭', damage:23, scaling:3, cooldown:.55, range:90, targets:3, skillBonus:7, price:160, color:'#ffd66b', strength:'Đánh lan, hút 15% máu. Phím 7: Hào quang đỏ vàng, sát thương bán kính 10m.', style:'drain' },
+  ak: { name:'Súng AK', kind:'ak', icon:'⌐', damage:8, scaling:2, cooldown:.16, range:235, targets:1, skillBonus:3, price:220, color:'#ffe39b', strength:'Giữ Space/nút đánh để bắn liên tục; tự ngắm, tầm trung. Không cần đạn trong bản thử.', style:'ranged', auto:true }
+});
+export function weaponId(player) {
+  if (player.weapon === 1) return 'ironSword';
+  return typeof player.weapon==='string' && Object.hasOwn(WEAPONS,player.weapon) ? player.weapon : 'sword';
+}
+export const equippedWeapon = player => WEAPONS[weaponId(player)];
+export function ownedWeapons(player) {
+  const owned = Array.isArray(player.weapons) ? player.weapons.filter(id=>typeof id==='string' && Object.hasOwn(WEAPONS,id)) : [];
+  // Upgrade pre-arsenal saves without losing their iron sword.
+  if (player.weapon===1) owned.push('ironSword');
+  return [...new Set(['sword',...owned])];
+}
+export function normalizeEquipment(data) {
+  const weapons=ownedWeapons(data);
+  const id=weaponId(data);
+  return {weapons,weapon:weapons.includes(id)?id:'sword'};
+}
+export const attackDamage = player => equippedWeapon(player).damage + equippedWeapon(player).scaling * player.level;

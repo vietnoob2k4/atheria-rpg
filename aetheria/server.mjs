@@ -25,6 +25,7 @@ export function createGameServer({store, env=process.env}) {
   const enemies = makeEnemies();
   const secure = env.COOKIE_SECURE === 'true' || env.NODE_ENV === 'production';
   const capacity = 20;
+  const devCheatsAllowed=env.NODE_ENV!=='production' && env.DEV_CHEATS!=='false';
   let stopping = false;
   const cookie = (token, expired=false) => `aetheria=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${expired?0:604800}${secure?'; Secure':''}`;
   const tokenFor = req => /(?:^|;\s*)aetheria=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie || '')?.[1];
@@ -85,7 +86,7 @@ export function createGameServer({store, env=process.env}) {
   function snapshot(s) {
     const g=s.game;
     const active=[...sessions.values()].filter(p=>Date.now()-p.seen<30000);
-    return {player:g.p, enemies, cool:g.cool, time:g.time,
+    return {player:g.p, enemies, cool:g.cool, time:g.time, devCheats:g.devCheats,
       players:active.filter(p=>p!==s).map(p=>({...p.game.p, id:p.accountId || p.publicId})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
@@ -99,14 +100,20 @@ export function createGameServer({store, env=process.env}) {
     if(data.target && Number.isFinite(data.target.x) && Number.isFinite(data.target.y)) s.game.target={x:Math.max(25,Math.min(1415,data.target.x)),y:Math.max(40,Math.min(1015,data.target.y))};
     if(data.cancel) s.game.target=null;
   }
-  function transact(s,action) {
+  function transact(s,action,data={}) {
     if(typeof action!=='string') throw new PublicError(400,'Kỹ năng không hợp lệ.');
     const g=s.game,p=g.p;
+    if(action==='dev-cheats') {
+      if(!devCheatsAllowed) throw new PublicError(403,'Chế độ phát triển đã bị tắt trên máy chủ này.');
+      g.setDevCheats(!g.devCheats);return;
+    }
+    if(action==='buy-weapon') {g.buyWeapon(data.weapon);return;}
+    if(action==='equip-weapon') {g.equipWeapon(data.weapon);return;}
     if(action==='quest') {if(g.nearestNPC()?.id==='elara') g.acceptQuest(); return;}
     if(['buy-potion','buy-sword','rest'].includes(action)) {
       if(g.nearestNPC()?.id!=='merchant') return;
-      if(action==='buy-potion' && p.gold>=15) {p.gold-=15;p.potions++;}
-      if(action==='buy-sword' && p.gold>=100 && !p.weapon) {p.gold-=100;p.weapon=1;}
+      if(action==='buy-potion' && g.spendGold(15)) p.potions++;
+      if(action==='buy-sword') g.buyWeapon('ironSword');
       if(action==='rest') {p.hp=maxHp(p);p.mp=maxMp(p);}
       return;
     }
@@ -118,7 +125,7 @@ export function createGameServer({store, env=process.env}) {
     if(type==='input') return input(s,data);
     if(type==='action') {
       if(Date.now()-s.lastAction<80) throw new PublicError(429,'Thao tác quá nhanh.');
-      s.lastAction=Date.now();transact(s,data.action);
+      s.lastAction=Date.now();transact(s,data.action,data);
     } else if(type==='name') s.game.p.name=cleanName(data.name);
     else if(type==='chat') {
       if(Date.now()-s.lastChat<1000) throw new PublicError(429,'Vui lòng đợi trước khi gửi tin tiếp.');
@@ -170,7 +177,7 @@ export function createGameServer({store, env=process.env}) {
       if(pathname==='/healthz') {await store.health();return json(res,200,{ok:true,persistent:store.persistent});}
       if(pathname.startsWith('/api/')) {
         if(req.method==='POST' && !validOrigin(req)) throw new PublicError(403,'Origin refused');
-        if(pathname==='/api/config' && req.method==='GET') return json(res,200,{multiplayer:true,capacity,persistent:store.persistent,transport:'websocket',tickRate:20});
+        if(pathname==='/api/config' && req.method==='GET') return json(res,200,{multiplayer:true,capacity,persistent:store.persistent,transport:'websocket',tickRate:20,devCheats:devCheatsAllowed});
         if(['/api/auth/register','/api/auth/login'].includes(pathname) && req.method==='POST') {
           const s=await authenticate(req,await body(req),pathname.endsWith('register'));
           return json(res,200,snapshot(s),{'Set-Cookie':cookie(s.token)});

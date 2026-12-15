@@ -23,11 +23,17 @@ npm test
 npm run check
 ```
 
+## Phím tắt phát triển
+
+Nhấn **Ctrl+Shift+C** khi đang tập trung vào game để bật/tắt **vàng và mana vô hạn** cho nhân vật hiện tại. Dùng được cả khi mở kho đồ/cửa hàng; không bắt phím khi đang nhập văn bản. Vàng và MP hiển thị `∞`, mua đồ không mất vàng và skill/lướt không tốn mana. Hồi chiêu, giá mua thường, yêu cầu sở hữu vũ khí và quy tắc một ô trang bị vẫn giữ nguyên.
+
+Đây là cờ tạm trong phiên, không ghi `Infinity` hoặc cờ cheat vào DB/localStorage. Vàng và mana thật giữ nguyên, vật phẩm mua khi thử nghiệm vẫn lưu bình thường. Chơi đơn chỉ bật trên localhost hoặc file cục bộ. Online chỉ server ngoài production mới chấp nhận; có thể tắt thêm bằng `DEV_CHEATS=false`. `NODE_ENV=production` luôn chặn, kể cả khi `DEV_CHEATS=true`. Khởi động lại server và tải lại trang sau khi cập nhật code.
+
 ## Kỹ năng chiến đấu
 
 | Phím | Kỹ năng | Hiệu ứng | MP | Hồi chiêu |
 | --- | --- | --- | --- | --- |
-| Space | Chém kiếm | Chém thường tầm gần | 0 | 0,42s |
+| Space | Tấn công thường | Theo vũ khí đang cầm | 0 | Theo vũ khí |
 | 1 | Lốc kiếm | Vệt kiếm vàng xoay quanh người, tầm 115 | 18 | 5s |
 | 2 | Lướt nhanh | Di chuyển nhanh theo hướng đang đi | 10 | 3s |
 | 3 | Hỏa long | Bùng lửa phía trước hướng mặt, bán kính 85 | 16 | 4s |
@@ -37,6 +43,28 @@ npm run check
 
 Bốn kỹ năng mới dùng được ngay từ cấp 1. Sát thương được áp dụng ngay lúc kích hoạt; hiệu ứng tiếp tục chạy ngắn sau đó. MP tự hồi 2,5 mỗi giây; có thể nghỉ miễn phí ở Orin. Trên điện thoại, chạm vào ô kỹ năng. Ô kỹ năng hiển thị số giây hồi chiêu; chiêu thiếu MP đổi màu. Máy chủ xác thực sát thương, MP và hồi chiêu; người cùng phòng nhìn thấy hiệu ứng phép của nhau. Tùy chọn giảm chuyển động của hệ điều hành giảm hạt sáng và chuyển động hiệu ứng.
 
+## Vũ khí và trang bị
+
+Nhấn **B** để xem kho vũ khí và điểm mạnh. Nhân vật khởi đầu với kiếm tập sự. Đến gần **Orin**, nhấn **E** để mua các món khác bằng vàng kiếm được khi hạ quái; mua xong mở túi và chọn **Trang bị**. Mỗi nhân vật có đúng **một ô vũ khí**: đổi món sẽ thay vũ khí đang cầm, chỉ số không cộng dồn. Cặp búa liềm là một bộ trong cùng ô. Không thể đổi khi đòn đánh còn hồi chiêu.
+
+| Loại | Điểm mạnh | Hạn chế |
+| --- | --- | --- |
+| Kiếm | Cân bằng, chém tối đa 3 quái | Tầm vừa; kiếm sắt là bản nâng cấp +12 sát thương |
+| Thương | Tầm 135, xuyên 4 quái theo đường hẹp | Chỉ đâm trước mặt, chậm hơn kiếm |
+| Dao | Đánh nhanh, mỗi đòn thứ 3 sát thương gấp đôi | Tầm 48, chỉ một mục tiêu; đổi vũ khí mất combo |
+| Cung | Tầm xa nhất 310, tự ngắm | Bắn chậm, một mục tiêu, bị vật cản chặn |
+| Rìu | Sát thương mỗi đòn cao, chém tối đa 5 quái | Hồi đòn 0,95s |
+| Búa | Đánh 6 quái, làm choáng 0,6s | Hồi đòn 1,15s |
+| Máy cưa | Giữ Space/nút đánh để cưa nhanh, 2 mục tiêu | Tầm 58, sát thương từng nhịp thấp |
+| Cặp búa liềm | Đỏ–vàng vắt chéo, hút máu; phím 7 gây sát thương bán kính 10m | Sát thương vừa, không hút máu từ đòn đánh hụt/quái chết |
+| AK | Giữ Space/nút đánh để bắn nhanh, tầm 235, tự ngắm | Một mục tiêu, sát thương mỗi viên thấp, không xuyên vật cản |
+
+**Chiêu riêng cặp búa liềm — Hào quang đỏ vàng (phím 7):** chỉ dùng khi đang trang bị bộ này. Tiêu hao 30 MP, hồi 12 giây, gây một lượt sát thương `52 + 4 × cấp + 7` lên mọi quái sống trong bán kính 10m (quy ước 1m = 20 đơn vị bản đồ, tức bán kính 200). Không giới hạn số mục tiêu. Hiệu ứng phát sáng đỏ–vàng và biểu tượng búa liềm vắt chéo tồn tại 1,6 giây; đây là hiệu ứng hình ảnh sau sát thương tức thời. Chiêu không hút máu; hút máu vẫn áp dụng cho đòn thường. Đổi vũ khí không xóa hồi chiêu.
+
+Đòn thường dùng sát thương/tầm/tốc độ riêng của vũ khí; các skill phép giữ nguyên phạm vi và nhận bonus từ duy nhất món đang cầm. Cung/AK áp dụng sát thương ngay lúc bắn, đường tên/đạn là hiệu ứng hình ảnh; không tiêu hao đạn trong bản thử nghiệm. Vũ khí cầm trên tay và hiệu ứng đòn đánh được đồng bộ qua WebSocket.
+
+Kho vũ khí `weapons` và ô đang cầm `weapon` nằm trong JSON nhân vật hiện có, tự lưu cả localStorage và PostgreSQL, không cần thay schema DB. Bản lưu cũ `weapon: 0/1` tự chuyển thành kiếm tập sự/kiếm sắt; vũ khí lạ hoặc không thuộc kho bị loại bỏ khi nạp bản lưu.
+
 ## Đã có
 
 - Thế giới 1440 × 1040, làng, rừng, sông, cầu, va chạm, bản đồ nhỏ và bản đồ lớn.
@@ -44,7 +72,7 @@ Bốn kỹ năng mới dùng được ngay từ cấp 1. Sát thương được 
 - Kiếm sĩ với chém thường, Lốc kiếm, lướt, bình máu, MP và hồi chiêu.
 - Slime và sói với AI đuổi theo, tấn công, hồi sinh; HP, EXP, lên cấp, vàng.
 - Chuỗi nhiệm vụ nhận từ NPC, hạ 5 Slime, trở lại nhận thưởng một lần.
-- Nhà buôn bán bình máu, kiếm sắt; nghỉ miễn phí hồi HP/MP.
+- Nhà buôn bán bình máu và kho 9 loại vũ khí; nghỉ miễn phí hồi HP/MP.
 - Túi đồ, hồ sơ, đổi tên; lưu tiến trình bằng localStorage mỗi 5 giây.
 - Nhật ký, chat phòng và người chơi thật khi chạy bằng máy chủ Node.js; bản tĩnh dùng lời nhắn cục bộ.
 

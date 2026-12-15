@@ -25,6 +25,7 @@ export class Network {
     this.game.enemies=state.enemies;this.game.time=state.time;this.game.others=state.players;
     this.game.attackAnim=state.attackAnim;this.game.whirling=state.whirling;
     this.game.effects=state.effects;this.game.vfx=state.vfx || [];this.game.walking=state.walking;
+    this.game.devCheats=state.devCheats===true;
     this.game.snapshotAt=performance.now();
     this.account=state.account;this.persistence=state.persistence;
     for(const e of state.events) this.game.emit(e.type,e.text);
@@ -133,8 +134,8 @@ export class Network {
       this.socket.send(JSON.stringify({type,...data,id}));
     });
   }
-  async send(action) {
-    try {await this.rpc('action',{action});} catch(error) {this.game.emit('toast',error.message);}
+  async send(action,data={}) {
+    try {await this.rpc('action',{...data,action});} catch(error) {this.game.emit('toast',error.message);}
   }
   tick() {
     if(!this.online || this.socket?.readyState!==WebSocket.OPEN) return;

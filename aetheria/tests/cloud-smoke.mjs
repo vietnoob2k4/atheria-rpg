@@ -27,7 +27,7 @@ try {
   const registered=await request(origin,'auth/register',{username,password});
   const session=[...app.sessions.values()].find(s=>s.username===username);
   accountId=session.accountId;
-  Object.assign(session.game.p,{gold:123,quest:1,kills:3,weapon:1});
+  Object.assign(session.game.p,{gold:123,quest:1,kills:3,weapon:'ak',weapons:['sword','ak','hammerSickle']});
   stage='save';
   await request(origin,'name',{name:'Cloud smoke knight'},registered.cookie);
   await app.close();app=null;
@@ -35,7 +35,8 @@ try {
   stage='restore after restart';
   const restored=await request(origin,'join',{name:'Must not replace DB name'},registered.cookie);
   assert.equal(restored.data.player.gold,123);
-  assert.equal(restored.data.player.weapon,1);
+  assert.equal(restored.data.player.weapon,'ak');
+  assert.deepEqual(restored.data.player.weapons,['sword','ak','hammerSickle']);
   assert.equal(restored.data.player.kills,3);
   assert.equal(restored.data.player.name,'Cloud smoke knight');
   stage='login';

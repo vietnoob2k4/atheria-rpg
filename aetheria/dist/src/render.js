@@ -1,3 +1,5 @@
+import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
+import { weaponId, WEAPONS } from './weapons.js';
 import { SKILLS } from './engine.js';
 import { WORLD, TREES, NPCS, hash, riverX } from './world.js';
 const C = {
@@ -199,7 +201,7 @@ export class Renderer {
     c.fill();
     c.drawImage(this.treeSprites.get(variant), Math.round(x - 50 * s), Math.round(y - 112 * s), Math.round(100 * s), Math.round(124 * s));
   }
-  person(c, x, y, color, time = 0, facing = 1, hero = false) {
+  person(c, x, y, color, time = 0, facing = 1, hero = false, weapon = 'sword') {
     const r = (a, b, w, h, col) => this.rect(c, x + a * facing - (facing < 0 ? w : 0), y + b, w, h, col);
     this.rect(c, x - 12, y - 2, 26, 8, '#263d3b55');
     const walk = Math.sin(time * 12) * 2;
@@ -226,17 +228,9 @@ export class Renderer {
     r(-7, -28, 4, 14, '#d0d8c4');
     r(-10, -15, 22, 4, '#6b5d45');
     if (hero) {
-      r(17, -34, 4, 32, '#d3e1d6');
-      r(14, -10, 11, 4, '#d6b877');
-      r(18, -6, 3, 9, '#746346');
-      r(-17, -26, 7, 18, '#687e83');
-      r(-17, -23, 3, 11, '#b5c0ae');
-      r(-18, -27, 10, 3, '#e6d19b');
-      r(-13, -22, 2, 9, '#ddc287');
-      r(-16, -19, 8, 2, '#ddc287');
+      drawWeapon(c,weapon,x,y-12,1,facing);
       r(-8, -49, 19, 2, '#edf0db');
       r(-3, -55, 5, 7, '#b95755');
-      r(20, -31, 1, 20, '#ffffff');
       r(-4, -24, 10, 2, '#e1ece0');
     }
   }
@@ -339,7 +333,7 @@ export class Renderer {
       y: p.y,
       draw: () => {
         if (game.invulnerable > 0 && Math.floor(game.time * 20) % 2) return;
-        this.person(c, p.x, p.y, '#81b5bc', game.walking ? game.time : 0, p.facing, true);
+        this.person(c, p.x, p.y, '#81b5bc', game.walking ? game.time : 0, p.facing, true, weaponId(p));
         c.font = '9px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = '#ffffd6';
@@ -352,7 +346,7 @@ export class Renderer {
     for (const other of game.others || []) entities.push({
       y: other.y,
       draw: () => {
-        this.person(c, other.x, other.y, '#c69aab', game.time, other.facing, true);
+        this.person(c, other.x, other.y, '#c69aab', game.time, other.facing, true, weaponId(other));
         c.font = '9px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = '#f2dfad';
@@ -368,7 +362,7 @@ export class Renderer {
       c.ellipse(game.target.x, game.target.y, 10, 4, 0, 0, Math.PI * 2);
       c.stroke();
     }
-    if (game.attackAnim > 0) {
+    if (game.attackAnim > 0 && game.whirling) {
       c.strokeStyle = game.whirling ? '#fff1b1' : '#dfefde';
       c.lineWidth = game.whirling ? 5 : 3;
       c.beginPath();
@@ -410,11 +404,44 @@ export class Renderer {
     c.fillRect(0, 0, w, h);
     this.drawMini(game);
   }
+  drawWeaponEffect(c,v,t) {
+    const weapon=WEAPONS[v.weapon];
+    if(!weapon) return;
+    c.save();c.translate(v.x,v.y-15);c.globalAlpha=(1-t)*.9;
+    c.strokeStyle=weapon.color;c.fillStyle=weapon.color;c.lineWidth=3;
+    const dx=v.tx-v.x,dy=v.ty-v.y;
+    if(weapon.style==='ranged') {
+      c.beginPath();
+      const start=weapon.kind==='ak'?0:Math.max(0,t-.2),end=weapon.kind==='ak'?1:t;
+      c.moveTo(dx*start,dy*start);c.lineTo(dx*end,dy*end);c.stroke();
+      if(weapon.kind==='bow') {
+        const length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length;
+        c.beginPath();c.moveTo(dx*t-ux*6-uy*4,dy*t-uy*6+ux*4);c.lineTo(dx*t,dy*t);c.lineTo(dx*t-ux*6+uy*4,dy*t-uy*6-ux*4);c.stroke();
+      } else {
+        this.rect(c,22*v.facing,-4,12,8,'#fff0a5');
+        this.rect(c,27*v.facing,-8,4,16,'#ffb354');
+      }
+    } else if(weapon.style==='pierce') {
+      c.beginPath();c.moveTo(v.facing*20,0);c.lineTo(v.facing*v.radius*(.4+t*.6),0);c.stroke();
+      c.lineWidth=7;c.globalAlpha*=.4;c.stroke();
+    } else if(weapon.style==='slam') {
+      c.beginPath();c.ellipse(0,12,Math.max(1,v.radius*t),Math.max(1,v.radius*t*.55),0,0,Math.PI*2);c.stroke();
+      for(let i=0;i<8;i++) {const a=i*Math.PI/4;this.rect(c,Math.cos(a)*v.radius*t,12+Math.sin(a)*v.radius*t*.55,4,7,weapon.color);}
+    } else {
+      const reach=weapon.kind==='chainsaw'?v.radius:weapon.range*.75;
+      c.beginPath();c.ellipse(0,0,reach,reach*.65,0,v.facing>0?-1.3:1.8,(v.facing>0?-1.3:1.8)+2.5);c.stroke();
+      if(weapon.kind==='hammerSickle') {c.strokeStyle='#ffd65c';c.beginPath();c.arc(0,0,reach*.7,t*7,t*7+3);c.stroke();}
+      if(weapon.kind==='chainsaw') for(let i=0;i<8;i++) this.rect(c,v.facing*(20+i*4),Math.sin(i*4+t*12)*20,3,3,i%2?'#fff0aa':'#ffaf73');
+    }
+    c.restore();
+  }
   drawSkillEffects(c, game) {
     const now = game.time + (game.snapshotAt ? Math.min(.15, (performance.now() - game.snapshotAt) / 1000) : 0);
     for (const v of game.vfx || []) {
       const progress = Math.max(0, (now - v.start) / v.duration);
-      if (progress >= 1 || !SKILLS[v.type]) continue;
+      if (progress >= 1) continue;
+      if (v.type === 'weapon') { this.drawWeaponEffect(c,v,progress); continue; }
+      if (!SKILLS[v.type]) continue;
       const t = this.reducedMotion ? .45 : progress;
       const fade = Math.min(1, (1 - progress) * 3);
       const radius = v.radius;
@@ -429,6 +456,7 @@ export class Renderer {
         c.ellipse(0, 0, Math.max(1, r), Math.max(1, r * squash), 0, 0, Math.PI * 2);
         c.stroke();
       };
+      if(v.type!=='radiance') {
       // The ground sigil marks the exact damage radius at activation.
       c.fillStyle = color + '15';
       c.beginPath();
@@ -438,7 +466,24 @@ export class Renderer {
       c.globalCompositeOperation = 'source-over';
       ring(radius * (.25 + t * .75), color, 3);
       ring(radius * (.2 + t * .6), '#ffffff88', 1);
-      if (v.type === 'flame') {
+      }
+      if (v.type === 'radiance') {
+        // The actual 10 m damage radius is shown without perspective compression.
+        c.globalAlpha=fade*(this.reducedMotion ? .45 : 1);
+        const glow=c.createRadialGradient(0,0,5,0,0,radius);
+        glow.addColorStop(0,'#fff1a066');glow.addColorStop(.55,'#ffbc3c33');glow.addColorStop(1,'#ef394000');
+        c.fillStyle=glow;c.fillRect(-radius,-radius,radius*2,radius*2);
+        ring(radius,'#ff615caa',2,1);
+        ring(radius*(.25+t*.75),'#ffe478',4,1);
+        ring(radius*(.12+t*.7),'#ff615c',3,1);
+        drawCrossedHammerSickle(c,0,-35,2.2);
+        for(let i=0;i<16;i++) {
+          const angle=i*Math.PI/8+(this.reducedMotion?0:t*.3);
+          const r=radius*(.35+t*.6),x=Math.cos(angle)*r,y=Math.sin(angle)*r;
+          c.strokeStyle=i%2?'#ff605a':'#ffe88d';c.lineWidth=2;
+          c.beginPath();c.moveTo(x-4,y);c.lineTo(x+4,y);c.moveTo(x,y-4);c.lineTo(x,y+4);c.stroke();
+        }
+      } else if (v.type === 'flame') {
         for (let i = 0; i < 15; i++) {
           const a = i * 2.399, spread = radius * (.25 + t * .65) * Math.sqrt((i + 1) / 15);
           const x = Math.cos(a) * spread, y = Math.sin(a) * spread * .55;

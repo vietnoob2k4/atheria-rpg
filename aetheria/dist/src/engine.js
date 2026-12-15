@@ -1,10 +1,12 @@
+import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { WORLD, NPCS, blocked, makeEnemies } from './world.js';
 export const SKILLS = Object.freeze({
   whirl: { name: 'Lốc kiếm', key: '1', icon: '✧', mp: 18, cooldown: 5, damage: 36, radius: 115, color: '#ffe598', duration: .65 },
   flame: { name: 'Hỏa long', key: '3', icon: '♨', mp: 16, cooldown: 4, damage: 42, radius: 85, color: '#ff9361', duration: .9 },
   frost: { name: 'Băng liên', key: '4', icon: '❄', mp: 20, cooldown: 7, damage: 28, radius: 130, color: '#92efff', duration: 1.1 },
   thunder: { name: 'Thiên lôi', key: '5', icon: 'ϟ', mp: 24, cooldown: 8, damage: 58, radius: 80, color: '#c9a1ff', duration: .95 },
-  nova: { name: 'Tinh tú bộc phá', key: '6', icon: '✺', mp: 40, cooldown: 16, damage: 76, radius: 180, color: '#ffb5ed', duration: 1.3 }
+  nova: { name: 'Tinh tú bộc phá', key: '6', icon: '✺', mp: 40, cooldown: 16, damage: 76, radius: 180, color: '#ffb5ed', duration: 1.3 },
+  radiance: { name: 'Hào quang đỏ vàng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 52, radius: 10 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 1.6, weapon: 'hammerSickle' }
 });
 export const SAVE_KEY = 'aetheria-save-v1';
 export function freshPlayer() {
@@ -21,7 +23,8 @@ export function freshPlayer() {
     kills: 0,
     quest: 0,
     facing: 1,
-    weapon: 0
+    weapon: 'sword',
+    weapons: ['sword']
   };
 }
 export function maxHp(p) {
@@ -38,10 +41,10 @@ export function readSave(storage) {
     const s = JSON.parse(storage.getItem(SAVE_KEY));
     if (!s || s.version !== 1) return freshPlayer();
     const p = freshPlayer();
-    for (const k of ['level', 'xp', 'gold', 'potions', 'kills', 'quest', 'weapon']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
+    for (const k of ['level', 'xp', 'gold', 'potions', 'kills', 'quest']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
     p.level = Math.min(99, Math.max(1, p.level));
     p.quest = Math.min(3, p.quest);
-    p.weapon = Math.min(1, p.weapon);
+    Object.assign(p, normalizeEquipment(s.player));
     p.name = String(s.player.name || p.name).slice(0, 20);
     if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
       p.x = s.player.x;
@@ -75,6 +78,18 @@ export class Game {
     this.invulnerable = 0;
     this.walking = false;
     this.paused = false;
+    this.weaponCombo = 0;
+    this.devCheats = false;
+  }
+  setDevCheats(enabled) {
+    this.devCheats=enabled===true;
+    this.emit('toast',this.devCheats?'DEV: Đã bật vàng và mana vô hạn.':'DEV: Đã tắt vàng và mana vô hạn.');
+  }
+  canSpendGold(amount) { return this.devCheats || this.p.gold>=amount; }
+  spendGold(amount) {
+    if(!this.canSpendGold(amount)) return false;
+    if(!this.devCheats) this.p.gold-=amount;
+    return true;
   }
   emit(type, text) {
     this.events(type, text);
@@ -124,8 +139,8 @@ export class Game {
     }
     if (type === 'dash') {
       if (this.cool.dash > 0) return;
-      if (p.mp < 10) return this.emit('toast', 'Cần 10 năng lượng để lướt.');
-      p.mp -= 10;
+      if (!this.devCheats && p.mp < 10) return this.emit('toast', 'Cần 10 năng lượng để lướt.');
+      if(!this.devCheats) p.mp -= 10;
       this.cool.dash = 3;
       let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
         dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
@@ -148,10 +163,12 @@ export class Game {
       });
       return;
     }
+    const weapon=equippedWeapon(p);
     const skill = Object.hasOwn(SKILLS, type) ? SKILLS[type] : null;
     if (type !== 'attack' && !skill) return;
+    if (skill?.weapon && weaponId(p)!==skill.weapon) return this.emit('toast', 'Trang bị cặp búa liềm để dùng Hào quang đỏ vàng.');
     if (this.cool[type] > 0) return;
-    if (skill && p.mp < skill.mp) return this.emit('toast', `Cần ${skill.mp} MP để dùng ${skill.name}.`);
+    if (skill && !this.devCheats && p.mp < skill.mp) return this.emit('toast', `Cần ${skill.mp} MP để dùng ${skill.name}.`);
     const center = { x: p.x, y: p.y };
     if (type === 'flame') center.x += p.facing * 90;
     if (type === 'thunder') {
@@ -161,27 +178,44 @@ export class Game {
       center.y = target ? target.y : p.y;
     }
     if (skill) {
-      p.mp -= skill.mp;
+      if(!this.devCheats) p.mp -= skill.mp;
       this.cool[type] = skill.cooldown;
       this.vfx.push({ type, x: center.x, y: center.y, facing: p.facing,
         radius: skill.radius, start: this.time, duration: skill.duration });
-    } else this.cool.attack = .42;
-    this.attackAnim = type === 'whirl' ? .45 : .25;
+    } else {
+      this.cool.attack = weapon.cooldown;
+      this.weaponCombo++;
+    }
+    this.attackAnim = type === 'whirl' ? .45 : Math.min(.25, weapon.cooldown);
     this.whirling = type === 'whirl';
     this.emit('sound', 'attack');
+    let candidates=this.enemies.filter(e=>!e.dead && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
+    candidates.sort((a,b)=>Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y));
+    if(!skill) {
+      if(weapon.style==='ranged') candidates=candidates.filter(e=>this.clearShot(p,e));
+      if(weapon.style==='pierce') candidates=candidates.filter(e=>(e.x-p.x)*p.facing>=0 && Math.abs(e.y-p.y)<=23);
+      candidates=candidates.slice(0,weapon.targets);
+      const target=candidates[0];
+      this.vfx.push({type:'weapon',weapon:weaponId(p),x:p.x,y:p.y,facing:p.facing,
+        tx:target?target.x:p.x+p.facing*weapon.range,ty:target?target.y:p.y,
+        start:this.time,duration:Math.min(.4,weapon.cooldown),radius:weapon.range});
+    }
     let hits = 0;
-    for (const e of this.enemies) {
-      if (e.dead || Math.hypot(e.x - center.x, e.y - center.y) > (skill ? skill.radius : 75)) continue;
+    for (const e of candidates) {
       hits++;
-      const damage = (skill ? skill.damage : 19) + p.level * 4 + p.weapon * 12;
+      const critical=!skill && weapon.kind==='dagger' && this.weaponCombo%3===0;
+      const damage=skill ? skill.damage+p.level*4+weapon.skillBonus : attackDamage(p)*(critical?2:1);
+      const actualDamage=Math.min(Math.max(0,e.hp),damage);
       e.hp -= damage;
       e.hit = .2;
       if (type === 'frost') e.slow = 3;
+      if (!skill && weapon.kind==='hammer') e.stun=.6;
+      if (!skill && weapon.kind==='hammerSickle') p.hp=Math.min(maxHp(p),p.hp+actualDamage*.15);
       this.effects.push({
         x: e.x,
         y: e.y - 30,
-        text: String(damage),
-        color: skill ? skill.color : '#fff4d6',
+        text: `${damage}${critical?'!':''}`,
+        color: skill ? skill.color : weapon.color,
         life: .8
       });
       if (e.hp <= 0) {
@@ -194,6 +228,35 @@ export class Game {
       }
     }
     if (!hits && skill) this.emit('log', `${skill.name}: không có mục tiêu trong tầm.`);
+  }
+  buyWeapon(id) {
+    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id)) return false;
+    if (this.nearestNPC()?.id!=='merchant') {this.emit('toast','Đến gần Orin để mua vũ khí.');return false;}
+    const owned=ownedWeapons(this.p), weapon=WEAPONS[id];
+    if (owned.includes(id)) {this.emit('toast','Bạn đã sở hữu vũ khí này.');return false;}
+    if (!this.canSpendGold(weapon.price)) {this.emit('toast',`Cần ${weapon.price} vàng để mua ${weapon.name}.`);return false;}
+    this.spendGold(weapon.price);
+    this.p.weapons=[...owned,id];
+    // Buying never changes the current weapon mid-attack.
+    this.emit('toast',`Đã mua ${weapon.name}. Mở túi đồ để trang bị.`);
+    return true;
+  }
+  equipWeapon(id) {
+    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id) || !ownedWeapons(this.p).includes(id)) return false;
+    if (this.cool.attack>0 || this.attackAnim>0) {this.emit('toast','Chờ kết thúc đòn đánh trước khi đổi vũ khí.');return false;}
+    const owned=ownedWeapons(this.p);
+    this.p.weapon=id;
+    this.p.weapons=owned;
+    this.weaponCombo=0;
+    this.emit('toast',`Đang dùng ${WEAPONS[id].name}.`);
+    return true;
+  }
+  clearShot(from, to) {
+    const distance=Math.hypot(to.x-from.x,to.y-from.y);
+    for(let step=8;step<distance;step+=6) {
+      if(blocked(from.x+(to.x-from.x)*step/distance,from.y+(to.y-from.y)*step/distance)) return false;
+    }
+    return true;
   }
   nearestNPC() {
     return NPCS.find(n => Math.hypot(n.x - this.p.x, n.y - this.p.y) < 80);
@@ -256,17 +319,20 @@ export class Game {
     for (const e of enemies) {
       e.hit = Math.max(0, e.hit - dt);
       e.slow = Math.max(0, (e.slow || 0) - dt);
+      e.stun = Math.max(0, (e.stun || 0) - dt);
       if (e.dead) {
         e.dead -= dt;
         if (e.dead <= 0) {
           e.dead = 0;
           e.hp = e.maxHp;
           e.slow = 0;
+          e.stun = 0;
           e.x = e.homeX;
           e.y = e.homeY;
         }
         continue;
       }
+      if(e.stun>0) continue;
       const distance = Math.hypot(e.x - p.x, e.y - p.y);
       let tx = e.homeX + Math.sin(this.time * .5 + e.phase) * 35,
         ty = e.homeY + Math.cos(this.time * .4 + e.phase) * 30;

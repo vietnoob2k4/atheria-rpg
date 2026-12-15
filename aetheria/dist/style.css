@@ -1017,3 +1017,24 @@ header { background:linear-gradient(#1c2b30e6,#101d24ed); box-shadow:0 5px 30px 
 #auth-message { color:#e3c58c; min-height:24px; }
 button:disabled { cursor:wait; opacity:.65; }
 @media(max-width:520px) { header { flex-wrap:wrap; height:auto; min-height:74px; padding-top:12px; padding-bottom:12px; } .account-button { margin-left:auto; padding:7px 9px; } }
+dialog.arsenal-modal { width:min(820px,94vw); max-height:86vh; overflow-y:auto; }
+.weapon-grid { grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; }
+.weapon-item { position:relative; display:flex; flex-direction:column; min-width:0; background:linear-gradient(145deg,#223c43,#172932); }
+.weapon-item.equipped { border-color:#e1c788; box-shadow:inset 0 0 20px #ceab5320; }
+.weapon-art { width:100px; height:82px; max-width:100%; align-self:center; image-rendering:pixelated; background:radial-gradient(ellipse,#46626177,transparent 70%); }
+.weapon-category { font-size:8px; letter-spacing:1px; color:var(--gold); margin-top:10px; }
+.weapon-item h3 { font:600 19px Georgia; margin:9px 0; }
+.weapon-item .weapon-numbers { font-size:9px; line-height:1.8; color:#b7c9bd; }
+.weapon-item p { font-size:10px; margin-bottom:0; }
+.weapon-item .primary { margin-top:auto; padding:10px 6px; font-size:10px; }
+.weapon-item p + .primary { margin-top:14px; }
+.weapon-item button:disabled { cursor:default; }
+.weapon-status { color:#d7c490; font-size:10px; margin-top:8px; }
+[data-action="attack"],#touch-attack { touch-action:none; }
+@media(max-width:650px) { .weapon-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } dialog.arsenal-modal { padding:24px 16px; } }
+@media(max-width:360px) { .weapon-grid { grid-template-columns:1fr; } }
+.skill.radiance { color:#ffe37c; background:radial-gradient(ellipse at top,#a03a3c,#57382b 75%); border-color:#d9ac53; text-shadow:0 0 12px #ffcc5c80; }
+.skill[hidden] { display:none; }
+
+.dev-status { margin-top:8px; color:#ffe58f; font-size:11px; border-left:2px solid #edc268; padding:6px 10px; background:#a4792320; }
+.dev-status[hidden] { display:none; }

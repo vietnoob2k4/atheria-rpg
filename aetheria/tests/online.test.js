@@ -10,8 +10,8 @@ async function request(origin,path,data,cookie,headers={}) {
   const response=await fetch(origin+'/api/'+path,{method:data?'POST':'GET',headers:{...(data?{'Content-Type':'application/json'}:{}),...(cookie?{cookie}:{}),...headers},body:data?JSON.stringify(data):undefined});
   return {status:response.status,data:await response.json(),cookie:response.headers.get('set-cookie')?.split(';')[0],raw:response};
 }
-async function start(store) {
-  const app=createGameServer({store,env:{}});
+async function start(store,env={}) {
+  const app=createGameServer({store,env});
   app.server.listen(0,'127.0.0.1');await once(app.server,'listening');
   return {...app,origin:`http://127.0.0.1:${app.server.address().port}`};
 }
@@ -79,6 +79,42 @@ test('WebSocket pushes states, shares spells/chat, rejects forgery and expires s
     const replacement=await connect(app.origin,a.cookie);
     assert.equal((await oldClosed)[0],4001);
     await replacement.next(m=>m.type==='state');
+    const live=app.sessions.get(a.cookie.split('=')[1]);
+    Object.assign(live.game.p,{x:280,y:620,gold:500});
+    await sleep(90);
+    replacement.send({type:'action',action:'equip-weapon',weapon:'ak',id:20});
+    const unowned=await replacement.next(m=>m.type==='ack' && m.id===20);
+    assert.equal(unowned.state.player.weapon,'sword');
+    await sleep(90);
+    replacement.send({type:'action',action:'buy-weapon',weapon:'ak',price:0,gold:999999,id:21});
+    const purchased=await replacement.next(m=>m.type==='ack' && m.id===21);
+    assert.equal(purchased.state.player.gold,280);
+    assert.ok(purchased.state.player.weapons.includes('ak'));
+    assert.equal(purchased.state.player.weapon,'sword');
+    await sleep(90);
+    replacement.send({type:'action',action:'equip-weapon',weapon:'ak',id:22});
+    const equipped=await replacement.next(m=>m.type==='ack' && m.id===22);
+    assert.equal(equipped.state.player.weapon,'ak');
+    await second.next(m=>m.type==='state' && m.state.players.some(p=>p.name==='A' && p.weapon==='ak'));
+    live.game.p.mp=60;
+    live.game.p.weapons.push('hammerSickle');
+    await sleep(90);
+    replacement.send({type:'action',action:'radiance',id:23});
+    const locked=await replacement.next(m=>m.type==='ack' && m.id===23);
+    assert.equal(locked.state.player.mp,60);
+    assert.equal(locked.state.cool.radiance,0);
+    await sleep(90);
+    replacement.send({type:'action',action:'equip-weapon',weapon:'hammerSickle',id:24});
+    await replacement.next(m=>m.type==='ack' && m.id===24);
+    await sleep(90);
+    replacement.send({type:'action',action:'radiance',id:25});
+    const radiance=await replacement.next(m=>m.type==='ack' && m.id===25);
+    assert.ok(radiance.state.player.mp>=30 && radiance.state.player.mp<32);
+    assert.ok(radiance.state.cool.radiance>0);
+    const shared=await second.next(m=>m.type==='state' && m.state.vfx.some(v=>v.type==='radiance'));
+    assert.equal(shared.state.vfx.find(v=>v.type==='radiance').radius,200);
+
+
   } finally {await app.close();}
 });
 
@@ -118,7 +154,7 @@ test('PostgreSQL accounts survive server restart, rotate sessions, and reject st
     await app.close();
     app=await start(new PostgresStore(pool));
     const restored=await request(app.origin,'join',{name:'Cannot overwrite'},registered.cookie);
-    assert.equal(restored.data.player.gold,77);assert.equal(restored.data.player.weapon,1);
+    assert.equal(restored.data.player.gold,77);assert.equal(restored.data.player.weapon,'ironSword');
     assert.equal(restored.data.player.quest,1);assert.equal(restored.data.player.name,'Hiệp sĩ bền vững');
     assert.equal(restored.data.player.hp,92);
     assert.ok(restored.data.player.mp>=12 && restored.data.player.mp<16);
@@ -126,6 +162,14 @@ test('PostgreSQL accounts survive server restart, rotate sessions, and reject st
     assert.equal(login.status,200);assert.notEqual(login.cookie,registered.cookie);
     assert.equal((await request(app.origin,'state',null,registered.cookie)).status,401);
     assert.equal(login.data.player.gold,77);
+    const equippedSession=[...app.sessions.values()].find(s=>s.username==='knight_test');
+    equippedSession.game.p.weapons=['sword','ak','hammerSickle'];
+    await request(app.origin,'action',{action:'equip-weapon',weapon:'hammerSickle'},login.cookie);
+    await app.close();
+    app=await start(new PostgresStore(pool));
+    const arsenal=await request(app.origin,'join',{},login.cookie);
+    assert.equal(arsenal.data.player.weapon,'hammerSickle');
+    assert.deepEqual(arsenal.data.player.weapons,['sword','ak','hammerSickle']);
     const logout=await request(app.origin,'auth/logout',{},login.cookie);
     assert.equal(logout.status,200);
     assert.equal((await request(app.origin,'state',null,login.cookie)).status,401);
@@ -141,4 +185,42 @@ test('production refuses volatile fallback and validates credentials',async()=>{
   assert.throws(()=>credentials('abc','short'),{status:400});
   assert.throws(()=>credentials('abc','x'.repeat(129)),{status:400});
   assert.equal(credentials('Knight_1','test-password-123'),'knight_1');
+});
+
+
+test('development cheat is session-only and production rejects it even with the flag enabled',async()=>{
+  for(const [env,allowed] of [
+    [{NODE_ENV:'production',DEV_CHEATS:'true'},false],
+    [{NODE_ENV:'development',DEV_CHEATS:'false'},false],
+    [{NODE_ENV:'development'},true]
+  ]) {
+    const app=await start(await createStore({}),env);
+    try {
+      const config=await request(app.origin,'config');assert.equal(config.data.devCheats,allowed);
+      const a=await request(app.origin,'join',{name:'Dev A'}),b=await request(app.origin,'join',{name:'Dev B'});
+      const result=await request(app.origin,'action',{action:'dev-cheats'},a.cookie);
+      assert.equal(result.status,allowed?200:403);
+      const self=await request(app.origin,'state',null,a.cookie);
+      const other=await request(app.origin,'state',null,b.cookie);
+      assert.equal(self.data.devCheats,allowed);assert.equal(other.data.devCheats,false);
+      assert.equal(self.data.player.gold,0);
+      if(allowed) {
+        const live=app.sessions.get(a.cookie.split('=')[1]);
+        Object.assign(live.game.p,{mp:0,x:280,y:620});
+        const socket=await connect(app.origin,a.cookie);
+        await sleep(90);
+        socket.send({type:'action',action:'buy-weapon',weapon:'ak',id:80});
+        const bought=await socket.next(m=>m.type==='ack' && m.id===80);
+        assert.ok(bought.state.player.weapons.includes('ak'));assert.equal(bought.state.player.gold,0);
+        await sleep(90);
+        socket.send({type:'action',action:'nova',id:81});
+        const cast=await socket.next(m=>m.type==='ack' && m.id===81);
+        assert.ok(cast.state.cool.nova>0);assert.ok(cast.state.player.mp<5);
+        await sleep(90);
+        socket.send({type:'action',action:'dev-cheats',id:82});
+        const off=await socket.next(m=>m.type==='ack' && m.id===82);
+        assert.equal(off.state.devCheats,false);
+      }
+    } finally {await app.close();}
+  }
 });

@@ -1,3 +1,5 @@
+import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, attackDamage } from './weapons.js';
+import { drawWeapon } from './weapon-art.js';
 import { Network } from './network.js';
 import { Game, readSave, maxHp, maxMp, nextXp, SKILLS } from './engine.js';
 import { Renderer } from './render.js';
@@ -71,7 +73,7 @@ for (const [id, skill] of Object.entries(SKILLS)) {
     button.innerHTML = `<kbd>${skill.key}</kbd>${skill.icon}<small>${skill.name}</small><span class="skill-cost">${skill.mp} MP</span><i id="cool-${id}"></i>`;
     skillsBar.insertBefore(button, document.querySelector('[data-action="potion"]'));
   }
-  button.title = `${skill.name} · ${skill.mp} MP · Hồi ${skill.cooldown}s`;
+  button.title = `${skill.name} · ${skill.mp} MP · Hồi ${skill.cooldown}s${skill.weapon ? ' · Cặp búa liềm · Bán kính 10m' : ''}`;
   button.setAttribute('aria-label', `${button.title} · Phím ${skill.key}`);
 }
 const renderer = new Renderer($('game'), $('minimap'));
@@ -86,7 +88,8 @@ const network = new Network(game, (online, connection) => {
 const localAction = game.action.bind(game),
   localQuest = game.acceptQuest.bind(game),
   localSave = game.save.bind(game);
-game.action = type => { if (game.paused) return; return network.managed ? network.send(type) : localAction(type); };
+let nextAutoAttack=0, heldAttack=false;
+game.action = type => { if (game.paused || (type==='attack' && performance.now()<nextAutoAttack)) return; if(type==='attack') nextAutoAttack=performance.now()+equippedWeapon(game.p).cooldown*1000; return network.managed ? network.send(type) : localAction(type); };
 game.acceptQuest = () => network.managed ? network.send('quest') : localQuest();
 game.save = store => network.managed ? true : localSave(store);
 network.connect();
@@ -123,6 +126,8 @@ function accountPanel() {
 }
 $('account-button').onclick = accountPanel;
 function open(html) {
+  modal.classList.remove('arsenal-modal');
+  heldAttack=false;
   game.paused = true;
   game.keys.clear();
   content.innerHTML = html;
@@ -146,6 +151,47 @@ modal.addEventListener('click', e => {
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
   }
 });
+const goldLabel=()=>game.devCheats?'∞':String(game.p.gold);
+async function toggleDevCheats() {
+  if(network.managed) {
+    if(!network.config?.devCheats) return toast('Máy chủ này không bật chế độ phát triển.');
+    await network.send('dev-cheats');
+  } else {
+    const local=location.protocol==='file:' || ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+    if(!local) return toast('Phím tắt này chỉ dùng trong bản phát triển.');
+    game.setDevCheats(!game.devCheats);
+  }
+  sync();
+  if(modal.open && content.querySelector('.weapon-grid')) {
+    if(content.querySelector('#rest')) npcPanel('merchant');else panel('inventory');
+  }
+}
+window.addEventListener('keydown',event=>{
+  if(!event.ctrlKey || !event.shiftKey || event.altKey || event.metaKey || event.code!=='KeyC') return;
+  if(event.target.matches('input,textarea,[contenteditable="true"]')) return;
+  event.preventDefault();event.stopImmediatePropagation();
+  if(!event.repeat) toggleDevCheats();
+},true);
+function weaponCard(id,shop=false) {
+  const w=WEAPONS[id],owned=ownedWeapons(game.p).includes(id),equipped=weaponId(game.p)===id;
+  const button=equipped ? '<button class="primary" disabled>Đang trang bị</button>' : owned ? `<button class="primary" data-weapon-equip="${id}">Trang bị</button>` : shop ? `<button class="primary" data-weapon-buy="${id}" ${!game.canSpendGold(w.price)?'disabled':''}>Mua · ${w.price} vàng</button>` : `<button class="primary" data-weapon-find="${id}">Mua ở Orin · ${w.price} vàng</button>`;
+  return `<article class="item weapon-item ${equipped?'equipped':''}"><canvas class="weapon-art" data-weapon-art="${id}" width="100" height="82" aria-label="${w.name}"></canvas><div class="weapon-category">${equipped?'ĐANG CẦM':owned?'ĐÃ SỞ HỮU':'CHƯA SỞ HỮU'}</div><h3>${w.name}</h3><div class="weapon-numbers">${w.damage}+${w.scaling}/cấp sát thương · ${w.cooldown}s/đòn · Tầm ${w.range}</div><p>${w.strength}</p>${button}</article>`;
+}
+function bindWeapons(refresh) {
+  modal.classList.add('arsenal-modal');
+  content.querySelectorAll('[data-weapon-art]').forEach(canvas=>{
+    const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;
+    drawWeapon(c,canvas.dataset.weaponArt,26,58);
+  });
+  content.querySelectorAll('[data-weapon-equip],[data-weapon-buy]').forEach(button=>button.onclick=async()=>{
+    button.disabled=true;
+    const buy=!!button.dataset.weaponBuy,id=button.dataset.weaponBuy || button.dataset.weaponEquip;
+    if(network.managed) await network.send(buy?'buy-weapon':'equip-weapon',{weapon:id});
+    else {if(buy) game.buyWeapon(id);else game.equipWeapon(id);game.save(storage);}
+    refresh();sync();
+  });
+  content.querySelectorAll('[data-weapon-find]').forEach(button=>button.onclick=()=>navigate(280,620,'Đến gặp Orin để mua vũ khí.'));
+}
 function npcPanel(id) {
   const p = game.p;
   if (id === 'elara') {
@@ -157,36 +203,22 @@ function npcPanel(id) {
       close();
     };
   } else {
-    open(`<div class="eyebrow">NHÀ BUÔN · ORIN</div><h2>Hành trang hiệp sĩ</h2><p>Trang bị tốt sẽ đưa bạn đi xa hơn. Bạn có <b class="gold">${p.gold} vàng</b>.</p><div class="items"><div class="item"><span>♥</span>Bình máu<br><small>Hồi 80 sinh lực</small><button class="primary" id="buy-potion">Mua · 15 vàng</button></div><div class="item"><span>⚔</span>Kiếm sắt<br><small>+12 sát thương</small><button class="primary" id="buy-sword">${p.weapon ? 'Đã trang bị' : 'Mua · 100 vàng'}</button></div></div><button class="primary" id="rest">Nghỉ tại làng · Miễn phí</button>`);
+    open(`<div class="eyebrow">NHÀ BUÔN · ORIN</div><h2>Kho vũ khí của Orin</h2><p>Bạn có <b class="gold">${goldLabel()} vàng</b>. Mua để sở hữu; chọn Trang bị trong túi đồ để đổi vũ khí. Mỗi nhân vật chỉ cầm một món.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id,true)).join('')}</div><div class="items"><div class="item">♥ Bình máu · Hồi 80 HP<button class="primary" id="buy-potion">Mua · 15 vàng</button></div><div class="item">Nghỉ tại làng<button class="primary" id="rest">Hồi HP/MP · Miễn phí</button></div></div>`);
+    bindWeapons(()=>npcPanel('merchant'));
     $('buy-potion').onclick = async () => {
-      if (network.online) {
+      if (network.managed) {
         await network.send('buy-potion');
         npcPanel('merchant');
         return;
       }
-      if (p.gold < 15) return toast('Bạn cần 15 vàng.');
-      p.gold -= 15;
+      if (!game.spendGold(15)) return toast('Bạn cần 15 vàng.');
       p.potions++;
       game.save(storage);
       npcPanel('merchant');
       toast('Đã mua 1 bình máu.');
     };
-    $('buy-sword').onclick = async () => {
-      if (network.online) {
-        await network.send('buy-sword');
-        npcPanel('merchant');
-        return;
-      }
-      if (p.weapon) return toast('Bạn đã trang bị kiếm sắt.');
-      if (p.gold < 100) return toast('Bạn cần 100 vàng.');
-      p.gold -= 100;
-      p.weapon = 1;
-      game.save(storage);
-      npcPanel('merchant');
-      toast('Đã trang bị kiếm sắt!');
-    };
     $('rest').onclick = async () => {
-      if (network.online) {
+      if (network.managed) {
         await network.send('rest');
         close();
         return;
@@ -201,18 +233,19 @@ function npcPanel(id) {
 function panel(type) {
   const p = game.p;
   if (type === 'inventory') {
-    open(`<div class="eyebrow">HÀNH TRANG</div><h2>Túi đồ của bạn</h2><p>◈ ${p.gold} vàng · Trang bị đang dùng được áp dụng tự động.</p><div class="items"><div class="item"><span>⚔</span>${p.weapon ? 'Kiếm sắt' : 'Kiếm tập sự'}<p>Đang trang bị · +${p.weapon ? 12 : 0} sát thương</p></div><div class="item"><span>♜</span>Áo giáp lữ khách<p>Trang bị khởi đầu</p></div><div class="item"><span>♥</span>Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div></div>`);
+    open(`<div class="eyebrow">HÀNH TRANG · 1 Ô VŨ KHÍ</div><h2>Kho vũ khí của bạn</h2><p>◈ ${goldLabel()} vàng · Đang cầm <b>${equippedWeapon(p).name}</b>. Trang bị món mới sẽ thay món đang cầm, không cộng dồn chỉ số. Cặp búa liềm tính là một bộ vũ khí.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id)).join('')}</div><div class="item">♥ Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div>`);
+    bindWeapons(()=>panel('inventory'));
     $('use-potion').onclick = () => {
       close();
       game.action('potion');
       sync();
     };
   } else if (type === 'character') {
-    open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ</div><h2 id="profile-name"></h2><div class="stats"><div>Cấp độ <b>${p.level}</b></div><div>Hệ phái <b>Kiếm sĩ</b></div><div>Sinh lực <b>${Math.ceil(p.hp)}/${maxHp(p)}</b></div><div>Năng lượng <b>${Math.floor(p.mp)}/${maxMp(p)}</b></div><div>Chém kiếm <b>${19 + p.level * 4 + p.weapon * 12}</b></div><div>Slime nhiệm vụ <b>${Math.min(5, p.kills)}/5</b></div></div><p>Chém kiếm: tầm 75 · Lốc kiếm: tầm 115. Mỗi cấp tăng 20 HP, 10 MP và 4 sát thương.</p><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button>`);
+    open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ</div><h2 id="profile-name"></h2><div class="stats"><div>Cấp độ <b>${p.level}</b></div><div>Hệ phái <b>Kiếm sĩ</b></div><div>Sinh lực <b>${Math.ceil(p.hp)}/${maxHp(p)}</b></div><div>Năng lượng <b>${game.devCheats?'∞':`${Math.floor(p.mp)}/${maxMp(p)}`}</b></div><div>Đòn thường <b>${attackDamage(p)}</b></div><div>Slime nhiệm vụ <b>${Math.min(5, p.kills)}/5</b></div></div><p>Đang cầm ${equippedWeapon(p).name} · Tầm ${equippedWeapon(p).range} · ${equippedWeapon(p).cooldown}s/đòn. ${equippedWeapon(p).strength} Skill nhận thêm ${equippedWeapon(p).skillBonus} sát thương từ vũ khí.</p><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button>`);
     $('profile-name').textContent = p.name;
     $('rename').value = p.name;
     $('rename-button').onclick = async () => {
-      if (network.online) {
+      if (network.managed) {
         await network.request('name', {
           name: $('rename').value.trim()
         });
@@ -231,19 +264,25 @@ function panel(type) {
     c.beginPath();
     c.arc(p.x / 2, p.y / 2, 6, 0, 7);
     c.fill();
-  } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: chém kiếm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p>Kỹ năng gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán bình máu và kiếm sắt, đồng thời cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
+  } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: đánh bằng vũ khí đang cầm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p><b>7 — Hào quang đỏ vàng</b>: chiêu riêng của cặp búa liềm. Phát sáng đỏ–vàng, đánh mọi quái trong bán kính 10m (200 đơn vị), 30 MP / 12s. Chỉ hiện khi trang bị cặp búa liềm.</p><p>Kỹ năng gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán đủ 9 loại vũ khí và kiếm sắt nâng cấp. Nhấn B để xem điểm mạnh, mua tại Orin rồi trang bị trong túi. Chỉ cầm 1 vũ khí cùng lúc; cặp búa liềm là 1 bộ. Giữ Space hoặc nút đánh để dùng máy cưa/AK liên tục. Cung và AK tự ngắm quái có đường bắn thông thoáng; thương đâm theo hướng mặt. Orin cũng bán bình máu và cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
   if ($('guide-close')) $('guide-close').onclick = close;
 }
 function sync() {
   $('save-status').textContent = network.persistence?.error ? 'Chưa lưu được lên DB · đang thử lại' : network.account ? 'Nhân vật được lưu trên DB online' : network.managed ? 'Chơi khách · chưa lưu lên DB' : 'Lưu trên trình duyệt';
   const p = game.p;
+  const weapon=equippedWeapon(p);
+  $('equipped-weapon').textContent=`${weapon.icon} ${weapon.name} · ${attackDamage(p)} sát thương · Tầm ${weapon.range}`;
+  const attackButton=document.querySelector('[data-action="attack"]');
+  attackButton.querySelector('small').textContent=weapon.auto?'Giữ để đánh':'Tấn công';
+  attackButton.title=`${weapon.name} · ${weapon.strength}`;
   $('hero-name').textContent = p.name;
   $('level').textContent = $('level-bottom').textContent = p.level;
   $('hp-fill').style.width = `${p.hp / maxHp(p) * 100}%`;
   $('hp-label').textContent = `${Math.ceil(p.hp)} / ${maxHp(p)}`;
-  $('mp-fill').style.width = `${p.mp / maxMp(p) * 100}%`;
-  $('mp-label').textContent = `${Math.floor(p.mp)} / ${maxMp(p)}`;
-  $('gold').textContent = p.gold;
+  $('mp-fill').style.width = `${game.devCheats?100:p.mp / maxMp(p) * 100}%`;
+  $('mp-label').textContent = game.devCheats?'∞ MANA':`${Math.floor(p.mp)} / ${maxMp(p)}`;
+  $('gold').textContent = goldLabel();
+  $('dev-status').hidden=!game.devCheats;
   $('potions').textContent = p.potions;
   $('xp-fill').style.width = `${p.xp / nextXp(p) * 100}%`;
   $('xp-label').textContent = `${p.xp} / ${nextXp(p)} EXP`;
@@ -257,9 +296,11 @@ function sync() {
     el.style.display = game.cool[k] > .05 ? 'flex' : 'none';
     el.textContent = Math.ceil(game.cool[k]);
     const button = el.closest('button');
-    const noMana = SKILLS[k] && p.mp < SKILLS[k].mp;
+    const noMana = !game.devCheats && SKILLS[k] && p.mp < SKILLS[k].mp;
     button.classList.toggle('no-mana', !!noMana);
-    button.setAttribute('aria-disabled', String(!!noMana || game.cool[k] > .05));
+    const wrongWeapon=SKILLS[k]?.weapon && weaponId(p)!==SKILLS[k].weapon;
+    button.hidden=!!wrongWeapon;
+    button.setAttribute('aria-disabled', String(!!noMana || !!wrongWeapon || game.cool[k] > .05));
   }
   const npc = game.nearestNPC();
   $('interact-hint').style.display = npc ? 'block' : 'none';
@@ -312,9 +353,9 @@ window.addEventListener('keydown', e => {
   if (k === 'm') panel('map');
 });
 window.addEventListener('keyup', e => game.keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur', () => game.keys.clear());
+window.addEventListener('blur', () => {game.keys.clear();heldAttack=false;});
 document.addEventListener('visibilitychange', () => {
-  game.keys.clear();
+  game.keys.clear();heldAttack=false;
   if (document.hidden) game.save(storage);
 });
 document.querySelectorAll('[data-move]').forEach(b => {
@@ -331,6 +372,14 @@ document.querySelectorAll('[data-move]').forEach(b => {
   });
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => game.keys.delete(k));
 });
+for(const button of [document.querySelector('[data-action="attack"]'),$('touch-attack')]) {
+  button.addEventListener('pointerdown',event=>{
+    if(button.id==='touch-attack' && game.nearestNPC()) return;
+    heldAttack=true;button.setPointerCapture(event.pointerId);
+    if(equippedWeapon(game.p).auto) game.action('attack');
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture']) button.addEventListener(type,()=>{heldAttack=false;});
+}
 $('touch-attack').onclick = () => {
   const npc = game.nearestNPC();
   if (npc) game.interact();else game.action('attack');
@@ -358,6 +407,7 @@ let last = performance.now(),
 function frame(now) {
   const dt = (now - last) / 1000;
   last = now;
+  if(!game.paused && equippedWeapon(game.p).auto && (heldAttack || game.keys.has(' ')) && now>=nextAutoAttack) game.action('attack');
   if (!network.managed) game.update(dt);
   renderer.render(network.renderState());
   ui += dt;
