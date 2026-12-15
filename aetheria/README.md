@@ -4,7 +4,7 @@ Bản chơi thử RPG pixel tiếng Việt, lấy cảm hứng từ dòng game n
 
 ## Chạy
 
-Cần Node.js 22 trở lên, không cần cài thư viện.
+Cần Node.js 22.9 trở lên. Script chạy sẽ cài các thư viện từ `package-lock.json` ở lần đầu; cần có mạng cho bước này.
 
 Từ thư mục gốc `atheria-rpg`, chạy script theo hệ điều hành:
 
@@ -16,6 +16,7 @@ Script tự chuyển vào thư mục game, kiểm tra Node.js rồi chạy máy 
 Nếu chạy thủ công, mở terminal trong thư mục `aetheria`:
 
 ```sh
+npm ci
 npm start
 # Mở http://localhost:4173 trên nhiều trình duyệt để vào cùng phòng online
 npm test
@@ -58,32 +59,76 @@ dist/
     engine.js      Luật chơi thuần, tiến trình, chiến đấu, AI
     render.js      Canvas, pixel art, camera, bản đồ nhỏ
     main.js        Input, giao diện, hội thoại, âm thanh, lưu trữ
-    network.js     Đồng bộ phòng online, tự chọn chế độ chơi đơn
+    network.js     WebSocket, tự kết nối lại và nội suy hiển thị
 tests/engine.test.js  Kiểm thử luật chơi bằng Node test runner
-server.mjs           Máy chủ authoritative, phòng, session, API và tệp tĩnh
+server.mjs           Máy chủ authoritative, WebSocket 20 Hz, đăng nhập và API
+lib/store.mjs        PostgreSQL, mật khẩu scrypt, session và lưu nhân vật
+db/schema.sql       Schema riêng aetheria.accounts
+.env.example        Cấu hình DB và public origin
+Dockerfile          Chạy backend trên hosting hỗ trợ container
 .openai/hosting.json Cấu hình triển khai Sites
 ```
 
-## Chế độ nhiều người chơi và phạm vi MMO
+## Online thời gian thực và database đám mây
 
-`npm start` chạy **máy chủ nhiều người chơi thật**, một phòng tối đa 20 phiên (giới hạn cấu hình, chưa kiểm thử tải 20 người). Máy chủ tick 20 Hz, kiểm tra chuyển động, va chạm, sát thương, hồi chiêu và giao dịch; đồng bộ người chơi, quái vật chung và chat qua HTTP polling 10 Hz. Client không gửi HP, vàng hay sát thương tùy ý. Hai trình duyệt riêng biệt sẽ thấy nhau trong cùng bản đồ. Dùng địa chỉ LAN của máy chủ để chơi từ thiết bị khác trong mạng có cho phép cổng 4173.
+Luồng kết nối: **trình duyệt ⇄ WebSocket ⇄ máy chủ Node.js ⇄ PostgreSQL online**. Trình duyệt không kết nối trực tiếp tới DB. Không đưa mật khẩu DB hoặc service key vào mã client.
 
-- **Chế độ online:** nhân vật mới trên máy chủ; phiên dùng cookie HttpOnly/SameSite. Tiến trình nằm trong RAM, giữ tối đa 30 phút sau lần truy cập cuối và mất khi khởi động lại máy chủ. Không đồng bộ vào bản lưu chơi đơn.
-- **Chế độ offline / Sites tĩnh:** không có `/api/config`, tự chuyển sang chơi đơn và lưu localStorage. Nếu triển khai riêng thư mục `dist/` lên hosting tĩnh, bản web sẽ dùng chế độ này.
-- Đây là **nền tảng RPG nhiều người chơi thử nghiệm, chưa phải MMO production**. Chưa có đăng nhập tài khoản, database bền vững, sharding, PvP, bang hội, giao dịch giữa người chơi, kiểm duyệt chat, chống DDoS, đo tải hay phục hồi dữ liệu. Tên nhân vật không được đảm bảo duy nhất. Không dùng cho kinh tế thật.
+- Một phòng tối đa 20 phiên, một tiến trình server. Tick game và gửi trạng thái 20 Hz; client nội suy vị trí trong 50 ms. Server quyết định vị trí, sát thương, vàng, MP, hồi chiêu và giao dịch. Chat và hiệu ứng skill được phát tới người cùng phòng qua WebSocket.
+- **Tài khoản:** đăng ký/đăng nhập bằng nút trên thanh đầu trang. Mật khẩu được băm bằng scrypt với salt riêng. Cookie session HttpOnly, SameSite=Strict; bật Secure trên HTTPS. Token lưu trong DB dưới dạng SHA-256, hết hạn sau 7 ngày; đăng nhập mới thay phiên cũ. Cùng một nhân vật chỉ có một kết nối điều khiển.
+- **Lưu DB:** cấp độ, EXP, vàng, HP/MP, vị trí hợp lệ, vũ khí, bình máu, nhiệm vụ, số quái nhiệm vụ và tên nhân vật. Tự lưu mỗi 5 giây, sau thao tác chiến đấu/nhiệm vụ/mua đồ/đổi tên, khi ngắt kết nối, đăng xuất và tắt server bằng SIGINT/SIGTERM. Kiểm tra revision ngăn ghi đè bản lưu mới hơn. Sự cố đột ngột vẫn có thể mất thay đổi chưa được lưu, tối đa khoảng 5 giây trong điều kiện DB hoạt động bình thường.
+- **Khách:** có thể chơi online ngay khi chưa cấu hình DB nhưng dữ liệu chỉ ở RAM. Đăng ký tạo nhân vật mới; không nhập vàng/đồ từ localStorage hay bản chơi khách vào DB.
+- **Mất mạng:** dừng gửi lệnh, tự kết nối lại với thời gian chờ tăng dần, tải lại trạng thái server; không ghi bản chơi đơn đè lên nhân vật online. Server vẫn tiếp tục mô phỏng nhân vật trong thời gian chờ, nên mất mạng không bảo vệ khỏi quái.
+- **Bản tĩnh:** khi không có backend `/api/config`, chạy chơi đơn bằng localStorage. Nếu muốn multiplayer qua Internet, phải triển khai backend Node.js; chỉ đưa `dist/` lên hosting tĩnh sẽ không đủ.
+- **Không lưu:** quái, chat, hiệu ứng và trạng thái phòng khởi tạo lại khi restart. Chưa có PvP, chia phòng, giao dịch giữa người chơi, xác minh email/quên mật khẩu, chống DDoS hay thử tải 20 người. Đây là nền tảng thử nghiệm, chưa phải MMO production.
 
-Để phát triển MMO: bổ sung xác thực và database giao dịch, chia bản đồ thành phòng, chuyển polling sang WebSocket và nội suy vị trí, thêm giám sát, sao lưu, kiểm duyệt và kiểm thử tải. Máy chủ Node.js cần hosting hỗ trợ tiến trình dài hạn; Sites tĩnh chỉ chứa client chơi đơn.
+### Neon đã cấu hình tại máy này
+
+Project [aetheria-rpg](https://console.neon.tech/app/projects/tiny-cherry-62311137), vùng Singapore (`aws-ap-southeast-1`), PostgreSQL 17 đã được tạo theo yêu cầu. Schema `aetheria.accounts` đã migrate; role runtime `aetheria_game` chỉ có quyền đọc/ghi schema game. URI thật nằm trong `.env` riêng, quyền file 600 và đã bỏ qua Git. Các bài smoke test trên DB thật đã xác nhận đăng ký, lưu dữ liệu, restart, khôi phục và đăng nhập/đăng xuất; tài khoản thử nghiệm đã được dọn.
+
+Bản code tương thích Supabase qua PostgreSQL, nhưng chỉ Neon đã được kết nối và kiểm tra thực tế. Backend hiện mới chạy tại máy; project Neon không tự cung cấp URL chơi game. Cần triển khai Node.js lên hosting ở mục bên dưới để người ngoài mạng truy cập.
+
+### Kết nối Neon hoặc Supabase
+
+1. Tạo project PostgreSQL ở nhà cung cấp bạn chọn. Với Neon lấy URI từ **Connect**; với Supabase lấy URI **Session pooler** từ **Connect** (phù hợp backend chạy dài hạn, cả mạng IPv4). Dùng chuỗi dành cho Node.js/`pg` và TLS của nhà cung cấp; không tắt kiểm tra chứng chỉ. Tham khảo [Neon connection pooling](https://neon.com/docs/connect/connection-pooling), [Supabase Postgres connections](https://supabase.com/docs/guides/database/connecting-to-postgres), [node-postgres TLS](https://node-postgres.com/features/ssl).
+2. Sao chép `.env.example` thành `.env` trong thư mục `aetheria` (`cp .env.example .env` trên Ubuntu, `copy .env.example .env` trong CMD). Thay `DATABASE_URL` bằng URI thật ngay trên máy. Mật khẩu có ký tự đặc biệt phải được URL encode. File `.env` đã được bỏ qua bởi Git; không gửi URI qua chat hoặc chụp ảnh nó.
+3. Chạy `npm ci`, sau đó `npm run db:migrate`. Bước này tạo schema riêng `aetheria` và bảng `accounts`; không sửa các bảng game khác. Server cũng kiểm tra/tạo schema khi khởi động. Nếu có quản lý quyền DB riêng, dùng tài khoản có quyền tạo schema cho bước migration; không expose schema `aetheria` trong Supabase Data API.
+4. Chạy `npm start` hoặc script gốc `run.sh` / `run.bat`. Mở game, chọn **Đăng nhập → Tạo tài khoản**. Khi đăng nhập thành công, dòng dưới thanh kỹ năng hiển thị lưu DB online.
+5. Tắt server rồi chạy lại; đăng nhập cùng tài khoản để kiểm tra nhân vật được khôi phục. Khi `REQUIRE_DATABASE=true` hoặc `NODE_ENV=production`, thiếu DB hoặc DB khởi tạo lỗi sẽ dừng server, không tự chuyển sang lưu RAM.
+
+Không có `.env` thì script chạy chế độ khách. `.env.example` chỉ là mẫu, không chứa DB thật. Code dùng PostgreSQL nên có thể chuyển Neon ↔ Supabase ↔ PostgreSQL khác bằng cấu hình và chuyển dữ liệu; không cần dùng hai DB cùng lúc.
+
+### Đưa game lên Internet
+
+Có sẵn `Dockerfile` và blueprint `../render.yaml` cho **một** web service. Chưa có dịch vụ hosting nào được tạo hay xuất bản bởi code này.
+
+- Backend cần tiến trình Node.js dài hạn và hỗ trợ WebSocket. Với Render, triển khai Blueprint từ repository chứa `render.yaml`, hoặc tạo Web Service với root `aetheria`, build `npm ci --omit=dev --ignore-scripts`, start `npm start` và health check `/healthz`.
+- Đặt biến môi trường hosting: `DATABASE_URL`, `NODE_ENV=production`, `COOKIE_SECURE=true`, `REQUIRE_DATABASE=true`, `PUBLIC_ORIGIN=https://ten-mien-game-cua-ban`. `PUBLIC_ORIGIN` phải khớp chính xác scheme/host/port của URL đang mở, không có dấu `/` cuối.
+- Reverse proxy phải chuyển tiếp WebSocket Upgrade tới `/ws`; dùng HTTPS/WSS ở URL công khai. Không chuyển URL DB xuống frontend. Không mở trực tiếp cổng PostgreSQL cho trình duyệt.
+- **Chỉ chạy một replica/process** cho phòng hiện tại. Database không đồng bộ tick giữa nhiều máy chủ. Muốn mở rộng cần thêm phân phòng/định tuyến và cơ chế phối hợp server; không tăng replicas của bản này. Revision sẽ từ chối bản lưu xung đột nhưng không thay thế phân phòng.
+- Blueprint chọn gói free để làm mẫu. Dịch vụ miễn phí có thể ngủ/giới hạn tài nguyên; kiểm tra điều kiện nhà cung cấp trước khi dùng cho game liên tục. Xem [Render WebSockets](https://render.com/docs/websocket).
+- Cấu hình backup và quyền truy cập ở dịch vụ DB. Chưa có chức năng quên mật khẩu; không dùng tài khoản có thông tin nhạy cảm trong bản thử nghiệm này.
 
 Font Google là tùy chọn; khi không có mạng, giao diện dùng font hệ thống. Đồ họa game không cần tải asset ngoài.
 
-## Kiểm thử đã chạy
+## Kiểm thử
 
-Luật chơi: nhiệm vụ nhận thưởng một lần, combat và cooldown, lên cấp, bình máu, lưu lỗi/roundtrip, va chạm sông/cầu, chi phí kỹ năng. Kiểm thử tích hợp hai phiên: người chơi chung phòng, chat, chuyển động, từ chối mua từ xa, thiếu session và Origin khác.
+```sh
+npm test
+npm run check
+```
 
-Để chạy lại kiểm thử mạng khi máy chủ đang mở:
+Bộ kiểm thử gồm luật combat/quest/skill; WebSocket hai người chơi, trạng thái tự đẩy, chat, hiệu ứng, từ chối Origin khác, dữ liệu giả và input kẹt; PostgreSQL nhúng thật (PGlite) để kiểm tra schema, băm mật khẩu/token, lưu nhân vật, restart, đăng nhập lại, xoay/thu hồi session và từ chối ghi revision cũ. PGlite chỉ dùng trong kiểm thử, không thay DB online khi chạy game.
+
+Kiểm tra thêm API HTTP tương thích ngược với server đang mở:
 
 ```sh
 TEST_SERVER=http://localhost:4173 node --test tests/multiplayer.test.js
 ```
 
-Bản nguồn được bàn giao tại máy; chưa xuất bản lên Sites.
+Kiểm thử DB nhúng không xác minh TLS, kết nối mạng hoặc quyền của một project Neon/Supabase thật; cần chạy lại migration và thử đăng nhập với `DATABASE_URL` của project đó trước khi xuất bản.
+
+Kiểm tra DB cloud thật (chỉ chạy khi muốn kiểm tra lại; tạo tài khoản thử ngẫu nhiên rồi dọn đúng tài khoản đó):
+
+```sh
+npm run db:smoke
+```

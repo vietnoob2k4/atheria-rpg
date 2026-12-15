@@ -75,18 +75,53 @@ for (const [id, skill] of Object.entries(SKILLS)) {
   button.setAttribute('aria-label', `${button.title} · Phím ${skill.key}`);
 }
 const renderer = new Renderer($('game'), $('minimap'));
-const network = new Network(game, online => {
-  document.querySelector('.server').textContent = online ? '● Phòng online · Tối đa 20 người' : '● Chơi đơn · Lưu trên thiết bị';
-  document.querySelector('[data-chat=local]').textContent = online ? 'Trò chuyện phòng' : 'Trò chuyện cục bộ';
-  if (online) log('Đã kết nối máy chủ. Tiến trình online lưu trong bộ nhớ máy chủ, tách khỏi bản chơi đơn.');
+const network = new Network(game, (online, connection) => {
+  const labels = {local:'● Chơi đơn · Lưu trên thiết bị', connecting:'◌ Đang kết nối', reconnecting:'◌ Mất mạng · Đang kết nối lại', 'signed-out':'○ Cần đăng nhập lại'};
+  document.querySelector('.server').textContent = online ? `● Online · Thời gian thực · ${connection.account ? 'Đã đăng nhập' : 'Chơi khách'}` : labels[connection.phase];
+  document.querySelector('[data-chat=local]').textContent = connection.managed ? 'Trò chuyện phòng' : 'Trò chuyện cục bộ';
+  $('account-button').textContent = connection.account ? 'Tài khoản' : 'Đăng nhập';
+  $('save-status').textContent = connection.persistence?.error ? 'Chưa lưu được lên DB · đang thử lại' : connection.account ? 'Nhân vật được lưu trên DB online' : connection.managed ? 'Chơi khách · chưa lưu lên DB' : 'Lưu trên trình duyệt';
+  if (online) log(connection.account ? 'Đã kết nối thời gian thực. Nhân vật được tự lưu vào database online.' : 'Đã vào phòng thời gian thực ở chế độ khách. Đăng nhập để lưu nhân vật lên DB.');
 });
 const localAction = game.action.bind(game),
   localQuest = game.acceptQuest.bind(game),
   localSave = game.save.bind(game);
-game.action = type => network.online ? network.send(type) : localAction(type);
-game.acceptQuest = () => network.online ? network.send('quest') : localQuest();
-game.save = store => network.online ? true : localSave(store);
+game.action = type => { if (game.paused) return; return network.managed ? network.send(type) : localAction(type); };
+game.acceptQuest = () => network.managed ? network.send('quest') : localQuest();
+game.save = store => network.managed ? true : localSave(store);
 network.connect();
+function accountPanel() {
+  if (network.account) {
+    open(`<div class="eyebrow">TÀI KHOẢN ONLINE</div><h2>Hiệp sĩ của bạn</h2><p id="account-name"></p><p>Nhân vật tự lưu mỗi 5 giây, sau thao tác chiến đấu và khi ngắt kết nối. Đăng nhập cùng tài khoản để tiếp tục trên thiết bị khác. Mỗi tài khoản điều khiển một phiên chơi.</p><p id="account-save"></p><button class="primary" id="logout-account">Lưu và đăng xuất</button><p id="auth-message" role="status"></p>`);
+    $('account-name').textContent = network.account.username;
+    $('account-save').textContent = network.persistence?.savedAt ? `Lưu gần nhất: ${new Date(network.persistence.savedAt).toLocaleTimeString('vi-VN')}` : 'Đang chờ lần lưu đầu tiên.';
+    $('logout-account').onclick = async () => {
+      $('logout-account').disabled = true;
+      try { await network.logout(); close(); toast('Đã lưu và đăng xuất. Bạn đang ở chế độ khách.'); }
+      catch(error) { $('auth-message').textContent=error.message; $('logout-account').disabled=false; }
+    };
+    return;
+  }
+  open(`<div class="eyebrow">LƯU NHÂN VẬT TRÊN ĐÁM MÂY</div><h2>Tiếp tục hành trình</h2><p>Đăng nhập để chơi cùng nhân vật trên nhiều thiết bị. Tài khoản mới bắt đầu với nhân vật mới; bản chơi đơn và chơi khách được tách riêng.</p><form id="auth-form"><label for="auth-user">Tên tài khoản</label><input id="auth-user" name="username" autocomplete="username" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required><label for="auth-password">Mật khẩu (ít nhất 10 ký tự)</label><input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required><div class="auth-actions"><button class="primary" type="submit" name="mode" value="login">Đăng nhập</button><button class="primary" type="submit" name="mode" value="register">Tạo tài khoản</button></div><p id="auth-message" role="status"></p></form>`);
+  const ready = network.config?.persistent;
+  if (!ready) $('auth-message').textContent = 'Đăng nhập chưa khả dụng trên máy chủ này. Bạn vẫn có thể chơi khách.';
+  $('auth-form').onsubmit = async event => {
+    event.preventDefault();
+    if (!ready) return;
+    const mode=event.submitter?.value || 'login';
+    const buttons=[...$('auth-form').querySelectorAll('button')];
+    buttons.forEach(button=>button.disabled=true);
+    $('auth-message').textContent='Đang kết nối tài khoản…';
+    try {
+      await network.authenticate(mode,$('auth-user').value,$('auth-password').value);
+      close();toast(mode==='register'?'Đã tạo tài khoản và nhân vật mới.':'Đã tải nhân vật từ DB online.');
+    } catch(error) {
+      $('auth-password').value='';$('auth-message').textContent=error.message;
+      buttons.forEach(button=>button.disabled=false);
+    }
+  };
+}
+$('account-button').onclick = accountPanel;
 function open(html) {
   game.paused = true;
   game.keys.clear();
@@ -196,10 +231,11 @@ function panel(type) {
     c.beginPath();
     c.arc(p.x / 2, p.y / 2, 6, 0, 7);
     c.fill();
-  } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: chém kiếm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p>Kỹ năng gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán bình máu và kiếm sắt, đồng thời cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; tiến trình online chỉ lưu trong bộ nhớ máy chủ.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
+  } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: chém kiếm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p>Kỹ năng gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán bình máu và kiếm sắt, đồng thời cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
   if ($('guide-close')) $('guide-close').onclick = close;
 }
 function sync() {
+  $('save-status').textContent = network.persistence?.error ? 'Chưa lưu được lên DB · đang thử lại' : network.account ? 'Nhân vật được lưu trên DB online' : network.managed ? 'Chơi khách · chưa lưu lên DB' : 'Lưu trên trình duyệt';
   const p = game.p;
   $('hero-name').textContent = p.name;
   $('level').textContent = $('level-bottom').textContent = p.level;
@@ -322,8 +358,8 @@ let last = performance.now(),
 function frame(now) {
   const dt = (now - last) / 1000;
   last = now;
-  if (!network.online) game.update(dt);
-  renderer.render(game);
+  if (!network.managed) game.update(dt);
+  renderer.render(network.renderState());
   ui += dt;
   if (ui > .1) {
     sync();

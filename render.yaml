@@ -1,0 +1,22 @@
+# Optional deployment blueprint. Supply DATABASE_URL in the hosting dashboard.
+services:
+  - type: web
+    name: aetheria-rpg
+    runtime: node
+    plan: free
+    rootDir: aetheria
+    buildCommand: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+    startCommand: npm start
+    healthCheckPath: /healthz
+    numInstances: 1
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: REQUIRE_DATABASE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBLIC_ORIGIN
+        sync: false

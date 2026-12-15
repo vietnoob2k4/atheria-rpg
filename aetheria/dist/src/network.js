@@ -1,94 +1,162 @@
-/** Optional authoritative multiplayer adapter. Static hosting falls back to local play. */
+/** Authoritative 20 Hz WebSocket transport. PostgreSQL identity stays in an HttpOnly cookie. */
 export class Network {
-  constructor(game, onStatus) {
-    this.game = game;
-    this.onStatus = onStatus;
-    this.online = false;
-    this.busy = false;
-    this.lastTarget = null;
-    this.failures = 0;
+  constructor(game,onStatus) {
+    this.game=game;this.onStatus=onStatus;
+    this.online=false;this.managed=false;this.phase='local';
+    this.pending=new Map();this.sequence=0;this.retry=0;
   }
-  async request(path, data) {
-    const response = await fetch(`/api/${path}`, {
-      method: data ? 'POST' : 'GET',
-      headers: data ? {
-        'Content-Type': 'application/json'
-      } : {},
-      body: data ? JSON.stringify(data) : undefined,
-      signal: AbortSignal.timeout(4000)
-    });
-    if (!response.ok) throw Error(String(response.status));
-    return response.json();
+  status(phase) {this.phase=phase;this.online=phase==='online';this.onStatus(this.online,this);}
+  async http(path,data) {
+    const response=await fetch(`/api/${path}`,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},
+      body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(12000)});
+    const result=await response.json();
+    if(!response.ok) throw Error(result.error || 'Máy chủ chưa sẵn sàng.');
+    return result;
+  }
+  request(path,data) {
+    if(['name','chat'].includes(path)) return this.rpc(path,data);
+    return this.http(path,data);
   }
   apply(state) {
-    Object.assign(this.game.p, state.player);
-    Object.assign(this.game.cool, state.cool);
-    this.game.enemies = state.enemies;
-    this.game.time = state.time;
-    this.game.others = state.players;
-    this.game.attackAnim = state.attackAnim;
-    this.game.whirling = state.whirling;
-    this.game.effects = state.effects;
-    this.game.vfx = state.vfx || [];
-    this.game.snapshotAt = performance.now();
-    this.game.walking = state.walking;
-    for (const e of state.events) this.game.emit(e.type, e.text);
+    // Keep an immutable snapshot for presentation interpolation only.
+    this.previous={player:{...this.game.p},enemies:(this.game.enemies || []).map(e=>({...e})),players:(this.game.others || []).map(p=>({...p}))};
+    Object.assign(this.game.p,state.player);
+    Object.assign(this.game.cool,state.cool);
+    this.game.enemies=state.enemies;this.game.time=state.time;this.game.others=state.players;
+    this.game.attackAnim=state.attackAnim;this.game.whirling=state.whirling;
+    this.game.effects=state.effects;this.game.vfx=state.vfx || [];this.game.walking=state.walking;
+    this.game.snapshotAt=performance.now();
+    this.account=state.account;this.persistence=state.persistence;
+    for(const e of state.events) this.game.emit(e.type,e.text);
   }
   async connect() {
     try {
-      const config = await this.request('config');
-      if (!config.multiplayer) return;
-      this.localPlayer = {...this.game.p};
-      this.apply(await this.request('join', {
-        name: this.game.p.name
-      }));
-      this.online = true;
-      this.onStatus(true);
-      this.interval = setInterval(() => this.tick(), 100);
-    } catch {
-      this.onStatus(false);
+      this.config=await this.http('config');
+      if(!this.config.multiplayer) return;
+    } catch {this.status('local');return;}
+    this.managed=true;
+    this.status('connecting');
+    try {await this.join();} catch {if(this.phase!=='signed-out') this.reconnect();}
+  }
+  async join() {
+    const previousAccount=this.account;
+    const state=await this.http('join',{name:this.game.p.name});
+    this.apply(state);
+    if(previousAccount && !state.account) {
+      this.status('signed-out');
+      this.game.emit('toast','Phiên đăng nhập đã hết hạn. Đăng nhập lại để tải nhân vật DB.');
+      throw Error('Session expired');
     }
+    await this.openSocket();
+  }
+  openSocket() {
+    return new Promise((resolve,reject)=>{
+      const url=new URL('/ws',location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';
+      const ws=new WebSocket(url);this.socket=ws;
+      let opened=false;
+      const timeout=setTimeout(()=>{ws.close();reject(Error('Không mở được kết nối thời gian thực.'));},10000);
+      ws.onopen=()=>{
+        if(this.socket!==ws) return;
+        opened=true;clearTimeout(timeout);this.retry=0;this.lastMessage=performance.now();
+        this.status('online');
+        clearInterval(this.inputTimer);
+        this.tick();this.inputTimer=setInterval(()=>this.tick(),50);
+        resolve();
+      };
+      ws.onmessage=event=>{
+        if(this.socket!==ws) return;
+        try {
+          const data=JSON.parse(event.data);
+          this.lastMessage=performance.now();
+          if(data.type==='state') this.apply(data.state);
+          else if(data.type==='ack' || data.type==='error') {
+            if(data.state) this.apply(data.state);
+            const pending=this.pending.get(data.id);
+            if(pending) {clearTimeout(pending.timeout);this.pending.delete(data.id);
+              if(data.type==='error') pending.reject(Error(data.message));else pending.resolve({ok:true});}
+            else if(data.type==='error') this.game.emit('toast',data.message);
+          }
+        } catch { /* An invalid snapshot does not alter the local save. */ }
+      };
+      ws.onerror=()=>{};
+      ws.onclose=event=>{
+        clearTimeout(timeout);
+        if(this.socket!==ws) return;
+        this.socket=null;clearInterval(this.inputTimer);
+        this.game.keys.clear();this.game.target=null;
+        this.rejectPending();
+        if(!opened) reject(Error('Không kết nối được WebSocket.'));
+        if(this.changingIdentity) return;
+        if(event.code===4001) {this.status('signed-out');this.game.emit('toast','Phiên đã mở ở nơi khác hoặc hết hạn. Hãy đăng nhập lại.');return;}
+        if(opened) this.reconnect();
+      };
+    });
+  }
+  rejectPending() {
+    for(const pending of this.pending.values()) {clearTimeout(pending.timeout);pending.reject(Error('Mất kết nối. Hãy kiểm tra trạng thái rồi thử lại.'));}
+    this.pending.clear();
+  }
+  reconnect() {
+    clearTimeout(this.retryTimer);
+    const changed=this.phase!=='reconnecting';
+    this.status('reconnecting');
+    if(changed) this.game.emit('toast','Mất kết nối. Đang kết nối lại; nhân vật online tạm dừng nhận lệnh.');
+    this.retryTimer=setTimeout(async()=>{try {await this.join();} catch {if(this.phase!=='signed-out') this.reconnect();}},Math.min(15000,500*2**Math.min(this.retry++,5)));
+  }
+  disconnect() {
+    clearTimeout(this.retryTimer);clearInterval(this.inputTimer);
+    const ws=this.socket;this.socket=null;ws?.close();this.rejectPending();
+    this.game.keys.clear();this.game.target=null;
+  }
+  async authenticate(mode,username,password) {
+    this.changingIdentity=true;
+    try {
+      const state=await this.http(`auth/${mode}`,{username,password});
+      this.disconnect();this.apply(state);this.managed=true;this.status('connecting');
+      try {await this.openSocket();} catch {this.reconnect();}
+    } finally {this.changingIdentity=false;}
+  }
+  async logout() {
+    this.changingIdentity=true;
+    try {
+      await this.http('auth/logout',{});
+      this.disconnect();this.account=null;this.persistence=null;this.status('connecting');
+      try {await this.join();} catch {if(this.phase!=='signed-out') this.reconnect();}
+    } finally {this.changingIdentity=false;}
+  }
+  rpc(type,data) {
+    if(!this.online || this.socket?.readyState!==WebSocket.OPEN) return Promise.reject(Error('Đang mất kết nối với máy chủ.'));
+    const id=++this.sequence;
+    return new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>{this.pending.delete(id);reject(Error('Chưa nhận được xác nhận. Kiểm tra trạng thái trước khi thử lại.'));},12000);
+      this.pending.set(id,{resolve,reject,timeout});
+      this.socket.send(JSON.stringify({type,...data,id}));
+    });
   }
   async send(action) {
-    if (!this.online) return;
-    try {
-      await this.request('action', {
-        action
-      });
-      this.apply(await this.request('state'));
-    } catch {
-      this.game.emit('toast', 'Thao tác chưa được máy chủ chấp nhận.');
-    }
+    try {await this.rpc('action',{action});} catch(error) {this.game.emit('toast',error.message);}
   }
-  async tick() {
-    if (this.busy || !this.online) return;
-    this.busy = true;
-    try {
-      const target = this.game.paused ? null : this.game.target;
-      const changed = JSON.stringify(target) !== JSON.stringify(this.lastTarget);
-      await this.request('input', {
-        keys: this.game.paused ? [] : [...this.game.keys],
-        target: changed ? target : null,
-        cancel: this.game.paused || !target
-      });
-      this.lastTarget = target ? {
-        ...target
-      } : null;
-      this.apply(await this.request('state'));
-      this.failures = 0;
-    } catch {
-      if (++this.failures >= 3) {
-        this.online = false;
-        clearInterval(this.interval);
-        this.game.keys.clear();
-        this.game.target = null;
-        this.game.others = [];
-        if (this.localPlayer) Object.assign(this.game.p, this.localPlayer);
-        this.onStatus(false);
-        this.game.emit('toast', 'Mất kết nối. Đã chuyển sang chơi đơn trên thiết bị.');
-      }
-    } finally {
-      this.busy = false;
-    }
+  tick() {
+    if(!this.online || this.socket?.readyState!==WebSocket.OPEN) return;
+    if(performance.now()-this.lastMessage>8000) {this.disconnect();this.reconnect();return;}
+    if(this.socket.bufferedAmount>8192) return;
+    const target=this.game.paused?null:this.game.target;
+    this.socket.send(JSON.stringify({type:'input',keys:this.game.paused?[]:[...this.game.keys],target,cancel:!target}));
+  }
+  renderState() {
+    // 50 ms interpolation smooths display only; combat always uses server positions.
+    if(!this.online || !this.previous) return this.game;
+    const t=Math.min(1,Math.max(0,(performance.now()-this.game.snapshotAt)/50));
+    const blend=(current,previous)=>{
+      if(!previous || Math.hypot(current.x-previous.x,current.y-previous.y)>80) return current;
+      return {...current,x:previous.x+(current.x-previous.x)*t,y:previous.y+(current.y-previous.y)*t};
+    };
+    const oldEnemies=new Map(this.previous.enemies.map(e=>[e.id,e]));
+    const oldPlayers=new Map(this.previous.players.map(p=>[p.id,p]));
+    const view=Object.create(this.game);
+    view.p=blend(this.game.p,this.previous.player);
+    view.enemies=this.game.enemies.map(e=>blend(e,oldEnemies.get(e.id)));
+    view.others=(this.game.others || []).map(p=>blend(p,oldPlayers.get(p.id)));
+    return view;
   }
 }

@@ -1,0 +1,86 @@
+import pg from 'pg';
+import { readFile } from 'node:fs/promises';
+import { createHash, randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
+import { freshPlayer, readSave, SAVE_KEY, maxHp, maxMp } from '../dist/src/engine.js';
+
+const scrypt = promisify(scryptCallback);
+export const tokenHash = token => createHash('sha256').update(token).digest('hex');
+export const newToken = () => randomBytes(32).toString('hex');
+export class PublicError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+export function credentials(username, password) {
+  if (typeof username !== 'string' || !/^[a-zA-Z0-9_]{3,24}$/.test(username)) throw new PublicError(400, 'Tên tài khoản gồm 3–24 chữ, số hoặc dấu gạch dưới.');
+  if (typeof password !== 'string' || password.length < 10 || Buffer.byteLength(password) > 128) throw new PublicError(400, 'Mật khẩu cần ít nhất 10 ký tự và tối đa 128 byte.');
+  return username.toLowerCase();
+}
+export function restoreCharacter(data) {
+  // Accept only known fields and valid world positions, never prototype properties.
+  const p = readSave({getItem: key => key === SAVE_KEY ? JSON.stringify({version:1, player:data}) : null});
+  if (Number.isFinite(data?.hp)) p.hp = Math.max(1, Math.min(maxHp(p), data.hp));
+  if (Number.isFinite(data?.mp)) p.mp = Math.max(0, Math.min(maxMp(p), data.mp));
+  p.facing = data?.facing === -1 ? -1 : 1;
+  return p;
+}
+export class PostgresStore {
+  constructor(pool) { this.pool = pool; this.persistent = true; }
+  async init() {
+    // A runtime role only needs DML privileges once the owner applied the schema.
+    try { await this.pool.query('SELECT id, character, revision, session_hash FROM aetheria.accounts LIMIT 0'); }
+    catch (error) {
+      if (!['42P01', '3F000'].includes(error.code)) throw error;
+      await this.pool.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+    }
+  }
+  async register(username, password) {
+    username = credentials(username, password);
+    const salt = randomBytes(16).toString('hex');
+    const derived = await scrypt(password, salt, 64);
+    const p = freshPlayer(); p.name = username;
+    try {
+      const result = await this.pool.query('INSERT INTO aetheria.accounts (id, username, password_hash, character) VALUES ($1,$2,$3,$4) RETURNING *',
+        [randomUUID(), username, `${salt}:${derived.toString('hex')}`, JSON.stringify(p)]);
+      return result.rows[0];
+    } catch (error) {
+      if (error.code === '23505') throw new PublicError(409, 'Tên tài khoản đã được sử dụng.');
+      throw error;
+    }
+  }
+  async login(username, password) {
+    username = credentials(username, password);
+    const result = await this.pool.query('SELECT * FROM aetheria.accounts WHERE username=$1', [username]);
+    const account = result.rows[0];
+    const [salt, encoded] = (account?.password_hash || `${'0'.repeat(32)}:${'0'.repeat(128)}`).split(':');
+    const derived = await scrypt(password, salt, 64);
+    const expected = Buffer.from(encoded, 'hex');
+    if (!account || expected.length !== derived.length || !timingSafeEqual(expected, derived)) throw new PublicError(401, 'Sai tài khoản hoặc mật khẩu.');
+    return account;
+  }
+  async issueSession(accountId, token) {
+    await this.pool.query("UPDATE aetheria.accounts SET session_hash=$2, session_expires=NOW()+INTERVAL '7 days' WHERE id=$1", [accountId, tokenHash(token)]);
+  }
+  async getSession(token) {
+    const result = await this.pool.query('SELECT * FROM aetheria.accounts WHERE session_hash=$1 AND session_expires>NOW()', [tokenHash(token)]);
+    return result.rows[0] || null;
+  }
+  async revokeSession(token) { await this.pool.query('UPDATE aetheria.accounts SET session_hash=NULL, session_expires=NULL WHERE session_hash=$1', [tokenHash(token)]); }
+  async saveCharacter(id, player, revision) {
+    const result = await this.pool.query('UPDATE aetheria.accounts SET character=$2, revision=revision+1, updated_at=NOW() WHERE id=$1 AND revision=$3 RETURNING revision', [id, JSON.stringify(player), revision]);
+    if (!result.rows.length) throw new PublicError(409, 'Nhân vật đang được mở trên máy chủ khác. Vui lòng đăng nhập lại.');
+    return result.rows[0].revision;
+  }
+  async health() { await this.pool.query('SELECT 1'); }
+  async close() { await this.pool.end(); }
+}
+export async function createStore(env = process.env) {
+  if (!env.DATABASE_URL) {
+    if (env.NODE_ENV === 'production' || env.REQUIRE_DATABASE === 'true') throw new Error('DATABASE_URL is required');
+    return { persistent:false, async init() {}, async close() {}, async health() {} };
+  }
+  const pool = new pg.Pool({connectionString:env.DATABASE_URL, max:5, connectionTimeoutMillis:10000, idleTimeoutMillis:30000, query_timeout:10000});
+  // Never log error messages that might contain a connection string or password.
+  pool.on('error', () => console.error('Database connection interrupted.'));
+  const store = new PostgresStore(pool);
+  try { await store.init(); return store; } catch (error) { await pool.end(); throw error; }
+}

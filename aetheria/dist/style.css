@@ -1010,3 +1010,10 @@ header { background:linear-gradient(#1c2b30e6,#101d24ed); box-shadow:0 5px 30px 
 .action-zone { min-width:0; }
 @media(max-width:1150px) { .skill { flex-basis:50px; } }
 @media(max-width:520px) { .skills { gap:16px 9px; } .skill { flex-basis:53px; } }
+.account-button { color:var(--gold); border:1px solid #c6ab7066; border-radius:4px; padding:9px 12px; white-space:nowrap; font-size:11px; }
+.account-button:hover { background:#c6ab7015; }
+.save-status { color:#a8bbaa; font-size:10px; margin-top:14px; }
+.auth-actions { display:flex; gap:12px; }
+#auth-message { color:#e3c58c; min-height:24px; }
+button:disabled { cursor:wait; opacity:.65; }
+@media(max-width:520px) { header { flex-wrap:wrap; height:auto; min-height:74px; padding-top:12px; padding-bottom:12px; } .account-button { margin-left:auto; padding:7px 9px; } }
