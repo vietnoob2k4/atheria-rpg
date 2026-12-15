@@ -1,0 +1,555 @@
+import { SKILLS } from './engine.js';
+import { WORLD, TREES, NPCS, hash, riverX } from './world.js';
+const C = {
+  grass: '#66894e',
+  dark: '#567b43',
+  light: '#819d58',
+  path: '#b6ad77'
+};
+export class Renderer {
+  constructor(canvas, mini) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.mini = mini;
+    this.cam = {
+      x: 0,
+      y: 0
+    };
+    this.scale = 1;
+    this.terrain = document.createElement('canvas');
+    this.terrain.width = WORLD.width;
+    this.terrain.height = WORLD.height;
+    this.buildTerrain();
+    this.treeSprites = new Map();
+    this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+  }
+  rect(c, x, y, w, h, color) {
+    c.fillStyle = color;
+    c.fillRect(Math.round(x), Math.round(y), w, h);
+  }
+  buildTerrain() {
+    const c = this.terrain.getContext('2d'),
+      r = (x, y, w, h, color) => this.rect(c, x, y, w, h, color);
+    r(0, 0, WORLD.width, WORLD.height, C.grass);
+    for (let i = 0; i < 16000; i++) {
+      const x = hash(i * 3) * WORLD.width,
+        y = hash(i * 5 + 2) * WORLD.height;
+      r(x, y, hash(i) > 0.5 ? 3 : 2, 2, i % 3 === 0 ? C.dark : C.light);
+    }
+    c.strokeStyle = '#9b9d68';
+    c.lineWidth = 83;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(70, 610);
+    c.bezierCurveTo(290, 700, 390, 480, 550, 510);
+    c.bezierCurveTo(700, 510, 1000, 495, 1335, 600);
+    c.stroke();
+    c.strokeStyle = C.path;
+    c.lineWidth = 65;
+    c.stroke();
+    c.beginPath();
+    c.moveTo(350, 590);
+    c.lineTo(350, 365);
+    c.moveTo(540, 510);
+    c.lineTo(540, 340);
+    c.stroke();
+    for (let i = 0; i < 900; i++) {
+      let x = hash(i * 4) * 1440,
+        y = 460 + hash(i + 12) * 190;
+      if (Math.abs(y - (540 + Math.sin(x / 140) * 35)) < 27) r(x, y, 3, 2, '#d2c28c');
+    }
+    for (let y = 0; y < 1040; y += 6) {
+      const x = riverX(y);
+      r(x - 52, y, 104, 7, '#597d69');
+      r(x - 43, y, 86, 7, '#5eacb5');
+      r(x - 34, y, 65, 7, '#6bbec1');
+      for (let j = 0; j < 3; j++) r(x - 30 + hash(y + j) * 58, y + 2, 9, 2, '#9cd2c4');
+    }
+    r(722, 475, 150, 72, '#514b38');
+    for (let x = 725; x < 871; x += 12) {
+      r(x, 478, 10, 64, '#aa8859');
+      r(x + 1, 481, 3, 59, '#c2a06b');
+    }
+    r(717, 475, 161, 5, '#6c573c');
+    r(717, 536, 161, 5, '#6c573c');
+    for (const x of [724, 862]) for (const y of [468, 534]) {
+      r(x, y, 6, 17, '#655139');
+      r(x - 1, y, 8, 4, '#c5aa77');
+    }
+    for (let i = 0; i < 170; i++) {
+      const x = hash(i * 8) * 1400 + 20,
+        y = hash(i + 30) * 1000;
+      if (Math.abs(x - riverX(y)) < 65 || x < 650 && y > 220 && y < 780) continue;
+      const col = i % 3 === 0 ? '#f3d89b' : i % 3 === 1 ? '#c3b5d0' : '#e8e6b1';
+      r(x, y, 2, 6, '#4d794a');
+      r(x - 2, y, 6, 3, col);
+    }
+    this.house(c, 215, 267, 170, 135, '#965b49');
+    this.house(c, 455, 240, 145, 125, '#5d7884');
+    this.house(c, 190, 677, 130, 103, '#87704b');
+    for (let i = 0; i < 11; i++) {
+      const x = 115 + i * 40;
+      r(x, 755, 4, 25, '#6c6846');
+      r(x + 1, 755, 2, 4, '#c0b686');
+      if (i < 10) {
+        r(x, 761, 41, 4, '#a39765');
+        r(x, 771, 41, 4, '#a39765');
+      }
+    }
+    for (const [x, y] of [[640, 430], [370, 720], [1300, 730], [1140, 240], [880, 830]]) {
+      r(x - 9, y - 4, 20, 12, '#556b62');
+      r(x - 6, y - 10, 14, 12, '#9ba696');
+      r(x - 3, y - 12, 8, 4, '#bac1a4');
+    }
+    // Baked details keep the animated scene inexpensive.
+    for (let i = 0; i < 700; i++) {
+      const x = 20 + hash(i * 19) * 1400, y = 20 + hash(i * 23) * 1000;
+      if (Math.abs(x - riverX(y)) < 65 || (x > 130 && x < 680 && y > 230 && y < 790)) continue;
+      r(x, y, 1, 5, '#395f4380');
+      r(x - 2, y + 1, 2, 2, '#a6b96b');
+      if (i % 7 === 0) {
+        r(x + 4, y + 3, 5, 3, '#465e51');
+        r(x + 4, y + 2, 3, 1, '#a4b39a');
+      }
+    }
+    for (const [x, y] of [[390, 405], [610, 375], [685, 555], [900, 550]]) {
+      r(x + 3, y + 3, 22, 6, '#233a3440');
+      r(x, y - 28, 5, 34, '#4e4035');
+      r(x - 6, y - 34, 17, 18, '#343e3b');
+      r(x - 3, y - 31, 11, 12, '#ffe1a0');
+      r(x + 1, y - 31, 2, 12, '#af7645');
+      r(x - 8, y - 36, 21, 4, '#676449');
+    }
+    // Village well and garden.
+    r(585, 622, 45, 25, '#425951');
+    r(581, 616, 52, 15, '#b8b29a');
+    r(589, 619, 36, 8, '#3b7177');
+    r(581, 597, 4, 30, '#765f43');
+    r(628, 597, 4, 30, '#765f43');
+    r(575, 592, 65, 8, '#8b6650');
+    for (let i = 0; i < 5; i++) {
+      r(145 + i * 17, 470, 12, 90, '#695f42');
+      for (let j = 0; j < 5; j++) {
+        r(148 + i * 17, 475 + j * 17, 6, 8, '#abc277');
+        r(145 + i * 17, 479 + j * 17, 12, 3, '#627b45');
+      }
+    }
+  }
+  house(c, x, y, w, h, roof) {
+    const r = (a, b, d, e, col) => this.rect(c, a, b, d, e, col);
+    r(x + 8, y + h - 8, w, 16, '#3b51384d');
+    r(x + 7, y + 36, w - 14, h - 36, '#d2c49a');
+    r(x + 10, y + 47, w - 20, 7, '#a19168');
+    r(x + 7, y + h - 13, w - 14, 13, '#8b8061');
+    r(x + w * .42, y + h - 48, 29, 48, '#654e39');
+    r(x + w * .44, y + h - 44, 23, 44, '#8a6745');
+    r(x + w * .53, y + h - 23, 3, 3, '#e2c67b');
+    for (const xx of [x + 25, x + w - 48]) {
+      r(xx, y + h - 51, 23, 27, '#605b49');
+      r(xx + 3, y + h - 48, 17, 20, '#689aa0');
+      r(xx + 11, y + h - 48, 2, 20, '#c0b68c');
+      r(xx + 3, y + h - 39, 17, 2, '#c0b68c');
+    }
+    for (let row = 0; row < 8; row++) {
+      const yy = y + row * 7,
+        indent = Math.max(0, 28 - row * 5);
+      r(x + indent - 5, yy, w - indent * 2 + 10, 8, roof);
+      for (let xx = x + indent; xx < x + w - indent; xx += 18) r(xx + row % 2 * 8, yy + 6, 14, 2, '#202d3330');
+    }
+    r(x + 18, y + 2, 19, 23, '#828271');
+    r(x + 15, y - 2, 24, 7, '#aaa28b');
+  }
+  tree(c, t) {
+    const x = t.x,
+      y = t.y,
+      s = t.size,
+      r = (a, b, w, h, col) => this.rect(c, x + a * s, y + b * s, Math.ceil(w * s), Math.ceil(h * s), col);
+    // Reuse a small set of layered pixel canopies at every tree scale.
+    const variant = Math.floor(hash(Math.floor(x + y)) * 4);
+    if (!this.treeSprites.has(variant)) {
+      const sprite = document.createElement('canvas');
+      sprite.width = 100;
+      sprite.height = 124;
+      const sc = sprite.getContext('2d');
+      const block = (a, b, w, h, col) => this.rect(sc, a + 50, b + 112, w, h, col);
+      block(-7, -47, 15, 49, '#354335');
+      block(-4, -43, 7, 44, '#795b3d');
+      block(-2, -39, 3, 39, '#b08b51');
+      block(-12, -1, 10, 4, '#4a5135');
+      block(5, -2, 10, 5, '#4a5135');
+      const colors = ['#213f39', '#2c5440', '#396b45', '#4b8050', '#639451', '#8eae62'];
+      for (const [cx, cy, radius] of [[-19, -49, 23], [19, -53, 25], [0, -78, 28], [-19, -73, 20], [8, -96, 17]]) {
+        for (let row = -radius; row <= radius; row += 4) {
+          const half = Math.floor(Math.sqrt(radius * radius - row * row) / 4) * 4;
+          block(cx - half, cy + row, half * 2 + 4, 4, colors[1]);
+        }
+        for (let j = 0; j < 46; j++) {
+          const dx = (hash(j * 7 + cx + variant) - .5) * radius * 1.7;
+          const dy = (hash(j * 11 + cy + variant) - .5) * radius * 1.6;
+          if (dx * dx + dy * dy > radius * radius * .7) continue;
+          const shade = Math.max(0, Math.min(5, Math.floor(3 - dy / radius * 2 - dx / radius)));
+          block(cx + Math.round(dx / 3) * 3, cy + Math.round(dy / 3) * 3, 7, 4, colors[shade]);
+        }
+      }
+      this.treeSprites.set(variant, sprite);
+    }
+    c.fillStyle = '#1c38313d';
+    c.beginPath();
+    c.ellipse(x + 12 * s, y + 3, 35 * s, 12 * s, -.2, 0, Math.PI * 2);
+    c.fill();
+    c.drawImage(this.treeSprites.get(variant), Math.round(x - 50 * s), Math.round(y - 112 * s), Math.round(100 * s), Math.round(124 * s));
+  }
+  person(c, x, y, color, time = 0, facing = 1, hero = false) {
+    const r = (a, b, w, h, col) => this.rect(c, x + a * facing - (facing < 0 ? w : 0), y + b, w, h, col);
+    this.rect(c, x - 12, y - 2, 26, 8, '#263d3b55');
+    const walk = Math.sin(time * 12) * 2;
+    r(-8, -12, 6, 13 + walk, '#343d46');
+    r(3, -12, 6, 13 - walk, '#343d46');
+    r(-9, -2 + walk, 8, 4, '#595c54');
+    r(3, -2 - walk, 8, 4, '#595c54');
+    if (hero) {
+      const flutter = Math.sin(time * 8) * 2;
+      r(-14, -31, 21, 24, '#294b67');
+      r(-16 + flutter, -16, 24, 13, '#345e7d');
+      r(-15 + flutter, -5, 23, 3, '#d4b77b');
+    }
+    r(-11, -29, 23, 19, color);
+    r(-8, -27, 17, 15, hero ? '#77a9ad' : color);
+    r(-13, -28, 5, 14, '#b5a88a');
+    r(10, -27, 5, 13, '#b5a88a');
+    r(-11, -33, 9, 7, hero ? '#bfc9c5' : '#d1bd94');
+    r(6, -33, 9, 7, hero ? '#bfc9c5' : '#b0a385');
+    r(-7, -44, 16, 15, '#dfbc91');
+    r(-10, -48, 21, 9, hero ? '#c4c8b6' : '#67583f');
+    r(-9, -42, 4, 11, hero ? '#798e91' : '#766047');
+    r(5, -38, 2, 2, '#34424a');
+    r(-7, -28, 4, 14, '#d0d8c4');
+    r(-10, -15, 22, 4, '#6b5d45');
+    if (hero) {
+      r(17, -34, 4, 32, '#d3e1d6');
+      r(14, -10, 11, 4, '#d6b877');
+      r(18, -6, 3, 9, '#746346');
+      r(-17, -26, 7, 18, '#687e83');
+      r(-17, -23, 3, 11, '#b5c0ae');
+      r(-18, -27, 10, 3, '#e6d19b');
+      r(-13, -22, 2, 9, '#ddc287');
+      r(-16, -19, 8, 2, '#ddc287');
+      r(-8, -49, 19, 2, '#edf0db');
+      r(-3, -55, 5, 7, '#b95755');
+      r(20, -31, 1, 20, '#ffffff');
+      r(-4, -24, 10, 2, '#e1ece0');
+    }
+  }
+  enemy(c, e, t) {
+    const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
+    r(-17, -2, 35, 8, '#244a3655');
+    if (e.type === 'slime') {
+      let b = Math.round(Math.sin(t * 4 + e.phase) * 2);
+      r(-17, -17 + b, 34, 16 - b, e.hit ? '#f1e1a4' : '#5b9e65');
+      r(-13, -26 + b, 26, 20, e.hit ? '#fff4d1' : '#89c47b');
+      r(-8, -29 + b, 15, 8, '#b8db8e');
+      r(-9, -16 + b, 4, 5, '#233f40');
+      r(6, -16 + b, 4, 5, '#233f40');
+      r(-3, -7 + b, 6, 2, '#467551');
+      r(-12, -23 + b, 6, 4, '#e6f4c7');
+      r(9, -10 + b, 4, 4, '#68a477');
+      r(-11, -2, 23, 2, '#356a59');
+      r(-7, -15 + b, 1, 2, '#ffffff');
+      r(7, -15 + b, 1, 2, '#ffffff');
+    } else {
+      r(-22, -25, 36, 20, e.hit ? '#c6d7d3' : '#87958d');
+      r(8, -32, 18, 20, '#a2aaa0');
+      r(10, -38, 6, 12, '#657b75');
+      r(21, -37, 5, 11, '#657b75');
+      r(17, -25, 3, 3, '#e2c878');
+      r(22, -19, 9, 5, '#4c625e');
+      r(-21, -10, 6, 13, '#5c716e');
+      r(4, -10, 6, 13, '#5c716e');
+      r(-30, -30, 13, 8, '#a7b1a4');
+    }
+    if (e.slow > 0) {
+      c.strokeStyle = '#99eeff';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.ellipse(e.x, e.y, 22, 7, 0, 0, Math.PI * 2);
+      c.stroke();
+      r(-20, -20, 3, 8, '#b5f6ff');
+      r(17, -12, 3, 9, '#b5f6ff');
+    }
+    if (e.hp < e.maxHp) {
+      r(-20, -43, 40, 4, '#273e36');
+      r(-20, -43, Math.ceil(40 * e.hp / e.maxHp), 4, '#d3a66a');
+    }
+    if (Math.hypot(e.x - this.player.x, e.y - this.player.y) < 140) {
+      c.font = '9px sans-serif';
+      c.textAlign = 'center';
+      c.fillStyle = '#f1efd5';
+      c.fillText(e.type === 'slime' ? 'Slime xanh · 1' : 'Sói rừng · 3', e.x, e.y - 51);
+    }
+  }
+  render(game) {
+    const box = this.canvas.getBoundingClientRect();
+    const w = Math.round(box.width / 1.65),
+      h = Math.round(box.height / 1.65);
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
+    const c = this.ctx;
+    c.imageSmoothingEnabled = false;
+    this.player = game.p;
+    const p = game.p;
+    this.cam.x = Math.max(0, Math.min(WORLD.width - w, p.x - w * .48));
+    this.cam.y = Math.max(0, Math.min(WORLD.height - h, p.y - h * .56));
+    c.clearRect(0, 0, w, h);
+    c.save();
+    c.translate(-Math.floor(this.cam.x), -Math.floor(this.cam.y));
+    c.drawImage(this.terrain, 0, 0);
+    // Animated water sparkles.
+    for (let i = 0; i < 35; i++) {
+      let y = (i * 33 + game.time * 10) % 1040,
+        x = riverX(y) + Math.sin(i * 8) * 25;
+      if (y > 470 && y < 548) continue;
+      this.rect(c, x, y, 8, 1, '#bce5cb80');
+    }
+    const entities = [...TREES.map(t => ({
+      y: t.y,
+      draw: () => this.tree(c, t)
+    })), ...NPCS.map(n => ({
+      y: n.y,
+      draw: () => {
+        this.person(c, n.x, n.y, n.color);
+        c.textAlign = 'center';
+        c.font = '9px sans-serif';
+        c.fillStyle = '#e7dda7';
+        c.fillText(n.name, n.x, n.y - 62);
+        c.font = '7px sans-serif';
+        c.fillStyle = '#e7e9d7';
+        c.fillText(n.role, n.x, n.y - 52);
+        if (n.id === 'elara' && p.quest < 2) {
+          c.font = 'bold 18px Georgia';
+          c.fillStyle = '#ffe29a';
+          c.fillText(p.quest === 0 ? '!' : p.kills >= 5 ? '?' : '!', n.x, n.y - 77);
+        }
+      }
+    })), ...game.enemies.filter(e => !e.dead).map(e => ({
+      y: e.y,
+      draw: () => this.enemy(c, e, game.time)
+    })), {
+      y: p.y,
+      draw: () => {
+        if (game.invulnerable > 0 && Math.floor(game.time * 20) % 2) return;
+        this.person(c, p.x, p.y, '#81b5bc', game.walking ? game.time : 0, p.facing, true);
+        c.font = '9px sans-serif';
+        c.textAlign = 'center';
+        c.fillStyle = '#ffffd6';
+        c.fillText(p.name, p.x, p.y - 59);
+        c.fillStyle = '#b6cc8b';
+        c.font = '7px sans-serif';
+        c.fillText(`KIẾM SĨ · ${p.level}`, p.x, p.y - 49);
+      }
+    }];
+    for (const other of game.others || []) entities.push({
+      y: other.y,
+      draw: () => {
+        this.person(c, other.x, other.y, '#c69aab', game.time, other.facing, true);
+        c.font = '9px sans-serif';
+        c.textAlign = 'center';
+        c.fillStyle = '#f2dfad';
+        c.fillText(other.name, other.x, other.y - 58);
+      }
+    });
+    entities.sort((a, b) => a.y - b.y);
+    for (const e of entities) e.draw();
+    if (game.target) {
+      c.strokeStyle = '#e9daa2';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.ellipse(game.target.x, game.target.y, 10, 4, 0, 0, Math.PI * 2);
+      c.stroke();
+    }
+    if (game.attackAnim > 0) {
+      c.strokeStyle = game.whirling ? '#fff1b1' : '#dfefde';
+      c.lineWidth = game.whirling ? 5 : 3;
+      c.beginPath();
+      c.arc(p.x, p.y - 15, game.whirling ? 68 : 40, game.whirling ? game.time * 20 : p.facing > 0 ? -1.3 : 1.7, game.whirling ? game.time * 20 + 5 : p.facing > 0 ? 1.3 : 4.6);
+      c.stroke();
+      c.strokeStyle = '#e8c87f66';
+      c.lineWidth = 9;
+      c.stroke();
+    }
+    this.drawSkillEffects(c, game);
+    for (const f of game.effects) {
+      c.globalAlpha = Math.min(1, f.life * 2);
+      c.font = 'bold 14px Georgia';
+      c.textAlign = 'center';
+      c.fillStyle = '#273b38';
+      c.fillText(f.text, f.x + 1, f.y + 1);
+      c.fillStyle = f.color;
+      c.fillText(f.text, f.x, f.y);
+    }
+    c.globalAlpha = 1;
+    // Fireflies, falling leaves and quiet environmental movement.
+    for (let i = 0; i < 20; i++) {
+      let x = hash(i + 77) * 1440 + Math.sin(game.time * .4 + i) * 16,
+        y = (hash(i + 88) * 1040 + game.time * 4) % 1040;
+      this.rect(c, x, y, 2, 2, '#e5df9b88');
+    }
+    c.restore();
+    // Soft morning light and edge shading, independent of camera position.
+    const light = c.createLinearGradient(0, 0, w, h);
+    light.addColorStop(0, '#ffe5a219');
+    light.addColorStop(.5, '#ffe5a200');
+    light.addColorStop(1, '#143c4920');
+    c.fillStyle = light;
+    c.fillRect(0, 0, w, h);
+    const vignette = c.createRadialGradient(w / 2, h / 2, h * .25, w / 2, h / 2, Math.max(w, h) * .7);
+    vignette.addColorStop(0, '#071e2200');
+    vignette.addColorStop(1, '#071e2255');
+    c.fillStyle = vignette;
+    c.fillRect(0, 0, w, h);
+    this.drawMini(game);
+  }
+  drawSkillEffects(c, game) {
+    const now = game.time + (game.snapshotAt ? Math.min(.15, (performance.now() - game.snapshotAt) / 1000) : 0);
+    for (const v of game.vfx || []) {
+      const progress = Math.max(0, (now - v.start) / v.duration);
+      if (progress >= 1 || !SKILLS[v.type]) continue;
+      const t = this.reducedMotion ? .45 : progress;
+      const fade = Math.min(1, (1 - progress) * 3);
+      const radius = v.radius;
+      const color = SKILLS[v.type].color;
+      c.save();
+      c.translate(v.x, v.y - 8);
+      c.globalAlpha = fade * (this.reducedMotion ? .55 : 1);
+      const ring = (r, col, width = 2, squash = .7) => {
+        c.strokeStyle = col;
+        c.lineWidth = width;
+        c.beginPath();
+        c.ellipse(0, 0, Math.max(1, r), Math.max(1, r * squash), 0, 0, Math.PI * 2);
+        c.stroke();
+      };
+      // The ground sigil marks the exact damage radius at activation.
+      c.fillStyle = color + '15';
+      c.beginPath();
+      c.ellipse(0, 0, radius, radius * .7, 0, 0, Math.PI * 2);
+      c.fill();
+      ring(radius, color + '77', 1);
+      c.globalCompositeOperation = 'source-over';
+      ring(radius * (.25 + t * .75), color, 3);
+      ring(radius * (.2 + t * .6), '#ffffff88', 1);
+      if (v.type === 'flame') {
+        for (let i = 0; i < 15; i++) {
+          const a = i * 2.399, spread = radius * (.25 + t * .65) * Math.sqrt((i + 1) / 15);
+          const x = Math.cos(a) * spread, y = Math.sin(a) * spread * .55;
+          const height = (20 + hash(i) * 38) * (1 - t * .7);
+          c.fillStyle = i % 2 ? '#ff603e99' : '#ffac4699';
+          c.beginPath();
+          c.moveTo(x - 8, y);
+          c.quadraticCurveTo(x - 13, y - height * .5, x + Math.sin(t * 8 + i) * 10, y - height);
+          c.quadraticCurveTo(x + 15, y - height * .4, x + 8, y);
+          c.fill();
+          this.rect(c, x - 3, y - height * .35, 5, 10, '#fff3aa');
+        }
+      } else if (v.type === 'frost') {
+        for (let i = 0; i < 12; i++) {
+          const a = i * Math.PI / 6, r = radius * (.4 + t * .5);
+          const x = Math.cos(a) * r, y = Math.sin(a) * r * .7;
+          const height = 20 + Math.sin(Math.PI * t) * 28;
+          c.fillStyle = '#69bdedaa';
+          c.strokeStyle = '#d8ffff';
+          c.lineWidth = 1;
+          c.beginPath();
+          c.moveTo(x - 7, y);
+          c.lineTo(x - 3, y - height * .7);
+          c.lineTo(x + 4, y - height);
+          c.lineTo(x + 9, y - 7);
+          c.closePath();
+          c.fill();
+          c.stroke();
+          c.beginPath(); c.moveTo(x + 4, y - height); c.lineTo(x + 1, y); c.stroke();
+        }
+      } else if (v.type === 'thunder') {
+        // Deterministic forks avoid flickering randomness every frame.
+        for (let bolt = 0; bolt < 3; bolt++) {
+          c.beginPath();
+          for (let j = 0; j <= 8; j++) {
+            const x = j === 8 ? 0 : (hash(j * 13 + bolt * 7) - .5) * 55 + (bolt - 1) * 24;
+            const y = -180 + j * 22.5;
+            if (!j) c.moveTo(x, y); else c.lineTo(x, y);
+          }
+          c.strokeStyle = '#9c65ff77'; c.lineWidth = 10; c.stroke();
+          c.strokeStyle = '#d7baff'; c.lineWidth = 4; c.stroke();
+          c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.stroke();
+        }
+        ring(radius * (.5 + t * .5), '#b6a1ff', 4);
+      } else if (v.type === 'nova') {
+        const colors = ['#ff8fbf', '#ffd576', '#b4f796', '#82f4ff', '#b9a1ff', '#f1a2ff'];
+        for (let i = 0; i < 18; i++) {
+          const a = i * Math.PI / 9 + t * .8;
+          const r = radius * (.2 + t * .8);
+          c.strokeStyle = colors[i % colors.length];
+          c.lineWidth = 3;
+          c.beginPath();
+          c.moveTo(Math.cos(a) * r * .35, Math.sin(a) * r * .35 * .7);
+          c.lineTo(Math.cos(a) * r, Math.sin(a) * r * .7);
+          c.stroke();
+        }
+        for (let i = 0; i < 3; i++) ring(radius * Math.max(.05, t - i * .12), colors[i * 2], 3);
+        c.save();
+        c.scale(1, .7);
+        c.rotate(t * 1.2);
+        c.strokeStyle = '#fff0cd'; c.lineWidth = 1;
+        c.beginPath();
+        for (let i = 0; i <= 10; i++) {
+          const a = i * Math.PI / 5 - Math.PI / 2, r = radius * (i % 2 ? .28 : .65);
+          if (!i) c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        c.stroke(); c.restore();
+      } else {
+        for (let i = 0; i < 3; i++) {
+          c.strokeStyle = i % 2 ? '#e0ffff' : '#ffe598';
+          c.lineWidth = 3;
+          c.beginPath();
+          c.ellipse(0, -8, radius * .85, radius * .5, 0, t * 9 + i * 2, t * 9 + i * 2 + 1.5);
+          c.stroke();
+        }
+      }
+      // Bounded, reproducible sparkles for all spell types.
+      if (!this.reducedMotion) for (let i = 0; i < 26; i++) {
+        const a = hash(i * 17) * Math.PI * 2, r = radius * t * ( .5 + hash(i * 23) * .6);
+        const x = Math.cos(a) * r, y = Math.sin(a) * r * .65 - Math.sin(t * Math.PI) * 25;
+        this.rect(c, x, y, i % 3 ? 2 : 4, 2, i % 2 ? color : '#fff6de');
+      }
+      c.restore();
+    }
+  }
+  drawMini(game) {
+    const c = this.mini.getContext('2d'),
+      w = this.mini.width,
+      h = this.mini.height;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(this.terrain, 0, 0, w, h);
+    c.fillStyle = '#264d35';
+    for (const t of TREES) c.fillRect(t.x / WORLD.width * w - 2, t.y / WORLD.height * h - 2, 4, 4);
+    for (const n of NPCS) {
+      c.fillStyle = '#f4d58c';
+      c.fillRect(n.x / WORLD.width * w - 1, n.y / WORLD.height * h - 1, 3, 3);
+    }
+    c.fillStyle = '#f6edbc';
+    c.strokeStyle = '#314c40';
+    c.lineWidth = 1;
+    c.beginPath();
+    c.arc(game.p.x / WORLD.width * w, game.p.y / WORLD.height * h, 3, 0, 7);
+    c.fill();
+    c.stroke();
+  }
+  screenToWorld(x, y) {
+    const box = this.canvas.getBoundingClientRect();
+    return {
+      x: (x - box.left) * this.canvas.width / box.width + this.cam.x,
+      y: (y - box.top) * this.canvas.height / box.height + this.cam.y
+    };
+  }
+}

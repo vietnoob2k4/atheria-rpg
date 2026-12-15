@@ -1,0 +1,311 @@
+import { WORLD, NPCS, blocked, makeEnemies } from './world.js';
+export const SKILLS = Object.freeze({
+  whirl: { name: 'Lốc kiếm', key: '1', icon: '✧', mp: 18, cooldown: 5, damage: 36, radius: 115, color: '#ffe598', duration: .65 },
+  flame: { name: 'Hỏa long', key: '3', icon: '♨', mp: 16, cooldown: 4, damage: 42, radius: 85, color: '#ff9361', duration: .9 },
+  frost: { name: 'Băng liên', key: '4', icon: '❄', mp: 20, cooldown: 7, damage: 28, radius: 130, color: '#92efff', duration: 1.1 },
+  thunder: { name: 'Thiên lôi', key: '5', icon: 'ϟ', mp: 24, cooldown: 8, damage: 58, radius: 80, color: '#c9a1ff', duration: .95 },
+  nova: { name: 'Tinh tú bộc phá', key: '6', icon: '✺', mp: 40, cooldown: 16, damage: 76, radius: 180, color: '#ffb5ed', duration: 1.3 }
+});
+export const SAVE_KEY = 'aetheria-save-v1';
+export function freshPlayer() {
+  return {
+    name: 'Lữ khách',
+    x: WORLD.spawn.x,
+    y: WORLD.spawn.y,
+    level: 1,
+    xp: 0,
+    gold: 0,
+    hp: 120,
+    mp: 60,
+    potions: 5,
+    kills: 0,
+    quest: 0,
+    facing: 1,
+    weapon: 0
+  };
+}
+export function maxHp(p) {
+  return 100 + p.level * 20;
+}
+export function maxMp(p) {
+  return 50 + p.level * 10;
+}
+export function nextXp(p) {
+  return p.level * 100;
+}
+export function readSave(storage) {
+  try {
+    const s = JSON.parse(storage.getItem(SAVE_KEY));
+    if (!s || s.version !== 1) return freshPlayer();
+    const p = freshPlayer();
+    for (const k of ['level', 'xp', 'gold', 'potions', 'kills', 'quest', 'weapon']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
+    p.level = Math.min(99, Math.max(1, p.level));
+    p.quest = Math.min(3, p.quest);
+    p.weapon = Math.min(1, p.weapon);
+    p.name = String(s.player.name || p.name).slice(0, 20);
+    if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
+      p.x = s.player.x;
+      p.y = s.player.y;
+    }
+    p.hp = maxHp(p);
+    p.mp = maxMp(p);
+    return p;
+  } catch {
+    return freshPlayer();
+  }
+}
+export class Game {
+  constructor(player = freshPlayer(), events = () => {}) {
+    this.p = player;
+    this.events = events;
+    this.enemies = makeEnemies();
+    this.effects = [];
+    this.vfx = [];
+    this.keys = new Set();
+    this.target = null;
+    this.cool = {
+      attack: 0,
+      whirl: 0,
+      dash: 0,
+      potion: 0,
+      ...Object.fromEntries(Object.keys(SKILLS).map(key => [key, 0]))
+    };
+    this.time = 0;
+    this.attackAnim = 0;
+    this.invulnerable = 0;
+    this.walking = false;
+    this.paused = false;
+  }
+  emit(type, text) {
+    this.events(type, text);
+  }
+  save(storage) {
+    try {
+      storage.setItem(SAVE_KEY, JSON.stringify({
+        version: 1,
+        player: this.p
+      }));
+      return true;
+    } catch {
+      this.emit('log', 'Không thể lưu trên trình duyệt này.');
+      return false;
+    }
+  }
+  gainXp(amount) {
+    const p = this.p;
+    p.xp += amount;
+    while (p.xp >= nextXp(p)) {
+      p.xp -= nextXp(p);
+      p.level++;
+      p.hp = maxHp(p);
+      p.mp = maxMp(p);
+      this.emit('toast', `Lên cấp ${p.level}! Sinh lực và năng lượng đã hồi phục.`);
+      this.effects.push({
+        x: p.x,
+        y: p.y - 35,
+        text: 'LÊN CẤP!',
+        color: '#ffe697',
+        life: 2
+      });
+    }
+  }
+  action(type) {
+    if (this.paused) return;
+    const p = this.p;
+    if (type === 'potion') {
+      if (this.cool.potion > 0) return;
+      if (p.potions <= 0) return this.emit('toast', 'Hết bình máu. Hãy ghé nhà buôn Orin.');
+      if (p.hp >= maxHp(p)) return this.emit('toast', 'Sinh lực đã đầy.');
+      p.potions--;
+      p.hp = Math.min(maxHp(p), p.hp + 80);
+      this.cool.potion = 1;
+      this.emit('log', 'Đã uống bình máu: +80 sinh lực.');
+      return;
+    }
+    if (type === 'dash') {
+      if (this.cool.dash > 0) return;
+      if (p.mp < 10) return this.emit('toast', 'Cần 10 năng lượng để lướt.');
+      p.mp -= 10;
+      this.cool.dash = 3;
+      let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
+        dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
+      if (!dx && !dy) dx = p.facing;
+      const n = Math.hypot(dx, dy);
+      for (let i = 0; i < 20; i++) {
+        const x = p.x + dx / n * 6,
+          y = p.y + dy / n * 6;
+        if (!blocked(x, y)) {
+          p.x = x;
+          p.y = y;
+        }
+      }
+      this.effects.push({
+        x: p.x,
+        y: p.y,
+        text: 'LƯỚT',
+        color: '#a5ecf0',
+        life: .6
+      });
+      return;
+    }
+    const skill = Object.hasOwn(SKILLS, type) ? SKILLS[type] : null;
+    if (type !== 'attack' && !skill) return;
+    if (this.cool[type] > 0) return;
+    if (skill && p.mp < skill.mp) return this.emit('toast', `Cần ${skill.mp} MP để dùng ${skill.name}.`);
+    const center = { x: p.x, y: p.y };
+    if (type === 'flame') center.x += p.facing * 90;
+    if (type === 'thunder') {
+      const target = this.enemies.filter(e => !e.dead && Math.hypot(e.x - p.x, e.y - p.y) <= 240)
+        .sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+      center.x = target ? target.x : p.x + p.facing * 140;
+      center.y = target ? target.y : p.y;
+    }
+    if (skill) {
+      p.mp -= skill.mp;
+      this.cool[type] = skill.cooldown;
+      this.vfx.push({ type, x: center.x, y: center.y, facing: p.facing,
+        radius: skill.radius, start: this.time, duration: skill.duration });
+    } else this.cool.attack = .42;
+    this.attackAnim = type === 'whirl' ? .45 : .25;
+    this.whirling = type === 'whirl';
+    this.emit('sound', 'attack');
+    let hits = 0;
+    for (const e of this.enemies) {
+      if (e.dead || Math.hypot(e.x - center.x, e.y - center.y) > (skill ? skill.radius : 75)) continue;
+      hits++;
+      const damage = (skill ? skill.damage : 19) + p.level * 4 + p.weapon * 12;
+      e.hp -= damage;
+      e.hit = .2;
+      if (type === 'frost') e.slow = 3;
+      this.effects.push({
+        x: e.x,
+        y: e.y - 30,
+        text: String(damage),
+        color: skill ? skill.color : '#fff4d6',
+        life: .8
+      });
+      if (e.hp <= 0) {
+        e.dead = 12;
+        p.gold += e.type === 'slime' ? 8 : 18;
+        this.gainXp(e.type === 'slime' ? 24 : 45);
+        if (e.type === 'slime' && p.quest === 1) p.kills++;
+        this.emit('log', `Hạ ${e.type === 'slime' ? 'Slime xanh' : 'Sói rừng'} · +${e.type === 'slime' ? 8 : 18} vàng`);
+        if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
+      }
+    }
+    if (!hits && skill) this.emit('log', `${skill.name}: không có mục tiêu trong tầm.`);
+  }
+  nearestNPC() {
+    return NPCS.find(n => Math.hypot(n.x - this.p.x, n.y - this.p.y) < 80);
+  }
+  interact() {
+    const npc = this.nearestNPC();
+    if (npc) this.emit('npc', npc.id);else this.emit('toast', 'Đứng gần Elara hoặc Orin rồi nhấn E.');
+  }
+  acceptQuest() {
+    if (this.p.quest === 0) {
+      this.p.quest = 1;
+      this.p.kills = 0;
+      this.emit('log', 'Nhận nhiệm vụ: hạ 5 Slime ở bờ đông.');
+    } else if (this.p.quest === 1 && this.p.kills >= 5) {
+      this.p.quest = 2;
+      this.p.gold += 80;
+      this.gainXp(120);
+      this.emit('toast', 'Hoàn thành nhiệm vụ! +80 vàng · +120 EXP');
+    }
+  }
+  update(dt, simulateEnemies = true) {
+    if (this.paused) return;
+    dt = Math.min(dt, .05);
+    this.time += dt;
+    this.vfx = this.vfx.filter(v => this.time - v.start < v.duration);
+    const p = this.p;
+    for (const k of Object.keys(this.cool)) this.cool[k] = Math.max(0, this.cool[k] - dt);
+    this.attackAnim = Math.max(0, this.attackAnim - dt);
+    this.invulnerable = Math.max(0, this.invulnerable - dt);
+    p.mp = Math.min(maxMp(p), p.mp + dt * 2.5);
+    let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
+      dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
+    if (dx || dy) this.target = null;else if (this.target) {
+      dx = this.target.x - p.x;
+      dy = this.target.y - p.y;
+      if (Math.hypot(dx, dy) < 5) {
+        this.target = null;
+        dx = dy = 0;
+      }
+    }
+    this.walking = !!(dx || dy);
+    if (this.walking) {
+      const n = Math.hypot(dx, dy),
+        step = 140 * dt;
+      if (dx) p.facing = dx > 0 ? 1 : -1;
+      const x = p.x + dx / n * step,
+        y = p.y + dy / n * step;
+      if (!blocked(x, p.y)) p.x = x;
+      if (!blocked(p.x, y)) p.y = y;
+    }
+    if (simulateEnemies) this.updateCombatAI(dt);
+    for (const f of this.effects) {
+      f.life -= dt;
+      f.y -= dt * 23;
+    }
+    this.effects = this.effects.filter(f => f.life > 0);
+  }
+  updateCombatAI(dt, enemies = this.enemies) {
+    const p = this.p;
+    for (const e of enemies) {
+      e.hit = Math.max(0, e.hit - dt);
+      e.slow = Math.max(0, (e.slow || 0) - dt);
+      if (e.dead) {
+        e.dead -= dt;
+        if (e.dead <= 0) {
+          e.dead = 0;
+          e.hp = e.maxHp;
+          e.slow = 0;
+          e.x = e.homeX;
+          e.y = e.homeY;
+        }
+        continue;
+      }
+      const distance = Math.hypot(e.x - p.x, e.y - p.y);
+      let tx = e.homeX + Math.sin(this.time * .5 + e.phase) * 35,
+        ty = e.homeY + Math.cos(this.time * .4 + e.phase) * 30;
+      if (distance < 175 && p.x > 875) {
+        tx = p.x;
+        ty = p.y;
+      }
+      const d = Math.hypot(tx - e.x, ty - e.y);
+      if (d > 20) {
+        const speed = (e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
+        const nx = e.x + (tx - e.x) / d * dt * speed,
+          ny = e.y + (ty - e.y) / d * dt * speed;
+        if (!blocked(nx, ny)) {
+          e.x = nx;
+          e.y = ny;
+        }
+      }
+      e.attackTimer -= dt;
+      if (distance < 31 && e.attackTimer <= 0 && this.invulnerable <= 0) {
+        const damage = e.type === 'wolf' ? 14 : 8;
+        p.hp -= damage;
+        e.attackTimer = 1.2;
+        this.invulnerable = .45;
+        this.effects.push({
+          x: p.x,
+          y: p.y - 35,
+          text: `−${damage}`,
+          color: '#ff9a85',
+          life: .8
+        });
+        if (p.hp <= 0) {
+          p.hp = maxHp(p);
+          p.x = WORLD.spawn.x;
+          p.y = WORLD.spawn.y;
+          p.gold = Math.max(0, p.gold - 10);
+          this.target = null;
+          this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,336 @@
+import { Network } from './network.js';
+import { Game, readSave, maxHp, maxMp, nextXp, SKILLS } from './engine.js';
+import { Renderer } from './render.js';
+const $ = id => document.getElementById(id),
+  modal = $('modal'),
+  content = $('modal-content');
+let storage;
+try {
+  storage = window.localStorage;
+} catch {
+  storage = {
+    getItem: () => null,
+    setItem: () => {
+      throw Error('unavailable');
+    }
+  };
+}
+let toastTimer,
+  sound = false,
+  audio;
+function log(text) {
+  const line = document.createElement('div');
+  line.textContent = `[${new Date().toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit'
+  })}] ${text}`;
+  $('chat-log').append(line);
+  while ($('chat-log').children.length > 50) $('chat-log').firstChild.remove();
+  $('chat-log').scrollTop = 100000;
+}
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('visible'), 3400);
+}
+function tone() {
+  if (!sound) return;
+  try {
+    audio ??= new AudioContext();
+    const o = audio.createOscillator(),
+      g = audio.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(320, audio.currentTime);
+    o.frequency.exponentialRampToValueAtTime(100, audio.currentTime + .1);
+    g.gain.setValueAtTime(.05, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001, audio.currentTime + .12);
+    o.connect(g);
+    g.connect(audio.destination);
+    o.start();
+    o.stop(audio.currentTime + .13);
+  } catch {}
+}
+const game = new Game(readSave(storage), (type, text) => {
+  if (type === 'toast') {
+    toast(text);
+    log(text);
+  }
+  if (type === 'log') log(text);
+  if (type === 'npc') npcPanel(text);
+  if (type === 'sound') tone();
+});
+// Build the expanded hotbar from the same definitions used by the server.
+const skillsBar = document.querySelector('.skills');
+for (const [id, skill] of Object.entries(SKILLS)) {
+  let button = document.querySelector(`[data-action="${id}"]`);
+  if (!button) {
+    button = document.createElement('button');
+    button.className = `skill ${id}`;
+    button.dataset.action = id;
+    button.innerHTML = `<kbd>${skill.key}</kbd>${skill.icon}<small>${skill.name}</small><span class="skill-cost">${skill.mp} MP</span><i id="cool-${id}"></i>`;
+    skillsBar.insertBefore(button, document.querySelector('[data-action="potion"]'));
+  }
+  button.title = `${skill.name} · ${skill.mp} MP · Hồi ${skill.cooldown}s`;
+  button.setAttribute('aria-label', `${button.title} · Phím ${skill.key}`);
+}
+const renderer = new Renderer($('game'), $('minimap'));
+const network = new Network(game, online => {
+  document.querySelector('.server').textContent = online ? '● Phòng online · Tối đa 20 người' : '● Chơi đơn · Lưu trên thiết bị';
+  document.querySelector('[data-chat=local]').textContent = online ? 'Trò chuyện phòng' : 'Trò chuyện cục bộ';
+  if (online) log('Đã kết nối máy chủ. Tiến trình online lưu trong bộ nhớ máy chủ, tách khỏi bản chơi đơn.');
+});
+const localAction = game.action.bind(game),
+  localQuest = game.acceptQuest.bind(game),
+  localSave = game.save.bind(game);
+game.action = type => network.online ? network.send(type) : localAction(type);
+game.acceptQuest = () => network.online ? network.send('quest') : localQuest();
+game.save = store => network.online ? true : localSave(store);
+network.connect();
+function open(html) {
+  game.paused = true;
+  game.keys.clear();
+  content.innerHTML = html;
+  if (!modal.open) modal.showModal();
+}
+function close() {
+  modal.close();
+  game.paused = false;
+  game.keys.clear();
+  game.save(storage);
+  sync();
+}
+$('close-modal').onclick = close;
+modal.addEventListener('cancel', e => {
+  e.preventDefault();
+  close();
+});
+modal.addEventListener('click', e => {
+  if (e.target === modal) {
+    const r = modal.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close();
+  }
+});
+function npcPanel(id) {
+  const p = game.p;
+  if (id === 'elara') {
+    const done = p.quest >= 2,
+      ready = p.quest === 1 && p.kills >= 5;
+    open(`<div class="eyebrow">TRƯỞNG LÀNG · ELARA</div><h2>${done ? 'Người hùng Ánh Dương' : ready ? 'Thung lũng ghi nhớ bạn' : 'Một lời nhờ cậy'}</h2><p>${done ? 'Nhờ có bạn, con đường qua rừng đã an toàn hơn. Hãy tiếp tục rèn luyện, hiệp sĩ trẻ.' : ready ? 'Bạn đã đánh bại những Slime quấy phá khu rừng. Đây là phần thưởng xứng đáng!' : 'Những Slime bên kia cây cầu đang làm người dân lo sợ. Bạn có thể hạ 5 Slime xanh để giúp chúng tôi không?'}</p><p class="gold">${done ? 'Nhiệm vụ đã hoàn thành.' : 'Phần thưởng: 80 vàng · 120 EXP'}</p><button class="primary" id="accept">${done ? 'Tiếp tục hành trình' : ready ? 'Nhận phần thưởng' : p.quest === 1 ? `Đã hạ ${Math.min(5, p.kills)} / 5 Slime` : 'Tôi sẽ giúp ngôi làng'}</button>`);
+    $('accept').onclick = () => {
+      game.acceptQuest();
+      close();
+    };
+  } else {
+    open(`<div class="eyebrow">NHÀ BUÔN · ORIN</div><h2>Hành trang hiệp sĩ</h2><p>Trang bị tốt sẽ đưa bạn đi xa hơn. Bạn có <b class="gold">${p.gold} vàng</b>.</p><div class="items"><div class="item"><span>♥</span>Bình máu<br><small>Hồi 80 sinh lực</small><button class="primary" id="buy-potion">Mua · 15 vàng</button></div><div class="item"><span>⚔</span>Kiếm sắt<br><small>+12 sát thương</small><button class="primary" id="buy-sword">${p.weapon ? 'Đã trang bị' : 'Mua · 100 vàng'}</button></div></div><button class="primary" id="rest">Nghỉ tại làng · Miễn phí</button>`);
+    $('buy-potion').onclick = async () => {
+      if (network.online) {
+        await network.send('buy-potion');
+        npcPanel('merchant');
+        return;
+      }
+      if (p.gold < 15) return toast('Bạn cần 15 vàng.');
+      p.gold -= 15;
+      p.potions++;
+      game.save(storage);
+      npcPanel('merchant');
+      toast('Đã mua 1 bình máu.');
+    };
+    $('buy-sword').onclick = async () => {
+      if (network.online) {
+        await network.send('buy-sword');
+        npcPanel('merchant');
+        return;
+      }
+      if (p.weapon) return toast('Bạn đã trang bị kiếm sắt.');
+      if (p.gold < 100) return toast('Bạn cần 100 vàng.');
+      p.gold -= 100;
+      p.weapon = 1;
+      game.save(storage);
+      npcPanel('merchant');
+      toast('Đã trang bị kiếm sắt!');
+    };
+    $('rest').onclick = async () => {
+      if (network.online) {
+        await network.send('rest');
+        close();
+        return;
+      }
+      p.hp = maxHp(p);
+      p.mp = maxMp(p);
+      close();
+      toast('Sinh lực và năng lượng đã hồi phục.');
+    };
+  }
+}
+function panel(type) {
+  const p = game.p;
+  if (type === 'inventory') {
+    open(`<div class="eyebrow">HÀNH TRANG</div><h2>Túi đồ của bạn</h2><p>◈ ${p.gold} vàng · Trang bị đang dùng được áp dụng tự động.</p><div class="items"><div class="item"><span>⚔</span>${p.weapon ? 'Kiếm sắt' : 'Kiếm tập sự'}<p>Đang trang bị · +${p.weapon ? 12 : 0} sát thương</p></div><div class="item"><span>♜</span>Áo giáp lữ khách<p>Trang bị khởi đầu</p></div><div class="item"><span>♥</span>Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div></div>`);
+    $('use-potion').onclick = () => {
+      close();
+      game.action('potion');
+      sync();
+    };
+  } else if (type === 'character') {
+    open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ</div><h2 id="profile-name"></h2><div class="stats"><div>Cấp độ <b>${p.level}</b></div><div>Hệ phái <b>Kiếm sĩ</b></div><div>Sinh lực <b>${Math.ceil(p.hp)}/${maxHp(p)}</b></div><div>Năng lượng <b>${Math.floor(p.mp)}/${maxMp(p)}</b></div><div>Chém kiếm <b>${19 + p.level * 4 + p.weapon * 12}</b></div><div>Slime nhiệm vụ <b>${Math.min(5, p.kills)}/5</b></div></div><p>Chém kiếm: tầm 75 · Lốc kiếm: tầm 115. Mỗi cấp tăng 20 HP, 10 MP và 4 sát thương.</p><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button>`);
+    $('profile-name').textContent = p.name;
+    $('rename').value = p.name;
+    $('rename-button').onclick = async () => {
+      if (network.online) {
+        await network.request('name', {
+          name: $('rename').value.trim()
+        });
+        close();
+        return;
+      }
+      p.name = $('rename').value.trim().slice(0, 20) || 'Lữ khách';
+      close();
+      toast('Đã cập nhật tên hiệp sĩ.');
+    };
+  } else if (type === 'map') {
+    open(`<div class="eyebrow">BẢN ĐỒ THẾ GIỚI</div><h2>Thung lũng Ánh Dương</h2><canvas id="large-map" width="720" height="520" style="width:100%;image-rendering:pixelated;border:1px solid #65765b"></canvas><p>Chấm vàng: vị trí của bạn. Làng ở bờ tây, Slime và Sói ở bờ đông. Cầu gỗ ở giữa bản đồ.</p>`);
+    const c = $('large-map').getContext('2d');
+    c.drawImage(renderer.terrain, 0, 0, 720, 520);
+    c.fillStyle = '#fff3a1';
+    c.beginPath();
+    c.arc(p.x / 2, p.y / 2, 6, 0, 7);
+    c.fill();
+  } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: chém kiếm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p>Kỹ năng gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán bình máu và kiếm sắt, đồng thời cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; tiến trình online chỉ lưu trong bộ nhớ máy chủ.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
+  if ($('guide-close')) $('guide-close').onclick = close;
+}
+function sync() {
+  const p = game.p;
+  $('hero-name').textContent = p.name;
+  $('level').textContent = $('level-bottom').textContent = p.level;
+  $('hp-fill').style.width = `${p.hp / maxHp(p) * 100}%`;
+  $('hp-label').textContent = `${Math.ceil(p.hp)} / ${maxHp(p)}`;
+  $('mp-fill').style.width = `${p.mp / maxMp(p) * 100}%`;
+  $('mp-label').textContent = `${Math.floor(p.mp)} / ${maxMp(p)}`;
+  $('gold').textContent = p.gold;
+  $('potions').textContent = p.potions;
+  $('xp-fill').style.width = `${p.xp / nextXp(p) * 100}%`;
+  $('xp-label').textContent = `${p.xp} / ${nextXp(p)} EXP`;
+  const steps = [['Gặp trưởng làng Elara', p.quest > 0], [`Hạ Slime xanh (${Math.min(p.kills, 5)}/5)`, p.kills >= 5], ['Trở về nhận phần thưởng', p.quest >= 2]];
+  $('quest-steps').innerHTML = steps.map(([t, done], i) => `<div class="quest-step ${done ? 'done' : i === 0 && p.quest === 0 || i === 1 && p.quest === 1 || i === 2 && p.kills >= 5 ? 'active' : ''}"><span>${done ? '✓' : '◇'}</span>${t}</div>`).join('');
+  const objective = p.quest === 0 ? 'Gặp trưởng làng Elara' : p.quest === 1 && p.kills < 5 ? `Hạ Slime xanh · ${p.kills}/5` : p.quest === 1 ? 'Trở về gặp Elara' : 'Tự do khám phá thung lũng';
+  $('objective').textContent = objective;
+  $('quest-button').textContent = p.quest >= 2 ? '✧ Đã hoàn thành' : p.quest === 1 && p.kills < 5 ? '⌖ Tìm Slime xanh' : '⌖ Tìm trưởng làng';
+  for (const k of [...Object.keys(SKILLS), 'dash']) {
+    const el = $(`cool-${k}`);
+    el.style.display = game.cool[k] > .05 ? 'flex' : 'none';
+    el.textContent = Math.ceil(game.cool[k]);
+    const button = el.closest('button');
+    const noMana = SKILLS[k] && p.mp < SKILLS[k].mp;
+    button.classList.toggle('no-mana', !!noMana);
+    button.setAttribute('aria-disabled', String(!!noMana || game.cool[k] > .05));
+  }
+  const npc = game.nearestNPC();
+  $('interact-hint').style.display = npc ? 'block' : 'none';
+  $('interact-hint').textContent = npc ? `[E] Nói chuyện với ${npc.name}` : '';
+}
+function navigate(x, y, message) {
+  closeIfOpen();
+  game.target = {
+    x,
+    y
+  };
+  toast(message);
+}
+function closeIfOpen() {
+  if (modal.open) close();
+}
+document.querySelectorAll('[data-panel]').forEach(b => b.onclick = () => panel(b.dataset.panel));
+document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
+  game.action(b.dataset.action);
+  sync();
+});
+$('quest-button').onclick = () => {
+  if (game.p.quest === 1 && game.p.kills < 5) navigate(1020, 520, 'Đi qua cầu gỗ để đến khu Slime.');else navigate(420, 480, 'Hãy đến gần Elara rồi nhấn E.');
+};
+$('village').onclick = () => navigate(460, 510, 'Đang hướng về làng Ánh Dương.');
+$('forest').onclick = () => navigate(1020, 520, 'Khu rừng nằm bên kia cầu gỗ.');
+$('map-button').onclick = () => panel('map');
+$('sound').onclick = () => {
+  sound = !sound;
+  $('sound').textContent = sound ? '♫' : '♪';
+  $('sound').setAttribute('aria-label', sound ? 'Tắt âm thanh' : 'Bật âm thanh');
+  toast(sound ? 'Đã bật âm thanh chiến đấu.' : 'Đã tắt âm thanh.');
+  tone();
+};
+$('game').addEventListener('pointerdown', e => {
+  if (!game.paused) game.target = renderer.screenToWorld(e.clientX, e.clientY);
+});
+window.addEventListener('keydown', e => {
+  if (e.target.matches('input,textarea') || game.paused) return;
+  const k = e.key.toLowerCase();
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) e.preventDefault();
+  game.keys.add(k);
+  if (e.repeat) return;
+  if (k === ' ') game.action('attack');
+  for (const [id, skill] of Object.entries(SKILLS)) if (k === skill.key) game.action(id);
+  if (k === '2') game.action('dash');
+  if (k === 'q') game.action('potion');
+  if (k === 'e') game.interact();
+  if (k === 'b') panel('inventory');
+  if (k === 'm') panel('map');
+});
+window.addEventListener('keyup', e => game.keys.delete(e.key.toLowerCase()));
+window.addEventListener('blur', () => game.keys.clear());
+document.addEventListener('visibilitychange', () => {
+  game.keys.clear();
+  if (document.hidden) game.save(storage);
+});
+document.querySelectorAll('[data-move]').forEach(b => {
+  const k = {
+    up: 'w',
+    down: 's',
+    left: 'a',
+    right: 'd'
+  }[b.dataset.move];
+  b.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    b.setPointerCapture(e.pointerId);
+    game.keys.add(k);
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => game.keys.delete(k));
+});
+$('touch-attack').onclick = () => {
+  const npc = game.nearestNPC();
+  if (npc) game.interact();else game.action('attack');
+};
+$('chat-form').onsubmit = e => {
+  e.preventDefault();
+  const t = $('chat-input').value.trim();
+  if (t) {
+    if (network.online) network.request('chat', {
+      text: t
+    }).catch(() => toast('Vui lòng đợi trước khi gửi tin tiếp.'));else log(`${game.p.name}: ${t}`);
+  }
+  $('chat-input').value = '';
+  $('chat-input').blur();
+};
+document.querySelectorAll('[data-chat]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('[data-chat]').forEach(a => a.classList.toggle('active', a === b));
+  if (b.dataset.chat === 'local') toast(network.online ? 'Tin nhắn được gửi tới người chơi trong phòng.' : 'Lời nhắn chỉ hiển thị trên thiết bị này. Chưa kết nối máy chủ.');
+});
+log('Chào mừng đến Aetheria. Hành trình của bạn bắt đầu!');
+log('Hệ thống: Gặp Elara để nhận nhiệm vụ đầu tiên.');
+sync();
+let last = performance.now(),
+  ui = 0;
+function frame(now) {
+  const dt = (now - last) / 1000;
+  last = now;
+  if (!network.online) game.update(dt);
+  renderer.render(game);
+  ui += dt;
+  if (ui > .1) {
+    sync();
+    ui = 0;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+setInterval(() => game.save(storage), 5000);
+window.addEventListener('pagehide', () => game.save(storage));
