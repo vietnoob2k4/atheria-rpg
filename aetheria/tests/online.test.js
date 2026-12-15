@@ -370,3 +370,18 @@ test('horse rent and mounting are authoritative and visible to other players',as
   const mounted=await socket.next(m=>m.type==='ack' && m.id===701);assert.equal(mounted.state.player.mounted,true);assert.equal(mounted.state.player.hp,200);
  } finally {await app.close();}
 });
+
+test('eastern expanded world accepts movement coordinates and Ogre impact hits all nearby players',async()=>{
+ const app=await start(await createStore({}));
+ try {
+  const a=await request(app.origin,'join',{name:'Ogre tank'}),b=await request(app.origin,'join',{name:'Ogre friend'});
+  const first=app.sessions.get(a.cookie.split('=')[1]),second=app.sessions.get(b.cookie.split('=')[1]);
+  const boss=first.game.enemies.find(e=>e.type==='ogre');assert.ok(boss && boss.x>1440);
+  const socket=await connect(app.origin,a.cookie);socket.send({type:'input',keys:[],target:{x:1850,y:600}});await sleep(70);assert.equal(first.game.target.x,1850);
+  first.game.target=null;
+  for(const s of [first,second]) Object.assign(s.game.p,{x:boss.x+70,y:boss.y,level:20,hp:500});
+  boss.attackTimer=100;boss.slamCd=7;boss.slamWind=.05;boss.slamX=boss.x;boss.slamY=boss.y;
+  await sleep(140);assert.equal(first.game.p.hp,458);assert.equal(second.game.p.hp,458);
+  const snapshot=await request(app.origin,'state',null,a.cookie);assert.ok(snapshot.data.enemies.some(e=>e.type==='ogre' && e.slamBurst>0));
+ } finally {await app.close();}
+});

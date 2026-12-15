@@ -1,8 +1,9 @@
+import { paintOgreCamp, drawOgre, campAmbience } from './ogre-art.js';
 import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
 import { weaponId, WEAPONS } from './weapons.js';
 import { daylight, worldSeconds } from './daylight.js';
 import { SKILLS, dayKey } from './engine.js';
-import { WORLD, TREES, NPCS, hash, riverX, CAVE, inCave } from './world.js';
+import { WORLD, TREES, NPCS, OGRE_CAMP, hash, riverX, CAVE, inCave } from './world.js';
 const CAVE_CRYSTALS = [[330, 1380, 1.2, 1], [300, 1440, 1, 0], [510, 1320, 1.1, 0], [560, 1490, 1.3, 1], [880, 1330, 1, 1], [960, 1480, 1.3, 0], [1100, 1380, 1.2, 1], [1130, 1450, 1, 0], [800, 1495, .9, 1], [400, 1240, 1, 1], [900, 1250, 1.1, 0], [840, 1290, .8, 1], [500, 1210, .8, 0], [615, 1160, .8, 1], [720, 1330, .7, 0]];
 const C = {
   grass: '#66894e',
@@ -135,6 +136,7 @@ export class Renderer {
       r(x - 8, y - 36, 21, 4, '#676449');
     }
     this.decorateVillage(c);
+    paintOgreCamp(c,(...args)=>this.rect(c,...args));
     this.buildCave(c, r);
     // Village well and garden.
     r(585, 622, 45, 25, '#425951');
@@ -608,6 +610,7 @@ export class Renderer {
     c.restore();
   }
   enemy(c, e, t) {
+    if(e.type==='ogre') return drawOgre(c,e,t,(...args)=>this.rect(c,...args));
     if (e.type === 'dragon') return this.dragon(c, e, t);
     const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
     r(-17, -2, 35, 8, '#244a3655');
@@ -680,6 +683,7 @@ export class Renderer {
       if (y > 470 && y < 548) continue;
       this.rect(c, x, y, 8, 1, '#bce5cb80');
     }
+    campAmbience(c,game.time,(...args)=>this.rect(c,...args));
     const entities = [...TREES.map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
@@ -1026,6 +1030,7 @@ export class Renderer {
     }
     c.fillStyle = '#7fb0ff';
     for (const g of game.guards || []) c.fillRect(g.x / WORLD.width * w - 1, g.y / WORLD.height * h - 1, 3, 3);
+    for(const boss of game.enemies.filter(e=>e.boss && !e.dead)) {c.fillStyle=boss.type==='ogre'?'#ffc36d':'#ff7666';c.fillRect(boss.x/WORLD.width*w-2,boss.y/WORLD.height*h-2,5,5);}
     c.fillStyle = '#f6edbc';
     c.strokeStyle = '#314c40';
     c.lineWidth = 1;

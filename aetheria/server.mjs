@@ -106,7 +106,7 @@ export function createGameServer({store, env=process.env}) {
     s.game.keys=new Set((Array.isArray(data.keys)?data.keys:[]).filter(k=>allowedKeys.has(k)).slice(0,4));
     s.inputAt=Date.now();
     if(s.game.keys.size) {s.game.target=null;return;}
-    if(data.target && Number.isFinite(data.target.x) && Number.isFinite(data.target.y)) s.game.target={x:Math.max(25,Math.min(1415,data.target.x)),y:Math.max(40,Math.min(WORLD.height-25,data.target.y))};
+    if(data.target && Number.isFinite(data.target.x) && Number.isFinite(data.target.y)) s.game.target={x:Math.max(25,Math.min(WORLD.width-25,data.target.x)),y:Math.max(40,Math.min(WORLD.height-25,data.target.y))};
     if(data.cancel) s.game.target=null;
   }
   function transact(s,action,data={}) {
@@ -309,6 +309,10 @@ export function createGameServer({store, env=process.env}) {
     for(const enemy of enemies) {
       const nearest=active.reduce((best,s)=>!best || Math.hypot(s.game.p.x-enemy.x,s.game.p.y-enemy.y)<Math.hypot(best.game.p.x-enemy.x,best.game.p.y-enemy.y)?s:best,null);
       if(nearest) nearest.game.updateCombatAI(dt,[enemy]);
+      if(enemy.type==='ogre' && enemy.slamPulse) {
+        for(const s of active) if(s!==nearest) s.game.ogreImpact(enemy);
+        enemy.slamPulse=false;
+      }
     }
     if(active.length) updateGuards(guards,enemies,dt);
     for(const s of active) if(s.socket?.readyState===WebSocket.OPEN) send(s.socket,{type:'state',state:snapshot(s)});

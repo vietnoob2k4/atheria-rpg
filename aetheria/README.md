@@ -202,3 +202,9 @@ Nhân vật mới (đăng ký tài khoản mới hoặc bắt đầu bản chơi
 ### Thuê ngựa
 
 Dũng giữ ngựa tại **(170, 480), phía tây làng**. Đến gần, nhấn **E**, chọn **Thuê ngựa · 200 vàng**. Thuê một lần, dùng lâu dài và lưu cùng nhân vật trên trình duyệt/DB. Tự lên ngựa sau khi thuê; **H** hoặc nút Lên/Xuống ngựa để chuyển trạng thái. Khi cưỡi: **+80 HP tối đa**, tốc độ từ **140 lên 210 đơn vị/giây (+50%)**. Xuống ngựa trở về chỉ số thường; phần trăm HP được giữ nguyên để việc lên/xuống không hồi máu miễn phí. Bình và Linh tăng tốc theo chủ đang cưỡi. Ngựa không vượt sông/vật cản; người chơi khác thấy trạng thái cưỡi qua WebSocket. Nhân vật cũ mặc định chưa thuê ngựa.
+
+### Trại Nanh Đá và boss Ogre phía đông
+
+Bản đồ mở rộng tới **2000 × 1560**. Qua cầu, đi tiếp về phía đông hoặc chọn **Trại Nanh Đá** trong Khám phá để hướng tới khu vực mới. Trại có đường đất, vòng đá, cổng/cọc gỗ, cờ tộc, lều da, đá phủ rêu, nấm và lửa trại chuyển động. Đá lớn có va chạm; lối vào và đấu trường để trống cho người chơi/đồng đội đi lại.
+
+**Grom · Chúa Nanh Đá** đứng tại **(1740, 570)**, có **1800 HP** và cầm chùy. Đòn thường 22 sát thương; dậm đất báo trước **1,2 giây**, đánh vùng tròn **125 đơn vị**, 42 sát thương trước giáp, hồi 7 giây. Có thể né ra ngoài vòng cảnh báo. Online, đòn vùng ảnh hưởng mọi người trong vòng. Boss không đuổi về làng, quay về và hồi máu khi người chơi rời khu vực. Hạ boss nhận **500 vàng / 1200 EXP**, không nhận lặp cho cùng lần hạ; hồi sinh sau **180 giây**. Boss rồng ở phía nam vẫn giữ nguyên.

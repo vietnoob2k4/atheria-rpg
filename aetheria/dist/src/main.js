@@ -1,3 +1,4 @@
+import { WORLD, OGRE_CAMP } from './world.js';
 import { controlKey, pressControl, MOVEMENT_KEYS } from './controls.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, attackDamage } from './weapons.js';
 import { drawWeapon } from './weapon-art.js';
@@ -361,7 +362,7 @@ function panel(type) {
     c.drawImage(renderer.terrain, 0, 0, 720, 780);
     c.fillStyle = '#fff3a1';
     c.beginPath();
-    c.arc(p.x / 2, p.y / 2, 6, 0, 7);
+    c.arc(p.x/WORLD.width*720,p.y/WORLD.height*520,6,0,7);
     c.fill();
   } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>Khóa mục tiêu:</b> Nhấp vào quái hoặc nhấn Tab để đổi mục tiêu; Esc để bỏ khóa. Chọn mục tiêu trước khi dùng kỹ năng. Hỏa long và Thiên lôi nhắm vào quái đã khóa; các chiêu vòng tròn vẫn đánh quanh nhân vật, cần mục tiêu nằm trong tầm.</p><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: đánh bằng vũ khí đang cầm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p><b>7 — Hào quang đỏ vàng</b>: chiêu riêng của cặp búa liềm. Phát sáng đỏ–vàng, đánh mọi quái trong bán kính 10m (200 đơn vị), 30 MP / 12s. Chỉ hiện khi trang bị cặp búa liềm.</p><p>Kỹ năng gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán đủ 9 loại vũ khí và kiếm sắt nâng cấp. Nhấn B để xem điểm mạnh, mua tại Orin rồi trang bị trong túi. Chỉ cầm 1 vũ khí cùng lúc; cặp búa liềm là 1 bộ. Giữ Space hoặc nút đánh để dùng máy cưa/AK liên tục. Cung và AK tự ngắm quái có đường bắn thông thoáng; thương đâm theo hướng mặt. Orin cũng bán bình máu và cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
   if ($('guide-close')) $('guide-close').onclick = close;
@@ -439,6 +440,7 @@ $('quest-button').onclick = () => {
   if (game.p.quest === 1 && game.p.kills < 5) navigate(1020, 520, 'Đi qua cầu gỗ để đến khu Slime.');else navigate(420, 480, 'Hãy đến gần Elara rồi nhấn E.');
 };
 $('village').onclick = () => navigate(460, 510, 'Đang hướng về làng Ánh Dương.');
+$('ogre-camp').onclick=()=>navigate(OGRE_CAMP.x-210,OGRE_CAMP.y,'Trại Nanh Đá ở phía đông. Qua cầu rồi tiếp tục đi về hướng đông.');
 $('forest').onclick = () => navigate(1020, 520, 'Khu rừng nằm bên kia cầu gỗ.');
 $('map-button').onclick = () => panel('map');
 $('sound').onclick = () => {

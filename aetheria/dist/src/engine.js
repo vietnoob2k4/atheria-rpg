@@ -1,6 +1,6 @@
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { updateCompanion, updateHealer } from './companion.js';
-import { WORLD, NPCS, blocked, makeEnemies } from './world.js';
+import { WORLD, NPCS, OGRE_CAMP, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -524,6 +524,31 @@ export class Game {
     }
     return distance > 60 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
   }
+  ogreImpact(e) {
+    if(this.invulnerable>0 || Math.hypot(this.p.x-e.slamX,this.p.y-e.slamY)>125) return;
+    const damage=Math.max(1,42-(this.p.armor || 0)*2);
+    this.p.hp-=damage;this.invulnerable=.45;
+    this.effects.push({x:this.p.x,y:this.p.y-35,text:`−${damage}`,color:'#ffb36b',life:.9});
+    if(this.p.hp<=0) this.defeatPlayer();
+  }
+  ogrePlan(e,dt,p,distance) {
+    e.slamPulse=false;e.slamBurst=Math.max(0,(e.slamBurst || 0)-dt);e.slamCd=Math.max(0,(e.slamCd || 0)-dt);
+    if(Math.hypot(p.x-OGRE_CAMP.x,p.y-OGRE_CAMP.y)>380 || distance>440) {
+      e.returning=true;e.slamWind=0;e.slamCd=Math.max(e.slamCd,2);e.hp=Math.min(e.maxHp,e.hp+30*dt);
+      return {tx:e.homeX,ty:e.homeY};
+    }
+    e.returning=false;e.face=p.x>=e.x?1:-1;
+    if(e.slamWind>0) {
+      e.slamWind=Math.max(0,e.slamWind-dt);
+      if(e.slamWind===0) {e.slamBurst=.65;e.slamPulse=true;this.ogreImpact(e);}
+      return {tx:e.x,ty:e.y};
+    }
+    if(e.slamCd<=0 && distance<190) {
+      e.slamWind=1.2;e.slamCd=7;e.slamX=e.x;e.slamY=e.y;
+      return {tx:e.x,ty:e.y};
+    }
+    return distance>50?{tx:p.x,ty:p.y}:{tx:e.x,ty:e.y};
+  }
   defeatPlayer() {
     const p = this.p;
     p.hp = maxHp(p);
@@ -545,6 +570,7 @@ export class Game {
           e.dead = 0;
           e.hp = e.maxHp;
           e.guardKill = false;
+          e.slamWind=0;e.slamBurst=0;e.slamPulse=false;e.slamCd=3;
           e.breathWind = 0;
           e.fire = 0;
           e.breathCd = 4;
@@ -568,10 +594,10 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({ tx, ty } = this.bossPlan(e, dt, p, distance));
+      if (e.boss) ({tx,ty}=e.type==='ogre'?this.ogrePlan(e,dt,p,distance):this.bossPlan(e,dt,p,distance));
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
-        const speed = (e.type === 'dragon' ? 52 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
+        const speed = (e.type === 'ogre'?58:e.type === 'dragon' ? 52 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
         const nx = e.x + (tx - e.x) / d * dt * speed,
           ny = e.y + (ty - e.y) / d * dt * speed;
         if (!blocked(nx, ny)) {
@@ -580,8 +606,9 @@ export class Game {
         }
       }
       e.attackTimer -= dt;
+      if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type === 'dragon' ? 30 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2);
+        const damage = Math.max(1, (e.type === 'ogre'?22:e.type === 'dragon' ? 30 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2);
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;
