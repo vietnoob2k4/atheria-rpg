@@ -41,12 +41,15 @@ export function freshPlayer() {
     weapon: 'sword',
     companion: false,
     healer: false,
+    horse: false,
+    mounted: false,
     weapons: ['sword']
   };
 }
 export function maxHp(p) {
-  return 100 + p.level * 20;
+  return 100 + p.level * 20 + (p.horse===true && p.mounted===true?80:0);
 }
+export function moveSpeed(p) { return p.horse===true && p.mounted===true?210:140; }
 export function maxMp(p) {
   return 50 + p.level * 10;
 }
@@ -67,6 +70,8 @@ export function readSave(storage) {
     if (d && Number.isFinite(d.day) && Number.isFinite(d.streak)) p.daily = { day: Math.max(0, Math.floor(d.day)), streak: Math.min(7, Math.max(0, Math.floor(d.streak))) };
     p.companion = s.player.companion === true;
     p.healer = s.player.healer === true;
+    p.horse = s.player.horse === true;
+    p.mounted = p.horse && s.player.mounted === true;
     Object.assign(p, normalizeEquipment(s.player));
     p.name = String(s.player.name || p.name).slice(0, 20);
     if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
@@ -314,6 +319,24 @@ export class Game {
     this.emit('toast','Đã thuê Bình! Đồng đội sẽ đi theo và tự bắn quái.');
     return true;
   }
+  rentHorse() {
+    const npc=NPCS.find(n=>n.id==='stable');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần người giữ ngựa để thuê.');return false;}
+    if(this.p.horse) {this.emit('toast','Bạn đã thuê ngựa. Nhấn H để lên/xuống ngựa.');return false;}
+    if(!this.spendGold(200)) {this.emit('toast','Cần 200 vàng để thuê ngựa.');return false;}
+    this.p.horse=true;this.toggleMount();
+    this.emit('toast','Đã thuê ngựa! Khi cưỡi: +80 máu tối đa, +50% tốc độ. H để lên/xuống.');
+    return true;
+  }
+  toggleMount() {
+    if(!this.p.horse) {this.emit('toast','Hãy thuê ngựa tại chuồng ngựa phía tây làng.');return false;}
+    const fraction=Math.max(0,Math.min(1,this.p.hp/maxHp(this.p)));
+    this.p.mounted=!this.p.mounted;
+    // Preserve health percentage so repeated mounting cannot heal the player.
+    this.p.hp=fraction*maxHp(this.p);
+    this.emit('toast',this.p.mounted?'Đã lên ngựa.':'Đã xuống ngựa.');
+    return true;
+  }
   hireHealer() {
     const npc=NPCS.find(n=>n.id==='healer');
     if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần Linh để thuê người hồi máu.');return false;}
@@ -447,7 +470,7 @@ export class Game {
     this.walking = !!(dx || dy);
     if (this.walking) {
       const n = Math.hypot(dx, dy),
-        step = 140 * dt;
+        step = moveSpeed(p) * dt;
       if (dx) p.facing = dx > 0 ? 1 : -1;
       const x = p.x + dx / n * step,
         y = p.y + dy / n * step;

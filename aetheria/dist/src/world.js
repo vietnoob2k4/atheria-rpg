@@ -6,7 +6,7 @@ export const WORLD = {
     y: 530
   }
 };
-export const NPCS = [{id:'healer', name:'Linh', role:'Nữ pháp sư hồi máu · 100 vàng', x:520, y:710, color:'#b69acf'}, {id:'mercenary', name:'Bình', role:'Lính thuê AK · 100 vàng', x:640, y:610, color:'#798b4e'}, {
+export const NPCS = [{id:'stable',name:'Dũng',role:'Giữ ngựa · Thuê 200 vàng',x:170,y:480,color:'#bda070'}, {id:'healer', name:'Linh', role:'Nữ pháp sư hồi máu · 100 vàng', x:520, y:710, color:'#b69acf'}, {id:'mercenary', name:'Bình', role:'Lính thuê AK · 100 vàng', x:640, y:610, color:'#798b4e'}, {
   id: 'alchemist',
   name: 'Mira',
   role: 'Nhà giả kim · Bình máu/mana',

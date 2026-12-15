@@ -116,6 +116,8 @@ export function createGameServer({store, env=process.env}) {
       if(!devCheatsAllowed) throw new PublicError(403,'Chế độ phát triển đã bị tắt trên máy chủ này.');
       g.setDevCheats(!g.devCheats);return;
     }
+    if(action==='rent-horse') {g.rentHorse();return;}
+    if(action==='mount') {g.toggleMount();return;}
     if(action==='hire-healer') {g.hireHealer();return;}
     if(action==='hire-companion') {g.hireCompanion();return;}
     if(action==='buy-item') {g.buyItem(data.item);return;}

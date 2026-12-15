@@ -169,6 +169,7 @@ function roomPanel() {
   $('room-account').onclick=()=>accountPanel();updateRoomPanel();
 }
 $('room-button').onclick=roomPanel;
+$('mount-button').onclick=()=>{if(network.managed) network.send('mount');else {game.toggleMount();game.save(storage);}sync();};
 $('unlock-target').onclick=()=>{game.selectTarget(null);sync();};
 $('account-button').onclick = accountPanel;
 function open(html) {
@@ -240,7 +241,15 @@ function bindWeapons(refresh) {
 }
 function npcPanel(id) {
   const p = game.p;
-  if (id === 'healer') {
+  if (id === 'stable') {
+    open(`<div class="eyebrow">CHUỒNG NGỰA · DŨNG</div><h2>Ngựa đồng hành</h2><p>Thuê một lần với 200 vàng, lưu cùng nhân vật. Khi cưỡi: <b>+80 máu tối đa</b> và <b>+50% tốc độ di chuyển</b>. Ngựa vẫn chịu giới hạn va chạm; đồng đội tăng tốc để theo kịp.</p><p>Lên/xuống ngựa giữ nguyên phần trăm máu, không hồi máu miễn phí. Nhấn <b>H</b> để lên/xuống bất cứ lúc nào ngoài hộp thoại.</p><p class="gold">Bạn có ${goldLabel()} vàng</p><button class="primary" id="rent-horse">${p.horse?(p.mounted?'Xuống ngựa':'Lên ngựa'):'Thuê ngựa · 200 vàng'}</button>`);
+    $('rent-horse').onclick=async()=>{
+      const action=p.horse?'mount':'rent-horse';
+      if(network.managed) await network.send(action);
+      else {if(p.horse) game.toggleMount();else game.rentHorse();game.save(storage);}
+      npcPanel(id);sync();
+    };
+  } else if (id === 'healer') {
     open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · LINH</div><h2>Nữ pháp sư cầm trượng</h2><p>Linh đi theo bạn và tự hồi 25 HP mỗi 3 giây khi bạn mất máu, trong tầm 9 m và không bị vật cản che khuất.</p><p>Thuê một lần, lưu cùng nhân vật. Linh có thể đồng hành cùng Bình.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-healer" ${p.healer?'disabled':''}>${p.healer?'Linh đang đồng hành':'Thuê Linh · 100 vàng'}</button>`);
     $('hire-healer').onclick=async()=>{
       if(network.managed) await network.send('hire-healer');
@@ -385,6 +394,8 @@ function sync() {
   $('mp-label').textContent = game.devCheats?'∞ MANA':`${Math.floor(p.mp)} / ${maxMp(p)}`;
   $('gold').textContent = goldLabel();
   $('dev-status').hidden=!game.devCheats;
+  $('mount-button').hidden=!p.horse;
+  $('mount-button').textContent=p.mounted?'Xuống ngựa · H':'Lên ngựa · H';
   $('potions').textContent = p.potions;
   $('xp-fill').style.width = `${p.xp / nextXp(p) * 100}%`;
   $('xp-label').textContent = `${p.xp} / ${nextXp(p)} EXP`;
@@ -456,6 +467,7 @@ window.addEventListener('keydown', e => {
   if (e.repeat) return;
   if (k === ' ') game.action('attack');
   for (const [id, skill] of Object.entries(SKILLS)) if (k === skill.key) game.action(id);
+  if(k==='h') {if(network.managed) network.send('mount');else {game.toggleMount();game.save(storage);}sync();}
   if (k === '2') game.action('dash');
   if (k === 'q') game.action('potion');
   if (k === 'r') game.action('mana');

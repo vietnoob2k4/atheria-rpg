@@ -37,7 +37,7 @@ function followOwner(game,ally,dt,spacing=48) {
       target=ally.path?.[0];
     } else ally.path=[];
     if(target) {
-      const dx=target.x-ally.x,dy=target.y-ally.y,n=Math.hypot(dx,dy),step=Math.min(n,170*dt);
+      const dx=target.x-ally.x,dy=target.y-ally.y,n=Math.hypot(dx,dy),step=Math.min(n,(p.horse && p.mounted?245:170)*dt);
       if(n>0) {
         const x=ally.x+dx/n*step,y=ally.y+dy/n*step;
         if(!blocked(x,y) && game.clearShot(ally,{x,y})) {

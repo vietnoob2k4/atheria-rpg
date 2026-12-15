@@ -476,6 +476,27 @@ export class Renderer {
     r(side*22-4,-51,11,9,'#6acdb7');r(side*22-2,-54,7,14,'#a8f7df');
     r(side*22,-53,3,9,'#e2fff3');r(side*22-4,-40,11,3,'#e5cb83');
   }
+  horse(c,x,y,time=0,facing=1) {
+    c.save();c.translate(x,y);c.scale(facing,1);
+    const r=(x,y,w,h,color)=>this.rect(c,x,y,w,h,color);
+    const stride=Math.round(Math.sin(time*12)*4);
+    r(-30,-2,61,8,'#172b3560');
+    for(const [leg,shift] of [[-22,stride],[-12,-stride],[12,-stride],[22,stride]]) {
+      r(leg,-12,6,17+shift,'#68432f');r(leg-1,2+shift,8,4,'#352f2a');
+    }
+    r(-29,-31,53,23,'#a8794b');r(-24,-33,42,9,'#c0925c');
+    r(17,-44,15,29,'#9a6b41');r(23,-51,21,16,'#b98955');
+    r(25,-58,5,11,'#ae7e49');r(34,-57,5,9,'#ae7e49');
+    r(32,-47,3,3,'#211f24');r(38,-40,11,7,'#d2ad7c');
+    r(16,-48,6,22,'#473429');r(-32,-29,6,22,'#473429');
+    r(-13,-31,26,6,'#354a54');r(-11,-27,22,8,'#b94940');
+    r(28,-37,17,2,'#ead0a0');r(15,-30,17,2,'#d7c2a0');
+    c.restore();
+  }
+  rider(c,p,color,time) {
+    if(p.horse && p.mounted) this.horse(c,p.x,p.y,time,p.facing);
+    this.person(c,p.x,p.y-(p.horse && p.mounted?24:0),color,time,p.facing,true,weaponId(p));
+  }
   soldier(c, ally, time) {
     const {x,y}=ally;
     this.person(c,x,y,'#788c4c',time);
@@ -668,6 +689,7 @@ export class Renderer {
         if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else {
+          if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
           this.person(c, n.x, n.y, n.color);
           this.npcProp(c, n);
         }
@@ -706,24 +728,24 @@ export class Renderer {
           c.stroke();
           c.restore();
         }
-        this.person(c, p.x, p.y, '#81b5bc', game.walking ? game.time : 0, p.facing, true, weaponId(p));
+        this.rider(c,p,'#81b5bc',game.walking?game.time:0);
         c.font = '9px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = '#ffffd6';
-        c.fillText(p.name, p.x, p.y - 59);
+        c.fillText(p.name, p.x, p.y - (p.mounted?83:59));
         c.fillStyle = '#b6cc8b';
         c.font = '7px sans-serif';
-        c.fillText(`KIẾM SĨ · ${p.level}`, p.x, p.y - 49);
+        c.fillText(`KIẾM SĨ · ${p.level}${p.mounted?' · CƯỠI NGỰA':''}`,p.x,p.y-(p.mounted?73:49));
       }
     }];
     for (const other of game.others || []) entities.push({
       y: other.y,
       draw: () => {
-        this.person(c, other.x, other.y, '#c69aab', game.time, other.facing, true, weaponId(other));
+        this.rider(c,other,'#c69aab',game.time);
         c.font = '9px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = '#f2dfad';
-        c.fillText(other.name, other.x, other.y - 58);
+        c.fillText(other.name, other.x, other.y - (other.mounted?82:58));
       }
     });
     for (const g of game.guards || []) entities.push({y:g.y,draw:()=>{

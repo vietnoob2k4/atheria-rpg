@@ -354,3 +354,19 @@ test('keyboard input overrides mouse destination and targeted skills are server-
   assert.ok(cast.state.cool.thunder>0);assert.ok(enemy.hp<1000);assert.ok(cast.state.vfx.some(v=>v.type==='thunder' && Math.abs(v.x-enemy.x)<15));
  } finally {await app.close();}
 });
+
+test('horse rent and mounting are authoritative and visible to other players',async()=>{
+ const app=await start(await createStore({}));
+ try {
+  const a=await request(app.origin,'join',{name:'Kỵ sĩ'}),b=await request(app.origin,'join',{name:'Bạn xem'});
+  const live=app.sessions.get(a.cookie.split('=')[1]);
+  await request(app.origin,'action',{action:'rent-horse'},a.cookie);assert.equal(live.game.p.horse,false);
+  Object.assign(live.game.p,{x:170,y:480,gold:200});await sleep(90);
+  await request(app.origin,'action',{action:'rent-horse'},a.cookie);assert.equal(live.game.p.gold,0);assert.equal(live.game.p.hp,200);
+  const visible=await request(app.origin,'state',null,b.cookie);const rider=visible.data.players.find(p=>p.name==='Kỵ sĩ');
+  assert.equal(rider.horse,true);assert.equal(rider.mounted,true);assert.equal(visible.data.player.horse,false);
+  await sleep(90);await request(app.origin,'action',{action:'mount'},a.cookie);assert.equal(live.game.p.mounted,false);assert.equal(live.game.p.hp,120);
+  await sleep(90);const socket=await connect(app.origin,a.cookie);socket.send({type:'action',action:'mount',id:701});
+  const mounted=await socket.next(m=>m.type==='ack' && m.id===701);assert.equal(mounted.state.player.mounted,true);assert.equal(mounted.state.player.hp,200);
+ } finally {await app.close();}
+});

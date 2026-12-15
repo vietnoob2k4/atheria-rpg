@@ -198,3 +198,7 @@ Nhấp vào quái hoặc nhấn **Tab** để khóa/đổi mục tiêu gần (tr
 WASD/phím mũi tên và nút di chuyển cảm ứng hủy điểm đến chuột cũ ngay trên client; server cũng ưu tiên phím nếu gói tin chứa cả phím và tọa độ. Thả phím không gửi lại điểm đến cũ. Phím game dùng vị trí phím vật lý để tránh sai WASD khi bật bộ gõ tiếng Việt.
 
 Nhân vật mới (đăng ký tài khoản mới hoặc bắt đầu bản chơi đơn mới) có **1.000 vàng khởi đầu**. Nhân vật đã lưu giữ nguyên số vàng hiện có; đăng nhập hoặc tải lại trang không cộng thêm vàng khởi đầu.
+
+### Thuê ngựa
+
+Dũng giữ ngựa tại **(170, 480), phía tây làng**. Đến gần, nhấn **E**, chọn **Thuê ngựa · 200 vàng**. Thuê một lần, dùng lâu dài và lưu cùng nhân vật trên trình duyệt/DB. Tự lên ngựa sau khi thuê; **H** hoặc nút Lên/Xuống ngựa để chuyển trạng thái. Khi cưỡi: **+80 HP tối đa**, tốc độ từ **140 lên 210 đơn vị/giây (+50%)**. Xuống ngựa trở về chỉ số thường; phần trăm HP được giữ nguyên để việc lên/xuống không hồi máu miễn phí. Bình và Linh tăng tốc theo chủ đang cưỡi. Ngựa không vượt sông/vật cản; người chơi khác thấy trạng thái cưỡi qua WebSocket. Nhân vật cũ mặc định chưa thuê ngựa.
