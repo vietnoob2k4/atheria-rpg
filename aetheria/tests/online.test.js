@@ -58,7 +58,7 @@ test('WebSocket pushes states, shares spells/chat, rejects forgery and expires s
     await first.next(m=>m.type==='state' && m.state.time>initial.state.time);
     first.send({type:'input',keys:['d'],cancel:true,player:{gold:999999,hp:999999}});
     const moved=await first.next(m=>m.type==='state' && m.state.player.x>initial.state.player.x+2);
-    assert.equal(moved.state.player.gold,0);assert.equal(moved.state.player.hp,120);
+    assert.equal(moved.state.player.gold,1000);assert.equal(moved.state.player.hp,120);
     await sleep(550);
     const stopped=await request(app.origin,'state',null,a.cookie);
     await sleep(150);
@@ -128,7 +128,9 @@ test('PostgreSQL accounts survive server restart, rotate sessions, and reject st
     assert.equal(registered.status,200);
     assert.match(registered.raw.headers.get('set-cookie'),/HttpOnly; SameSite=Strict/);
     assert.equal(registered.data.account.username,'knight_test');
+    assert.equal(registered.data.player.gold,1000);
     const savedRow=(await pool.query('SELECT * FROM aetheria.accounts')).rows[0];
+    assert.equal(savedRow.character.gold,1000);
     assert.notEqual(savedRow.password_hash,'test-password-123');
     assert.equal(savedRow.session_hash,tokenHash(registered.cookie.split('=')[1]));
     assert.equal((await request(app.origin,'auth/register',{username:'KNIGHT_TEST',password:'test-password-123'})).status,409);
@@ -203,10 +205,10 @@ test('development cheat is session-only and production rejects it even with the 
       const self=await request(app.origin,'state',null,a.cookie);
       const other=await request(app.origin,'state',null,b.cookie);
       assert.equal(self.data.devCheats,allowed);assert.equal(other.data.devCheats,false);
-      assert.equal(self.data.player.gold,0);
+      assert.equal(self.data.player.gold,1000);
       if(allowed) {
         const live=app.sessions.get(a.cookie.split('=')[1]);
-        Object.assign(live.game.p,{mp:0,x:280,y:620});
+        Object.assign(live.game.p,{mp:0,gold:0,x:280,y:620});
         const socket=await connect(app.origin,a.cookie);
         await sleep(90);
         socket.send({type:'action',action:'buy-weapon',weapon:'ak',id:80});

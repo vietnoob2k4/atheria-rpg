@@ -27,6 +27,7 @@ try {
   let origin=await start();
   stage='register';
   const registered=await request(origin,'auth/register',{username,password});
+  assert.equal(registered.data.player.gold,1000);
   const session=[...app.sessions.values()].find(s=>s.username===username);
   accountId=session.accountId;
   created.push({id:accountId,username});

@@ -27,7 +27,7 @@ export function freshPlayer() {
     y: WORLD.spawn.y,
     level: 1,
     xp: 0,
-    gold: 0,
+    gold: 1000,
     hp: 120,
     mp: 60,
     potions: 5,

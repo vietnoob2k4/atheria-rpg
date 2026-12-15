@@ -23,7 +23,7 @@ test('shops need the right NPC, gold and armor order', () => {
 
 test('gift is one time and daily reward keeps a streak', () => {
   const g = new Game(freshPlayer()); const now = Date.UTC(2026, 0, 10, 5);
-  near(g, 'gifter'); assert.equal(g.claimGift(), true); assert.equal(g.claimGift(), false); assert.equal(g.p.gold, 50);
+  near(g, 'gifter'); assert.equal(g.claimGift(), true); assert.equal(g.claimGift(), false); assert.equal(g.p.gold, 1050);
   near(g, 'daily');
   assert.equal(g.claimDaily(now), true); assert.equal(g.claimDaily(now), false); assert.equal(g.p.daily.streak, 1);
   assert.equal(g.claimDaily(now + 86400000), true); assert.equal(g.p.daily.streak, 2);

@@ -196,3 +196,5 @@ Render tự cấp biến [`RENDER_EXTERNAL_URL`](https://render.com/docs/environ
 Nhấp vào quái hoặc nhấn **Tab** để khóa/đổi mục tiêu gần (trong 20 m), **Esc** hoặc nút Bỏ khóa để bỏ chọn. Vòng vàng và bảng HP hiển thị mục tiêu đang khóa. Chọn mục tiêu trước khi dùng kỹ năng từ giao diện. Hỏa long/Thiên lôi nhắm đúng quái được chọn; Lốc kiếm/Băng liên/Nova/Hào quang vẫn đánh quanh nhân vật, yêu cầu quái đã chọn nằm trong bán kính chiêu. Mục tiêu chết hoặc cách quá 30 m tự mất khóa. Server kiểm tra ID quái, tầm và vật cản trước khi trừ mana/hồi chiêu cho lệnh nhắm mục tiêu. API cũ không gửi targetId vẫn giữ cách dùng chiêu cũ để tương thích phiên bản trước.
 
 WASD/phím mũi tên và nút di chuyển cảm ứng hủy điểm đến chuột cũ ngay trên client; server cũng ưu tiên phím nếu gói tin chứa cả phím và tọa độ. Thả phím không gửi lại điểm đến cũ. Phím game dùng vị trí phím vật lý để tránh sai WASD khi bật bộ gõ tiếng Việt.
+
+Nhân vật mới (đăng ký tài khoản mới hoặc bắt đầu bản chơi đơn mới) có **1.000 vàng khởi đầu**. Nhân vật đã lưu giữ nguyên số vàng hiện có; đăng nhập hoặc tải lại trang không cộng thêm vàng khởi đầu.

@@ -12,7 +12,7 @@ test('a detected backend stays authoritative when join fails',async()=>{
   let retry=false;network.reconnect=()=>{retry=true;};
   await network.connect();
   assert.equal(network.managed,true);assert.equal(network.online,false);assert.equal(retry,true);
-  assert.equal(game.p.gold,0);
+  assert.equal(game.p.gold,1000);
 });
 test('an expired cloud account cannot silently reconnect as a guest',async()=>{
   const game=new Game(),network=new Network(game,()=>{});
