@@ -1,3 +1,4 @@
+import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { updateCompanion, updateHealer } from './companion.js';
 import { WORLD, NPCS, OGRE_CAMP, blocked, makeEnemies } from './world.js';
@@ -41,6 +42,8 @@ export function freshPlayer() {
     weapon: 'sword',
     companion: false,
     healer: false,
+    pets: [],
+    pet: null,
     horse: false,
     mounted: false,
     weapons: ['sword']
@@ -72,7 +75,7 @@ export function readSave(storage) {
     p.healer = s.player.healer === true;
     p.horse = s.player.horse === true;
     p.mounted = p.horse && s.player.mounted === true;
-    Object.assign(p, normalizeEquipment(s.player));
+    Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player));
     p.name = String(s.player.name || p.name).slice(0, 20);
     if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
       p.x = s.player.x;
@@ -112,6 +115,9 @@ export class Game {
     this.paused = false;
     this.weaponCombo = 0;
     this.devCheats = false;
+    Object.assign(this.p,normalizePets(this.p));
+    this.petCooldown=0;
+    this.petFollower=this.p.pet?{kind:this.p.pet,x:player.x,y:player.y,facing:player.facing || 1,cooldown:0}:null;
     this.guards = makeGuards();
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
@@ -319,6 +325,22 @@ export class Game {
     this.emit('toast','Đã thuê Bình! Đồng đội sẽ đi theo và tự bắn quái.');
     return true;
   }
+  buyPet(id) {
+    if(typeof id!=='string' || !Object.hasOwn(PETS,id)) return false;
+    const npc=NPCS.find(n=>n.id==='petkeeper');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gặp An ở góc đông nam làng để mua thú cưng.');return false;}
+    if(this.p.pets.includes(id)) {this.emit('toast','Bạn đã sở hữu thú cưng này.');return false;}
+    if(!this.spendGold(PETS[id].price)) {this.emit('toast',`Cần ${PETS[id].price} vàng.`);return false;}
+    this.p.pets.push(id);this.emit('toast',`Đã mua ${PETS[id].name}! Mở túi đồ B để trang bị.`);return true;
+  }
+  equipPet(id) {
+    if(id!==null && (typeof id!=='string' || !this.p.pets.includes(id) || !Object.hasOwn(PETS,id))) return false;
+    if(this.p.pet===id) return true;
+    this.p.pet=id;
+    this.petFollower=id?{kind:id,x:this.p.x,y:this.p.y,facing:this.p.facing,cooldown:0}:null;
+    this.petCooldown=Math.max(this.petCooldown,4);
+    this.emit('toast',id?`${PETS[id].name} đang đồng hành.`:'Đã cất thú cưng vào kho.');return true;
+  }
   rentHorse() {
     const npc=NPCS.find(n=>n.id==='stable');
     if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần người giữ ngựa để thuê.');return false;}
@@ -479,6 +501,7 @@ export class Game {
     }
     updateCompanion(this,dt);
     updateHealer(this,dt,maxHp(p));
+    updatePet(this,dt,maxHp(p),maxMp(p));
     if (simulateEnemies) {
       this.updateCombatAI(dt);
       updateGuards(this.guards, this.enemies, dt);

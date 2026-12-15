@@ -23,7 +23,7 @@ export function companionPath(game, from, to) {
   }
   return [];
 }
-function followOwner(game,ally,dt,spacing=48) {
+export function followOwner(game,ally,dt,spacing=48) {
   const p=game.p;
   ally.cooldown=Math.max(0,ally.cooldown-dt);
   ally.repath=Math.max(0,(ally.repath || 0)-dt);

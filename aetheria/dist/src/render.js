@@ -1,3 +1,5 @@
+import { drawPet } from './pet-art.js';
+import { PETS } from './pets.js';
 import { paintOgreCamp, drawOgre, campAmbience } from './ogre-art.js';
 import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
 import { weaponId, WEAPONS } from './weapons.js';
@@ -693,6 +695,7 @@ export class Renderer {
         if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else {
+          if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
           if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
           this.person(c, n.x, n.y, n.color);
           this.npcProp(c, n);
@@ -764,6 +767,12 @@ export class Renderer {
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
       const name=ally.kind==='healer'?'Linh':'Bình';
       c.fillText(ally.own?`${name} · Đồng đội`:`${name} · ${ally.name}`,ally.x,ally.y-62);
+    }});
+    const pets=game.petFollowers || (game.petFollower?[{...game.petFollower,own:true}]:[]);
+    for(const pet of pets) if(Object.hasOwn(PETS,pet.kind)) entities.push({y:pet.y,draw:()=>{
+      drawPet(c,pet,game.time,(...args)=>this.rect(c,...args));
+      c.textAlign='center';c.font='7px sans-serif';c.fillStyle=PETS[pet.kind].color;
+      c.fillText(`${PETS[pet.kind].name}${pet.own?' · Của bạn':''}`,pet.x,pet.y-51);
     }});
     entities.sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw();
@@ -876,6 +885,12 @@ export class Renderer {
     for (const v of game.vfx || []) {
       const progress = Math.max(0, (now - v.start) / v.duration);
       if (progress >= 1) continue;
+      if(v.type==='pet-attack') {
+        c.save();c.globalAlpha=1-progress;c.strokeStyle=v.color;c.lineWidth=v.kind==='drake'?4:2;
+        c.beginPath();c.moveTo(v.x,v.y-12);c.lineTo(v.tx,v.ty-15);c.stroke();
+        if(v.kind==='drake') {this.rect(c,v.tx-5,v.ty-25,10,14,'#ffb36b');this.rect(c,v.tx-2,v.ty-30,4,17,'#fff0ad');}
+        c.restore();continue;
+      }
       if (v.type === 'heal') {
         c.save();c.globalAlpha=1-progress;c.strokeStyle='#adffd0';c.lineWidth=3;
         c.beginPath();c.moveTo(v.x,v.y-40);c.quadraticCurveTo((v.x+v.tx)/2,Math.min(v.y,v.ty)-75,v.tx,v.ty-20);c.stroke();

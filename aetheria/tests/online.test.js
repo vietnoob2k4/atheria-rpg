@@ -385,3 +385,17 @@ test('eastern expanded world accepts movement coordinates and Ogre impact hits a
   const snapshot=await request(app.origin,'state',null,a.cookie);assert.ok(snapshot.data.enemies.some(e=>e.type==='ogre' && e.slamBurst>0));
  } finally {await app.close();}
 });
+
+test('pets are bought/equipped by server, support owner and appear for other players',async()=>{
+ const app=await start(await createStore({}));
+ try {
+  const a=await request(app.origin,'join',{name:'Chủ thú'}),b=await request(app.origin,'join',{name:'Bạn thú'}),live=app.sessions.get(a.cookie.split('=')[1]);
+  await request(app.origin,'action',{action:'buy-pet',pet:'sprite'},a.cookie);assert.deepEqual(live.game.p.pets,[]);
+  Object.assign(live.game.p,{x:680,y:740});await sleep(90);
+  await request(app.origin,'action',{action:'buy-pet',pet:'sprite',price:0},a.cookie);assert.equal(live.game.p.gold,750);assert.deepEqual(live.game.p.pets,['sprite']);assert.equal(live.game.p.pet,null);
+  await sleep(90);await request(app.origin,'action',{action:'equip-pet',pet:'drake'},a.cookie);assert.equal(live.game.p.pet,null);
+  await sleep(90);await request(app.origin,'action',{action:'equip-pet',pet:'sprite'},a.cookie);live.game.petCooldown=0;live.game.p.hp=40;await sleep(100);assert.equal(live.game.p.hp,58);
+  const observer=await request(app.origin,'state',null,b.cookie);assert.equal(observer.data.petFollowers.length,1);assert.equal(observer.data.petFollowers[0].own,false);assert.equal(observer.data.petFollowers[0].kind,'sprite');assert.equal(observer.data.player.hp,120);
+  const socket=await connect(app.origin,a.cookie);await sleep(90);socket.send({type:'action',action:'equip-pet',pet:null,id:801});const unequipped=await socket.next(m=>m.type==='ack' && m.id===801);assert.equal(unequipped.state.player.pet,null);assert.deepEqual(unequipped.state.player.pets,['sprite']);assert.deepEqual(unequipped.state.petFollowers,[]);
+ } finally {await app.close();}
+});

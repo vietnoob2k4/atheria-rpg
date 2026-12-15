@@ -47,7 +47,7 @@ try {
   while(!messages.some(m=>m.state?.events?.some(e=>e.text.includes('cloud-room-proof'))) && Date.now()<deadline) await new Promise(resolve=>setTimeout(resolve,50));
   assert.ok(messages.some(m=>m.state?.events?.some(e=>e.text.includes('cloud-room-proof'))));
   assert.ok(messages.some(m=>m.state?.players?.some(p=>p.name===username)));
-  Object.assign(session.game.p,{gold:123,quest:1,kills:3,weapon:'ak',weapons:['sword','ak','hammerSickle'],companion:true,healer:true});
+  Object.assign(session.game.p,{gold:123,quest:1,kills:3,weapon:'ak',weapons:['sword','ak','hammerSickle'],companion:true,healer:true,pets:['wolf','sprite','drake'],pet:'drake'});
   stage='save';
   await request(origin,'name',{name:'Cloud smoke knight'},registered.cookie);
   await app.close();app=null;
@@ -58,6 +58,8 @@ try {
   assert.equal(restored.data.player.weapon,'ak');
   assert.deepEqual(restored.data.player.weapons,['sword','ak','hammerSickle']);
   assert.equal(restored.data.player.kills,3);
+  assert.deepEqual(restored.data.player.pets,['wolf','sprite','drake']);assert.equal(restored.data.player.pet,'drake');
+  assert.ok(restored.data.petFollowers.some(p=>p.kind==='drake'));
   assert.equal(restored.data.player.companion,true);assert.equal(restored.data.player.healer,true);
   assert.equal(restored.data.player.name,'Cloud smoke knight');
   stage='login';

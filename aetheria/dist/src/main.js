@@ -1,3 +1,5 @@
+import { PETS } from './pets.js';
+import { drawPet } from './pet-art.js';
 import { WORLD, OGRE_CAMP } from './world.js';
 import { controlKey, pressControl, MOVEMENT_KEYS } from './controls.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, attackDamage } from './weapons.js';
@@ -240,9 +242,35 @@ function bindWeapons(refresh) {
   });
   content.querySelectorAll('[data-weapon-find]').forEach(button=>button.onclick=()=>navigate(280,620,'Đến gặp Orin để mua vũ khí.'));
 }
+function petSection(shop=false) {
+ const ids=shop?Object.keys(PETS):(game.p.pets || []);
+ return `<section class="pet-section"><div class="eyebrow">THÚ CƯNG · 1 Ô TRANG BỊ</div><h2>${shop?'Bạn đồng hành của An':'Kho thú cưng'}</h2><p>Mua một lần, sở hữu lâu dài. Chọn một thú đi theo; dùng cùng được với Bình và Linh. Đổi thú có 4 giây chờ hỗ trợ.</p>${!ids.length?'<p>Bạn chưa có thú cưng. Đến gặp An ở góc đông nam làng để mua.</p>':''}<div class="items pet-grid">${ids.map(id=>{
+  const spec=PETS[id],owned=game.p.pets.includes(id),equipped=game.p.pet===id;
+  return `<div class="item pet-item ${equipped?'equipped':''}"><canvas class="pet-art" data-pet-art="${id}" width="96" height="72" aria-label="${spec.name}"></canvas><small>${spec.role}</small><h3>${spec.name}</h3><p>${spec.description}</p><p>${owned?'Đã sở hữu':`${spec.price} vàng`}</p>${shop?`<button class="primary" data-pet-buy="${id}" ${owned || !game.canSpendGold(spec.price)?'disabled':''}>${owned?'Đã sở hữu':`Mua · ${spec.price} vàng`}</button>`:`<button class="primary" data-pet-equip="${id}" ${equipped?'disabled':''}>${equipped?'Đang đồng hành':'Trang bị'}</button>`}</div>`;
+ }).join('')}</div>${!shop && game.p.pet?'<button class="primary" id="unequip-pet">Cất thú cưng vào kho</button>':''}${!shop?'<button class="text-button" id="find-pet-shop">Đến cửa hàng thú cưng của An</button>':''}</section>`;
+}
+function bindPets(refresh) {
+ content.querySelectorAll('[data-pet-art]').forEach(canvas=>{
+  const c=canvas.getContext('2d');c.imageSmoothingEnabled=false;
+  drawPet(c,{kind:canvas.dataset.petArt,x:42,y:58,facing:1},0,(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h);});
+ });
+ const act=async(action,id)=>{
+   if(network.managed) await network.send(action,{pet:id});
+   else {if(action==='buy-pet') game.buyPet(id);else game.equipPet(id);game.save(storage);}
+   refresh();sync();
+ };
+ content.querySelectorAll('[data-pet-buy]').forEach(button=>button.onclick=()=>act('buy-pet',button.dataset.petBuy));
+ content.querySelectorAll('[data-pet-equip]').forEach(button=>button.onclick=()=>act('equip-pet',button.dataset.petEquip));
+ if($('unequip-pet')) $('unequip-pet').onclick=()=>act('equip-pet',null);
+ if($('find-pet-shop')) $('find-pet-shop').onclick=()=>navigate(680,740,'Đến gặp An để mua thú cưng.');
+}
+
 function npcPanel(id) {
   const p = game.p;
-  if (id === 'stable') {
+  if(id==='petkeeper') {
+    open(`<div class="eyebrow">CỬA HÀNG THÚ CƯNG · AN</div><p>Bạn có ${goldLabel()} vàng. Mua rồi mở túi đồ B để trang bị.</p>${petSection(true)}`);
+    bindPets(()=>npcPanel(id));
+  } else if (id === 'stable') {
     open(`<div class="eyebrow">CHUỒNG NGỰA · DŨNG</div><h2>Ngựa đồng hành</h2><p>Thuê một lần với 200 vàng, lưu cùng nhân vật. Khi cưỡi: <b>+80 máu tối đa</b> và <b>+50% tốc độ di chuyển</b>. Ngựa vẫn chịu giới hạn va chạm; đồng đội tăng tốc để theo kịp.</p><p>Lên/xuống ngựa giữ nguyên phần trăm máu, không hồi máu miễn phí. Nhấn <b>H</b> để lên/xuống bất cứ lúc nào ngoài hộp thoại.</p><p class="gold">Bạn có ${goldLabel()} vàng</p><button class="primary" id="rent-horse">${p.horse?(p.mounted?'Xuống ngựa':'Lên ngựa'):'Thuê ngựa · 200 vàng'}</button>`);
     $('rent-horse').onclick=async()=>{
       const action=p.horse?'mount':'rent-horse';
@@ -332,8 +360,9 @@ function npcPanel(id) {
 function panel(type) {
   const p = game.p;
   if (type === 'inventory') {
-    open(`<div class="eyebrow">HÀNH TRANG · 1 Ô VŨ KHÍ</div><h2>Kho vũ khí của bạn</h2><p>◈ ${goldLabel()} vàng · Đang cầm <b>${equippedWeapon(p).name}</b>. Trang bị món mới sẽ thay món đang cầm, không cộng dồn chỉ số. Cặp búa liềm tính là một bộ vũ khí.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id)).join('')}</div><div class="item">♥ Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div><div class="item">✦ Bình mana × ${p.mpPotions || 0} · Giáp cấp ${p.armor || 0}<button class="primary" id="use-mana">Dùng · Hồi 60 MP (R)</button></div>`);
+    open(`<div class="eyebrow">HÀNH TRANG · 1 Ô VŨ KHÍ</div><h2>Kho vũ khí của bạn</h2><p>◈ ${goldLabel()} vàng · Đang cầm <b>${equippedWeapon(p).name}</b>. Trang bị món mới sẽ thay món đang cầm, không cộng dồn chỉ số. Cặp búa liềm tính là một bộ vũ khí.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id)).join('')}</div>${petSection()}<div class="item">♥ Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div><div class="item">✦ Bình mana × ${p.mpPotions || 0} · Giáp cấp ${p.armor || 0}<button class="primary" id="use-mana">Dùng · Hồi 60 MP (R)</button></div>`);
     bindWeapons(()=>panel('inventory'));
+    bindPets(()=>panel('inventory'));
     $('use-mana').onclick = () => { close(); game.action('mana'); sync(); };
     $('use-potion').onclick = () => {
       close();
@@ -439,6 +468,7 @@ document.querySelectorAll('[data-action]').forEach(b => b.onclick = () => {
 $('quest-button').onclick = () => {
   if (game.p.quest === 1 && game.p.kills < 5) navigate(1020, 520, 'Đi qua cầu gỗ để đến khu Slime.');else navigate(420, 480, 'Hãy đến gần Elara rồi nhấn E.');
 };
+$('pet-shop').onclick=()=>navigate(680,740,'Đến cửa hàng thú cưng ở góc đông nam làng.');
 $('village').onclick = () => navigate(460, 510, 'Đang hướng về làng Ánh Dương.');
 $('ogre-camp').onclick=()=>navigate(OGRE_CAMP.x-210,OGRE_CAMP.y,'Trại Nanh Đá ở phía đông. Qua cầu rồi tiếp tục đi về hướng đông.');
 $('forest').onclick = () => navigate(1020, 520, 'Khu rừng nằm bên kia cầu gỗ.');

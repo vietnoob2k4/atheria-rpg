@@ -208,3 +208,11 @@ Dũng giữ ngựa tại **(170, 480), phía tây làng**. Đến gần, nhấn 
 Bản đồ mở rộng tới **2000 × 1560**. Qua cầu, đi tiếp về phía đông hoặc chọn **Trại Nanh Đá** trong Khám phá để hướng tới khu vực mới. Trại có đường đất, vòng đá, cổng/cọc gỗ, cờ tộc, lều da, đá phủ rêu, nấm và lửa trại chuyển động. Đá lớn có va chạm; lối vào và đấu trường để trống cho người chơi/đồng đội đi lại.
 
 **Grom · Chúa Nanh Đá** đứng tại **(1740, 570)**, có **1800 HP** và cầm chùy. Đòn thường 22 sát thương; dậm đất báo trước **1,2 giây**, đánh vùng tròn **125 đơn vị**, 42 sát thương trước giáp, hồi 7 giây. Có thể né ra ngoài vòng cảnh báo. Online, đòn vùng ảnh hưởng mọi người trong vòng. Boss không đuổi về làng, quay về và hồi máu khi người chơi rời khu vực. Hạ boss nhận **500 vàng / 1200 EXP**, không nhận lặp cho cùng lần hạ; hồi sinh sau **180 giây**. Boss rồng ở phía nam vẫn giữ nguyên.
+
+### Thú cưng vĩnh viễn
+
+Gặp **An tại (680, 740), góc đông nam làng**, nhấn E hoặc chọn Cửa hàng thú cưng trong Khám phá. Có 4 thú: **Sói bạc 200 vàng** (12 sát thương/giây, tầm 6 m), **Tiên lá 250 vàng** (18 HP/4 giây), **Cáo nguyệt 250 vàng** (10 MP/4 giây), **Rồng lửa nhỏ 450 vàng** (20 sát thương/1,6 giây, tầm 12 m). Hai thú hỗ trợ hồi phục có tầm 9 m và không vượt HP/MP tối đa.
+
+Mua một lần sẽ nằm vĩnh viễn trong **Túi đồ B → Kho thú cưng**. Trang bị đúng **một thú**; có thể đổi hoặc cất vào kho, không mất thú. Mua không tự trang bị. Đổi thú có tối thiểu 4 giây chờ trước lần hỗ trợ tiếp theo để tránh đổi liên tục lấy hồi phục. Thú đi theo chủ, tìm đường qua cầu, chạy theo khi cưỡi ngựa và quay lại khi chủ hồi sinh; không cần thuê lại. Thú hỗ trợ tấn công ưu tiên mục tiêu chủ khóa nếu nằm trong tầm và có đường đánh; vàng/EXP/nhiệm vụ khi hạ quái tính cho chủ. Có thể dùng cùng Bình, Linh và ngựa.
+
+Kho `pets` và ô `pet` được lưu cùng JSON nhân vật trong localStorage/PostgreSQL, không cần bảng DB mới. Bản lưu cũ mặc định chưa có thú; dữ liệu thú không hợp lệ hoặc trang bị thú chưa sở hữu bị loại khi khôi phục. Vị trí thú và hiệu ứng hỗ trợ được đồng bộ qua WebSocket; server quyết định mua, trang bị, sát thương và hồi phục.
