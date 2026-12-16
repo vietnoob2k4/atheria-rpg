@@ -1272,3 +1272,22 @@ canvas.forge-icon {width:54px;height:54px;image-rendering:pixelated;}
 .duel-banner[hidden]{display:none}
 .duel-actions{display:flex;gap:8px}
 @keyframes slideDown{from{opacity:0;transform:translate(-50%,-18px)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* Fire Emblem / Visual-Novel NPC Dialogue Box */
+#modal.npc-drawer{position:fixed;inset:auto 0 14px;margin:0 auto;width:min(880px,calc(100% - 24px));max-width:none;height:auto;min-height:156px;max-height:none;overflow:visible!important;border:2px solid #5e3f25;outline:2px solid #b8945c;border-radius:12px;background:linear-gradient(180deg,#ead8b8 0%,#d5bb90 100%);padding:18px 24px 16px;box-shadow:0 14px 40px rgba(0,0,0,.65);color:#2b1a0e}
+#modal.npc-drawer::before{display:none}
+#modal.npc-drawer::backdrop{background:rgba(8,12,18,.18)}
+#modal.npc-drawer h2{color:#3c1f0e;font-size:20px;margin:2px 0 6px}
+#modal.npc-drawer p{color:#2b1a0e;font-size:13.5px;line-height:1.55;margin:4px 0 10px}
+#modal.npc-drawer .eyebrow{color:#7a421f;font-weight:700;letter-spacing:.08em}
+#modal.npc-drawer .gold{color:#7c4b0e;font-weight:700}
+#modal.npc-drawer #close-modal{position:absolute;top:auto;bottom:-12px;right:-10px;width:34px;height:34px;border-radius:50%;background:#263340;border:2px solid #d4c094;color:#fff;font-size:18px;line-height:1;display:flex;align-items:center;justify-content:center;z-index:6;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+#modal.npc-drawer .npc-stage{position:relative}
+#modal.npc-drawer .npc-body{padding-right:235px;min-height:112px;position:relative;z-index:2}
+#modal.npc-drawer .shop-greeting{gap:14px}
+#modal.npc-drawer .npc-bust{position:absolute;right:-6px;bottom:-16px;width:230px;pointer-events:none;z-index:3}
+#modal.npc-drawer .npc-bust img,#modal.npc-drawer .npc-bust svg{display:block;width:100%;height:auto}
+#modal.npc-drawer .npc-bust.cutout img{filter:drop-shadow(0 8px 18px rgba(0,0,0,.55))}
+#modal.npc-drawer .npc-bust.framed img{border-radius:16px;-webkit-mask-image:radial-gradient(ellipse at 50% 42%,#000 56%,transparent 94%);mask-image:radial-gradient(ellipse at 50% 42%,#000 56%,transparent 94%)}
+#modal.npc-drawer .npc-nameplate{position:absolute;top:-34px;right:26px;z-index:4;min-width:140px;text-align:center;padding:5px 20px;border-radius:6px;background:linear-gradient(180deg,#632f22,#381912);border:1.5px solid #d9b25f;color:#fff2cf;font-weight:700;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.5);letter-spacing:.03em}
+@media(max-width:640px){#modal.npc-drawer{padding:16px 14px 14px;width:calc(100% - 16px);bottom:8px}#modal.npc-drawer .npc-body{padding-right:126px}#modal.npc-drawer .npc-bust{width:132px;right:-8px;bottom:-14px}#modal.npc-drawer .npc-nameplate{right:8px;min-width:104px;font-size:13px;padding:4px 12px}}

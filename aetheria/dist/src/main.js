@@ -416,6 +416,23 @@ function shopPage(id) {
   try {renderNpcPanel(id);} finally {renderingShop=false;}
 }
 $('leave-shop').onclick=()=>showScreen('world');
+function decorateNpcDrawer(id) {
+  if (renderingShop) return;
+  const npcObj = NPCS.find(n => n.id === id);
+  const stage = document.createElement('div');
+  stage.className = 'npc-stage';
+  const body = document.createElement('div');
+  body.className = 'npc-body';
+  while (content.firstChild) body.append(content.firstChild);
+  const bust = document.createElement('div');
+  bust.className = `npc-bust ${id === 'demon_queen' ? 'cutout' : 'framed'}`;
+  bust.innerHTML = npcPortraitHtml(id);
+  const plate = document.createElement('div');
+  plate.className = 'npc-nameplate';
+  plate.textContent = npcObj?.name || id;
+  stage.append(body, bust, plate);
+  content.append(stage);
+}
 function npcPanel(id) {
   if(activeScreen==='shop' && activeShopId===id) {shopPage(id);return;}
   npcDrawer=true;
@@ -425,6 +442,7 @@ function npcPanel(id) {
       open(`<div class="shop-greeting"><div class="npc-seal">${{merchant:'⚔',smith:'⚒',alchemist:'⚗',petkeeper:'✿',stable:'♞'}[id]}</div><div><div class="eyebrow">NGƯỜI DÂN ÁNH DƯƠNG</div><h2>${npc.name}</h2><p>${npc.intro}</p></div><button class="primary" id="open-npc-shop">Mua đồ →</button></div>`);
       $('open-npc-shop').onclick=()=>shopPage(id);
     } else renderNpcPanel(id);
+    decorateNpcDrawer(id);
   } finally {npcDrawer=false;}
 }
 function renderNpcPanel(id) {
@@ -449,7 +467,7 @@ function renderNpcPanel(id) {
     };
   } else if (id === 'demon_queen') {
     const owned = ownedWeapons(p).includes('infernoBlade');
-    open(`<div class="eyebrow">NỮ QUỶ HỎA NGỤC · KASSY</div><h2>Điện Hỏa Ngục</h2><p>Chào mừng kẻ lữ hành đã vượt qua Hang Rồng. Ta có thể trao cho ngươi <b>Hỏa Ngục Thần Kiếm</b> mang bộ kỹ năng lửa (phím <b>0 — Hỏa Ngục Liên Trảm</b> và phím <b>F — Thiên Hỏa Giáng Thế</b>), hoặc đi cùng ngươi chiến đấu.</p><div class="auth-actions"><button class="primary" id="claim-demon-sword" ${owned ? 'disabled' : ''}>${owned ? 'Đã nhận Hỏa Ngục Thần Kiếm' : 'Nhận Hỏa Ngục Thần Kiếm'}</button><button class="primary" id="toggle-demon">${p.demonAlly ? 'Cho Kassy ở lại điện' : 'Mời Kassy đồng hành'}</button></div>`);
+    open(`<div class="eyebrow">NỮ QUỶ HỎA NGỤC · KASSY</div><h2>Điện Hỏa Ngục</h2><p>Chào mừng kẻ lữ hành đã vượt qua Hang Rồng. Ta có thể trao cho ngươi <b>Hỏa Ngục Thần Kiếm</b> (phím <b>0 — Hỏa Ngục Liên Trảm</b> &amp; phím <b>F — Thiên Hỏa Giáng Thế</b>), hoặc đi cùng để <b>tăng ×10 MP tối đa và bỏ hồi chiêu toàn bộ kỹ năng</b>.</p><div class="auth-actions"><button class="primary" id="claim-demon-sword" ${owned ? 'disabled' : ''}>${owned ? 'Đã nhận Hỏa Ngục Thần Kiếm' : 'Nhận Hỏa Ngục Thần Kiếm'}</button><button class="primary" id="toggle-demon">${p.demonAlly ? 'Cho Kassy ở lại điện' : 'Mời Kassy đồng hành'}</button></div>`);
     $('claim-demon-sword').onclick = async () => {
       if (network.managed) await network.send('claim-demon-sword');
       else { game.claimDemonSword(); game.save(storage); }
@@ -564,16 +582,6 @@ function renderNpcPanel(id) {
       toast('Sinh lực và năng lượng đã hồi phục.');
     };
   }
-  const wrap = document.createElement('div');
-  wrap.className = 'npc-layout';
-  const body = document.createElement('div');
-  body.className = 'npc-body';
-  while (content.firstChild) body.append(content.firstChild);
-  const portrait = document.createElement('div');
-  portrait.className = 'npc-portrait';
-  portrait.innerHTML = npcPortraitHtml(id);
-  wrap.append(body, portrait);
-  content.append(wrap);
 }
 function panel(type) {
   if(type === 'inventory' || type === 'character') {

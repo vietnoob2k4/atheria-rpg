@@ -71,7 +71,7 @@ export function maxHp(p) {
 }
 export function moveSpeed(p) { return p.horse===true && p.mounted===true?210:140; }
 export function maxMp(p) {
-  return 50 + p.level * 10 + attributeBonus(p,'mana')*10;
+  return (50 + p.level * 10 + attributeBonus(p,'mana')*10) * (p.demonAlly ? 10 : 1);
 }
 export function nextXp(p) {
   return p.level * 100;
@@ -161,6 +161,7 @@ export class Game {
   }
   dismissCompanions() {
     this.p.companion=false;this.p.healer=false;this.p.samuraiAlly=false;this.p.spearAlly=false;this.p.demonAlly=false;
+    this.p.mp=Math.min(maxMp(this.p),this.p.mp);
     this.companion=null;this.healer=null;this.samuraiAlly=null;this.spearAlly=null;this.demonAlly=null;
     if(this.companions) this.companions=this.companions.filter(ally=>!ally.own);
   }
@@ -250,10 +251,10 @@ export class Game {
       return;
     }
     if (type === 'dash') {
-      if (this.cool.dash > 0) return;
+      if (!p.demonAlly && this.cool.dash > 0) return;
       if (!this.devCheats && p.mp < 10) return this.emit('toast', 'Cần 10 năng lượng để lướt.');
       if(!this.devCheats) p.mp -= 10;
-      this.cool.dash = 3;
+      if (!p.demonAlly) this.cool.dash = 3;
       let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
         dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
       if (!dx && !dy && this.analog) { dx = this.analog.x; dy = this.analog.y; }
@@ -280,7 +281,7 @@ export class Game {
     const skill = Object.hasOwn(SKILLS, type) ? SKILLS[type] : null;
     if (type !== 'attack' && !skill) return;
     if (skill?.weapon && weaponId(p)!==skill.weapon) return this.emit('toast', `Trang bị ${WEAPONS[skill.weapon].name} để dùng ${skill.name}.`);
-    if (this.cool[type] > 0) return;
+    if (!p.demonAlly && this.cool[type] > 0) return;
     if (skill && !this.devCheats && p.mp < skill.mp) return this.emit('toast', `Cần ${skill.mp} MP để dùng ${skill.name}.`);
     let locked=null;
     if (type==='attack' && (!Object.hasOwn(options,'targetId') || options.targetId==null)) {
@@ -312,7 +313,7 @@ export class Game {
     const skillLv = skill ? (p.skillLevels?.[type] || 0) : 0;
     if (skill) {
       if(!this.devCheats) p.mp -= skill.mp;
-      this.cool[type]=skill.cooldown;
+      if(!p.demonAlly) this.cool[type]=skill.cooldown;
       if(type==='orbitSaw') {
         this.orbitSaws={x:p.x,y:p.y,elapsed:0,damage:skill.damage+p.level*2+skillLv*12+weapon.skillBonus+attributeBonus(p,'attack'),hits:new Map()};
         this.emit('sound','attack');return;
@@ -547,7 +548,13 @@ export class Game {
     if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 85) { this.emit('toast', 'Đến gần Kassy để tương tác.'); return false; }
     this.p.demonAlly = !!follow;
     this.demonAlly = this.p.demonAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
-    this.emit('toast', this.p.demonAlly ? 'Kassy đã đồng hành cùng bạn! Cô ấy sẽ tung hỏa cầu tiêu diệt quái.' : 'Kassy đã quay về điện Hỏa Ngục.');
+    if (this.p.demonAlly) {
+      this.p.mp = Math.min(maxMp(this.p), Math.max(this.p.mp * 10, maxMp(this.p)));
+      for (const k of Object.keys(this.cool)) if (k !== 'attack') this.cool[k] = 0;
+    } else {
+      this.p.mp = Math.min(maxMp(this.p), this.p.mp);
+    }
+    this.emit('toast', this.p.demonAlly ? 'Kassy đã đồng hành! MP tối đa ×10 và kỹ năng không cần hồi chiêu.' : 'Kassy đã quay về điện Hỏa Ngục.');
     return true;
   }
   buyWeapon(id) {

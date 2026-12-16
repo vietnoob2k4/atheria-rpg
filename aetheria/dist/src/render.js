@@ -373,26 +373,26 @@ export class Renderer {
         if (hash(yy * 3 + p.x) > .5) r(p.x - half * .5, p.y + yy, half * .8, 1, lava ? '#ffd05a' : '#8ae0ef');
       }
     }
-    // Long south corridor crimson carpet & hellfire braziers leading to Demon Queen Lilith
-    r(708, 1515, 24, 370, '#781925');
-    r(712, 1515, 16, 370, '#a62634');
-    r(710, 1515, 2, 370, '#d9a441');
-    r(728, 1515, 2, 370, '#d9a441');
-    for (const y of [1580, 1675, 1770, 1850]) {
+    // Long south corridor crimson carpet & hellfire braziers leading to Demon Queen Kassy
+    r(708, 1515, 24, 1250, '#781925');
+    r(712, 1515, 16, 1250, '#a62634');
+    r(710, 1515, 2, 1250, '#d9a441');
+    r(728, 1515, 2, 1250, '#d9a441');
+    for (let y = 1580; y <= 2720; y += 120) {
       for (const x of [688, 750]) {
         r(x - 4, y - 6, 8, 12, '#3d2a24');
         r(x - 3, y - 14, 6, 8, '#ff6e26');
         r(x - 2, y - 17, 4, 5, '#ffe07d');
       }
     }
-    // Demon Sanctuary sigil & obsidian throne altar at (720, 1980)
+    // Demon Sanctuary sigil & obsidian throne altar at (720, 2880)
     for (let a = 0; a < 72; a++) {
       const ang = a / 72 * Math.PI * 2;
-      r(720 + Math.cos(ang) * 145 - 2, 1980 + Math.sin(ang) * 58 - 1, 5, 3, a % 3 ? '#c82b3a' : '#ff9d2e');
+      r(720 + Math.cos(ang) * 165 - 2, 2880 + Math.sin(ang) * 68 - 1, 5, 3, a % 3 ? '#c82b3a' : '#ff9d2e');
     }
-    r(680, 1890, 80, 42, '#2a1622');
-    r(690, 1876, 60, 16, '#4a1b2a');
-    r(700, 1882, 40, 10, '#ff6e26');
+    r(680, 2780, 80, 42, '#2a1622');
+    r(690, 2766, 60, 16, '#4a1b2a');
+    r(700, 2772, 40, 10, '#ff6e26');
   }
   drawDemoness(c, entity, time) {
     const { x, y } = entity;
@@ -776,8 +776,8 @@ export class Renderer {
     for (const pool of CAVE.pools) if (pool.kind === 'lava') glow(pool.x, pool.y, 140 + Math.sin(t * 5) * 10, '255,100,40', .55); else glow(pool.x, pool.y, 110, '60,150,220', .22);
     glow(CAVE.boss.x, CAVE.boss.y + 20, 190 + Math.sin(t * 3) * 12, '255,110,50', .28);
     glow(720, 1480, 120, '255,210,90', .35);
-    for (const y of [1580, 1675, 1770, 1850]) { glow(688, y - 10, 75, '255,95,40', .45); glow(750, y - 10, 75, '255,95,40', .45); }
-    glow(720, 1965, 220 + Math.sin(t * 3) * 16, '255,70,50', .42);
+    for (let y = 1580; y <= 2720; y += 120) { glow(688, y - 10, 75, '255,95,40', .45); glow(750, y - 10, 75, '255,95,40', .45); }
+    glow(720, 2865, 240 + Math.sin(t * 3) * 16, '255,70,50', .45);
     for (const e of game.enemies) if (e.boss && e.fire > 0) glow(e.x + Math.cos(e.aim || 0) * 160, e.y - 40 + Math.sin(e.aim || 0) * 160, 190, '255,150,50', .6);
     // Sparkles, embers and drifting dust.
     for (let i = 0; i < 40; i++) {
