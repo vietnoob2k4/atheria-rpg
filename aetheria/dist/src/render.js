@@ -4,6 +4,7 @@ import { drawPet } from './pet-art.js';
 import { PETS } from './pets.js';
 import { paintOgreCamp, drawOgre, campAmbience } from './ogre-art.js';
 import { paintSakuraLand, drawYokai, drawSamurai, drawFemaleSamurai } from './sakura-art.js';
+import { isTetSeason, drawTetDecorations } from './tet-art.js';
 import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
 import { weaponId, WEAPONS } from './weapons.js';
 import { daylight, worldSeconds } from './daylight.js';
@@ -372,6 +373,73 @@ export class Renderer {
         if (hash(yy * 3 + p.x) > .5) r(p.x - half * .5, p.y + yy, half * .8, 1, lava ? '#ffd05a' : '#8ae0ef');
       }
     }
+    // Long south corridor crimson carpet & hellfire braziers leading to Demon Queen Lilith
+    r(708, 1515, 24, 370, '#781925');
+    r(712, 1515, 16, 370, '#a62634');
+    r(710, 1515, 2, 370, '#d9a441');
+    r(728, 1515, 2, 370, '#d9a441');
+    for (const y of [1580, 1675, 1770, 1850]) {
+      for (const x of [688, 750]) {
+        r(x - 4, y - 6, 8, 12, '#3d2a24');
+        r(x - 3, y - 14, 6, 8, '#ff6e26');
+        r(x - 2, y - 17, 4, 5, '#ffe07d');
+      }
+    }
+    // Demon Sanctuary sigil & obsidian throne altar at (720, 1980)
+    for (let a = 0; a < 72; a++) {
+      const ang = a / 72 * Math.PI * 2;
+      r(720 + Math.cos(ang) * 145 - 2, 1980 + Math.sin(ang) * 58 - 1, 5, 3, a % 3 ? '#c82b3a' : '#ff9d2e');
+    }
+    r(680, 1890, 80, 42, '#2a1622');
+    r(690, 1876, 60, 16, '#4a1b2a');
+    r(700, 1882, 40, 10, '#ff6e26');
+  }
+  drawDemoness(c, entity, time) {
+    const { x, y } = entity;
+    const s = entity.facing === -1 ? -1 : 1;
+    const bob = Math.round(Math.sin(time * 3.5) * 2);
+    const flap = Math.round(Math.sin(time * 5) * 5);
+    c.save();
+    c.fillStyle = 'rgba(25, 8, 14, 0.45)';
+    c.beginPath(); c.ellipse(x, y + 2, 18, 6, 0, 0, Math.PI * 2); c.fill();
+    c.translate(x, y + bob);
+    c.scale(s, 1);
+    // Bat wings
+    c.fillStyle = '#3b1522';
+    c.beginPath();
+    c.moveTo(-6, -34); c.lineTo(-34, -54 - flap); c.lineTo(-26, -24 - flap * .4); c.lineTo(-14, -22); c.closePath();
+    c.moveTo(6, -34); c.lineTo(34, -54 - flap); c.lineTo(26, -24 - flap * .4); c.lineTo(14, -22); c.closePath();
+    c.fill();
+    c.strokeStyle = '#9e2638'; c.lineWidth = 1.5; c.stroke();
+    // Satyr / horse-like digitigrade legs & hooves
+    const step = time ? Math.sin(time * 10) * 3 : 0;
+    c.fillStyle = '#7a1f2b';
+    c.beginPath();
+    c.moveTo(-8, -18); c.lineTo(-12, -9 + step * .4); c.lineTo(-6, -1 + step * .4); c.lineTo(-3, -10); c.closePath();
+    c.moveTo(5, -18); c.lineTo(9, -9 - step * .4); c.lineTo(6, -1 - step * .4); c.lineTo(2, -10); c.closePath();
+    c.fill();
+    c.fillStyle = '#1b1116';
+    c.fillRect(-9, -3 + step * .4, 6, 4);
+    c.fillRect(3, -3 - step * .4, 6, 4);
+    // Red-skinned torso & crimson-gold armor
+    c.fillStyle = '#d93842';
+    c.beginPath(); c.roundRect(-9, -36, 18, 18, 5); c.fill();
+    c.fillStyle = '#3b121b';
+    c.fillRect(-8, -28, 16, 10);
+    c.fillStyle = '#f2c45a';
+    c.fillRect(-8, -22, 16, 2);
+    // Head, horns, fiery hair & glowing eyes
+    c.fillStyle = '#d93842';
+    c.beginPath(); c.arc(0, -45, 8.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#1e1318';
+    c.beginPath(); c.arc(0, -47, 9.5, Math.PI * .9, Math.PI * 2.1); c.fill();
+    // Curved demon horns
+    c.strokeStyle = '#26141b'; c.lineWidth = 3.5; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-5, -51); c.quadraticCurveTo(-13, -62, -9, -66); c.moveTo(5, -51); c.quadraticCurveTo(13, -62, 9, -66); c.stroke();
+    c.fillStyle = '#ffd24d';
+    c.fillRect(2, -45, 3, 2); c.fillRect(-4, -45, 3, 2);
+    c.restore();
+    drawWeapon(c, 'infernoBlade', x, y - 14, .9, s);
   }
   house(c, x, y, w, h, roof) {
     c.save();
@@ -708,6 +776,8 @@ export class Renderer {
     for (const pool of CAVE.pools) if (pool.kind === 'lava') glow(pool.x, pool.y, 140 + Math.sin(t * 5) * 10, '255,100,40', .55); else glow(pool.x, pool.y, 110, '60,150,220', .22);
     glow(CAVE.boss.x, CAVE.boss.y + 20, 190 + Math.sin(t * 3) * 12, '255,110,50', .28);
     glow(720, 1480, 120, '255,210,90', .35);
+    for (const y of [1580, 1675, 1770, 1850]) { glow(688, y - 10, 75, '255,95,40', .45); glow(750, y - 10, 75, '255,95,40', .45); }
+    glow(720, 1965, 220 + Math.sin(t * 3) * 16, '255,70,50', .42);
     for (const e of game.enemies) if (e.boss && e.fire > 0) glow(e.x + Math.cos(e.aim || 0) * 160, e.y - 40 + Math.sin(e.aim || 0) * 160, 190, '255,150,50', .6);
     // Sparkles, embers and drifting dust.
     for (let i = 0; i < 40; i++) {
@@ -805,6 +875,9 @@ export class Renderer {
       this.rect(c, x, y, 8, 1, '#bce5cb80');
     }
     campAmbience(c,game.time,(...args)=>this.rect(c,...args));
+    if (isTetSeason() && cx < 850 && cy < 950) {
+      drawTetDecorations(c, (...args) => this.rect(c, ...args), game.time);
+    }
     const vis = (x, y) => x >= cx - 90 && x <= cx + w + 90 && y >= cy - 40 && y <= cy + h + 140;
     const entities = [...TREES.filter(t => vis(t.x, t.y)).map(t => ({
       y: t.y,
@@ -815,6 +888,7 @@ export class Renderer {
         if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else if(n.id==='sakura_samurai') drawFemaleSamurai(c,n,0,(...args)=>this.rect(c,...args));
+        else if(n.id==='demon_queen') this.drawDemoness(c,n,game.time);
         else if(n.id==='sakura_shrine') {
           c.save();c.strokeStyle='#ff9ac888';c.lineWidth=2;c.beginPath();c.ellipse(n.x,n.y-12,18+Math.sin(game.time*3)*3,7,0,0,Math.PI*2);c.stroke();c.restore();
         }
@@ -889,14 +963,15 @@ export class Renderer {
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#9fc8ff';
       c.fillText(g.name,g.x,g.y-62);
     }});
-    const companions=game.companions || [...(game.companion?[{...game.companion,kind:'soldier',own:true}]:[]),...(game.healer?[{...game.healer,kind:'healer',own:true}]:[]),...(game.samuraiAlly?[{...game.samuraiAlly,kind:'samurai',own:true}]:[]),...(game.spearAlly?[{...game.spearAlly,kind:'spear',own:true}]:[])];
+    const companions=game.companions || [...(game.companion?[{...game.companion,kind:'soldier',own:true}]:[]),...(game.healer?[{...game.healer,kind:'healer',own:true}]:[]),...(game.samuraiAlly?[{...game.samuraiAlly,kind:'samurai',own:true}]:[]),...(game.spearAlly?[{...game.spearAlly,kind:'spear',own:true}]:[]),...(game.demonAlly?[{...game.demonAlly,kind:'demon',own:true}]:[])];
     for(const ally of companions) entities.push({y:ally.y,draw:()=>{
       if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
       else if(ally.kind==='samurai') drawFemaleSamurai(c,ally,ally.walking?game.time:0,(...args)=>this.rect(c,...args));
+      else if(ally.kind==='demon') this.drawDemoness(c,ally,game.time);
       else if(ally.kind==='spear') { this.person(c,ally.x,ally.y,'#3a6896',ally.walking?game.time:0,ally.facing,false); drawWeapon(c,'spear',ally.x,ally.y-12,1,ally.facing||1); }
       else this.soldier(c,ally,ally.walking?game.time:0);
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
-      const name=ally.kind==='healer'?'Linh':ally.kind==='samurai'?'Ayaka':ally.kind==='spear'?'Phạm Đức':'Bình';
+      const name=ally.kind==='healer'?'Linh':ally.kind==='samurai'?'Ayaka':ally.kind==='demon'?'Kassy':ally.kind==='spear'?'Phạm Đức':'Bình';
       c.fillText(ally.own?`${name} · Đồng đội`:`${name} · ${ally.name}`,ally.x,ally.y-62);
     }});
     const pets=game.petFollowers || (game.petFollower?[{...game.petFollower,own:true}]:[]);
@@ -1136,6 +1211,45 @@ export class Renderer {
           this.rect(c,x-4,y,9,3,'#c4ffdc');this.rect(c,x-1,y-3,3,9,'#c4ffdc');
         }
         c.restore();continue;
+      }
+      if (v.type === 'hellfire') {
+        c.save(); c.globalAlpha = 1 - progress;
+        const bx = v.x + (v.tx - v.x) * progress, by = v.y + (v.ty - v.y) * progress;
+        const fg = c.createRadialGradient(bx, by, 2, bx, by, 18);
+        fg.addColorStop(0, '#fff4b0'); fg.addColorStop(.5, '#ff5a1f'); fg.addColorStop(1, 'rgba(200,30,10,0)');
+        c.fillStyle = fg; c.beginPath(); c.arc(bx, by, 18, 0, Math.PI * 2); c.fill();
+        c.restore(); continue;
+      }
+      if (v.type === 'hellSlash') {
+        c.save(); c.globalAlpha = Math.min(1, (1 - progress) * 2);
+        const rad = v.radius * (.35 + .65 * progress);
+        const rg = c.createRadialGradient(v.x, v.y - 12, rad * .2, v.x, v.y - 12, rad);
+        rg.addColorStop(0, 'rgba(255,220,120,0)'); rg.addColorStop(.65, 'rgba(255,90,30,0.48)'); rg.addColorStop(1, 'rgba(180,20,10,0)');
+        c.fillStyle = rg; c.beginPath(); c.arc(v.x, v.y - 12, rad, 0, Math.PI * 2); c.fill();
+        for (let k = 0; k < 3; k++) {
+          const rot = progress * 10 + k * Math.PI * 2 / 3;
+          c.strokeStyle = k === 0 ? '#fff2a8' : '#ff5e2b'; c.lineWidth = k === 0 ? 5 : 8; c.lineCap = 'round';
+          c.beginPath(); c.arc(v.x, v.y - 12, rad * .85, rot, rot + 1.45); c.stroke();
+        }
+        c.restore(); continue;
+      }
+      if (v.type === 'meteorRain') {
+        c.save(); c.globalAlpha = Math.min(1, (1 - progress) * 2.2);
+        for (let i = 0; i < 6; i++) {
+          const mx = v.x + Math.cos(i * 1.15) * (v.radius * .58), my = v.y + Math.sin(i * 1.15) * (v.radius * .35);
+          const fall = Math.max(0, 1 - progress * 2.2);
+          if (fall > 0) {
+            c.strokeStyle = '#ff9d2e'; c.lineWidth = 10; c.beginPath(); c.moveTo(mx + 60 * fall, my - 220 * fall); c.lineTo(mx, my); c.stroke();
+            c.fillStyle = '#fff0a0'; c.beginPath(); c.arc(mx + 60 * fall, my - 220 * fall, 12, 0, Math.PI * 2); c.fill();
+          } else {
+            const exp = (progress - .45) / .55;
+            const mg = c.createRadialGradient(mx, my, 4, mx, my, 95 * exp);
+            mg.addColorStop(0, '#fff7bd'); mg.addColorStop(.4, '#ff5a1f'); mg.addColorStop(1, 'rgba(160,20,10,0)');
+            c.fillStyle = mg; c.beginPath(); c.arc(mx, my, 95 * exp, 0, Math.PI * 2); c.fill();
+            c.fillStyle = '#ff7b29'; c.fillRect(mx - 14 * (1 - exp), my - 130 * (1 - exp), 28 * (1 - exp), 130 * (1 - exp));
+          }
+        }
+        c.restore(); continue;
       }
       if (v.type === 'weapon') { this.drawWeaponEffect(c,v,progress); continue; }
       if (v.type === 'tramKich') {

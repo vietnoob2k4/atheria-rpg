@@ -37,6 +37,9 @@ export function drawWeapon(c,id,x,y,scale=1,facing=1) {
   } else if(kind==='sakuraKatana') {
     r(18,-42,3,44,'#ff9ac8');r(19,-42,2,42,'#fff0f7');r(18,-46,2,5,'#ffffff');
     r(13,1,12,3,'#e7bf72');r(17,4,4,10,'#8c385a');r(17,13,4,3,'#ff85b3');
+  } else if(kind==='infernoBlade') {
+    r(16,-44,6,46,'#b8241e');r(17,-44,4,44,'#ff6e26');r(18,-42,2,40,'#ffe48f');
+    r(11,0,16,4,'#ffd24d');r(17,4,4,10,'#3b151a');r(16,13,6,4,'#ff5e2b');
   } else if(kind==='ak') {
     r(10,-15,26,8,'#3b4b4e');r(28,-14,17,6,wood);r(44,-13,15,3,steel);
     r(8,-12,10,11,wood);r(7,-6,5,7,wood);r(19,-7,5,11,'#36434c');

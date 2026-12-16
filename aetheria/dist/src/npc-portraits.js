@@ -2,6 +2,7 @@ const PORTRAITS = {
   pham_duc: { bg: '#1e3248,#101a26', skin: '#f6d5b8', hair: '#1d273b', hair2: '#39527a', eyes: '#38b6ff', outfit: '#2f5b88', trim: '#e8c468', prop: 'spear' },
   sakura_samurai: { bg: '#3e2036,#1b1020', skin: '#fce0d2', hair: '#e6ecf8', hair2: '#b6c4e0', eyes: '#ff6fa8', outfit: '#c95682', trim: '#f5d27a', prop: 'sakura' },
   sakura_shrine: { bg: '#3a1d34,#160b18', skin: '#fce0d2', hair: '#ff9ac8', hair2: '#ffd6eb', eyes: '#ff6fa8', outfit: '#b8324c', trim: '#ffd66b', prop: 'sakura' },
+  demon_queen: { bg: '#3b1018,#14060b', skin: '#d93842', hair: '#1e141a', hair2: '#ff5e2b', eyes: '#ffd24d', outfit: '#4a1520', trim: '#ff7038', prop: 'staff' },
   healer: { bg: '#2d2145,#161124', skin: '#fbe0d0', hair: '#693f78', hair2: '#9a65ad', eyes: '#7af0d8', outfit: '#8d6bb5', trim: '#f2dc96', prop: 'staff' },
   mercenary: { bg: '#253322,#121a11', skin: '#e8c09c', hair: '#3b4a2e', hair2: '#566b43', eyes: '#b8d96c', outfit: '#5a6e41', trim: '#c7b882', prop: 'helmet' },
   elara: { bg: '#34243d,#191221', skin: '#f9dcc8', hair: '#b894cc', hair2: '#dfc2f0', eyes: '#a878e8', outfit: '#7b538f', trim: '#ffe08a', prop: 'brooch' },
@@ -14,7 +15,7 @@ const PORTRAITS = {
   stable: { bg: '#362b1c,#1b150e', skin: '#e6be98', hair: '#5e4328', hair2: '#8a643d', eyes: '#d9a45b', outfit: '#7d5c38', trim: '#d9c08c', prop: 'hat' }
 };
 
-const PNG_NPCS = new Set(['pham_duc', 'sakura_samurai', 'healer', 'mercenary', 'elara', 'merchant', 'alchemist', 'smith', 'gifter', 'stable', 'petkeeper']);
+const PNG_NPCS = new Set(['pham_duc', 'sakura_samurai', 'healer', 'mercenary', 'elara', 'merchant', 'alchemist', 'smith', 'gifter', 'stable', 'petkeeper', 'daily', 'demon_queen']);
 
 export function npcPortraitHtml(id) {
   if (PNG_NPCS.has(id)) {

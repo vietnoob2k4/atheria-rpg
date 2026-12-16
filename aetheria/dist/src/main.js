@@ -164,7 +164,7 @@ document.querySelectorAll('[data-utility]').forEach(button=>button.onclick=()=>{
 
 const primaryAttack=document.querySelector('[data-action="attack"]');
 primaryAttack.innerHTML='<kbd>SPACE / E</kbd><span class="action-icon">⚔</span><small>Tấn công</small>';
-const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1],[3,3]];
+const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1],[3,3],[4,3],[4,4]];
 [...skillsBar.children].filter(b=>b!==primaryAttack).forEach((b,i)=>{
   const [row,col]=ringPositions[i];b.style.gridRow=row;b.style.gridColumn=col;
 });
@@ -446,6 +446,20 @@ function renderNpcPanel(id) {
       if(network.managed) await network.send('hire-healer');
       else {game.hireHealer();game.save(storage);}
       npcPanel(id);sync();
+    };
+  } else if (id === 'demon_queen') {
+    const owned = ownedWeapons(p).includes('infernoBlade');
+    open(`<div class="eyebrow">NỮ QUỶ HỎA NGỤC · KASSY</div><h2>Điện Hỏa Ngục</h2><p>Chào mừng kẻ lữ hành đã vượt qua Hang Rồng. Ta có thể trao cho ngươi <b>Hỏa Ngục Thần Kiếm</b> mang bộ kỹ năng lửa (phím <b>0 — Hỏa Ngục Liên Trảm</b> và phím <b>F — Thiên Hỏa Giáng Thế</b>), hoặc đi cùng ngươi chiến đấu.</p><div class="auth-actions"><button class="primary" id="claim-demon-sword" ${owned ? 'disabled' : ''}>${owned ? 'Đã nhận Hỏa Ngục Thần Kiếm' : 'Nhận Hỏa Ngục Thần Kiếm'}</button><button class="primary" id="toggle-demon">${p.demonAlly ? 'Cho Kassy ở lại điện' : 'Mời Kassy đồng hành'}</button></div>`);
+    $('claim-demon-sword').onclick = async () => {
+      if (network.managed) await network.send('claim-demon-sword');
+      else { game.claimDemonSword(); game.save(storage); }
+      npcPanel(id); sync();
+    };
+    $('toggle-demon').onclick = async () => {
+      const follow = !p.demonAlly;
+      if (network.managed) await network.send('toggle-demon', { follow });
+      else { game.toggleDemonAlly(follow); game.save(storage); }
+      npcPanel(id); sync();
     };
   } else if (id === 'sakura_shrine') {
     const owned = ownedWeapons(p).includes('sakuraKatana');
