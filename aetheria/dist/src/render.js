@@ -140,8 +140,8 @@ export class Renderer {
       r(x - 8, y - 36, 21, 4, '#676449');
     }
     this.decorateVillage(c);
-    paintOgreCamp(c, (...args) => this.rect(c, ...args));
-    paintSakuraLand(c, (...args) => this.rect(c, ...args), WORLD);
+    paintOgreCamp(c,(...args)=>this.rect(c,...args));
+    paintSakuraLand(c,(...args)=>this.rect(c,...args),WORLD);
     this.buildCave(c, r);
     // Village well and garden.
     r(585, 622, 45, 25, '#425951');
@@ -278,7 +278,7 @@ export class Renderer {
       r(x, top, 14, CAVE.top - top + 18, R.mid);
       r(x, top, 14, 3, '#6a6082');
       r(x + 3, top + 3, 5, 14, R.hi);
-      if (hash(x + 9) > .78) { r(x + 2, top - 4, 6, 5, '#7b7194'); }
+      if (hash(x + 9) > .78) {r(x + 2, top - 4, 6, 5, '#7b7194');}
     }
     // Floor, rim shading and cliff faces, sampled on an 8px grid.
     for (let y = CAVE.top - 16; y < WORLD.height; y += 8) for (let x = 240; x < 1210; x += 8) {
@@ -463,56 +463,56 @@ export class Renderer {
     r(-7, -28, 4, 14, '#d0d8c4');
     r(-10, -15, 22, 4, '#6b5d45');
     if (hero) {
-      drawWeapon(c, weapon, x, y - 12, 1, facing);
+      drawWeapon(c,weapon,x,y-12,1,facing);
       r(-8, -49, 19, 2, '#edf0db');
       r(-3, -55, 5, 7, '#b95755');
       r(-4, -24, 10, 2, '#e1ece0');
     }
   }
   healer(c, ally, time) {
-    const { x, y } = ally;
-    this.person(c, x, y, '#b99bd4', time);
-    const r = (dx, dy, w, h, color) => this.rect(c, x + dx, y + dy, w, h, color);
+    const {x,y}=ally;
+    this.person(c,x,y,'#b99bd4',time);
+    const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
     // Long hair, lilac robe and a crystal-tipped staff.
-    r(-10, -48, 22, 8, '#633e69'); r(-12, -42, 5, 23, '#754777');
-    r(9, -42, 5, 23, '#754777'); r(-7, -47, 16, 3, '#d7a7ce');
-    r(-12, -22, 26, 16, '#9d79bc'); r(-15, -10, 32, 7, '#bba1d6');
-    r(-13, -5, 28, 2, '#f1db9c'); r(-2, -28, 4, 22, '#eee2b6');
-    const side = ally.facing === -1 ? -1 : 1;
-    r(side * 22, -44, 3, 44, '#b48a60'); r(side * 22, -43, 1, 41, '#edd19c');
-    r(side * 22 - 4, -51, 11, 9, '#6acdb7'); r(side * 22 - 2, -54, 7, 14, '#a8f7df');
-    r(side * 22, -53, 3, 9, '#e2fff3'); r(side * 22 - 4, -40, 11, 3, '#e5cb83');
+    r(-10,-48,22,8,'#633e69');r(-12,-42,5,23,'#754777');
+    r(9,-42,5,23,'#754777');r(-7,-47,16,3,'#d7a7ce');
+    r(-12,-22,26,16,'#9d79bc');r(-15,-10,32,7,'#bba1d6');
+    r(-13,-5,28,2,'#f1db9c');r(-2,-28,4,22,'#eee2b6');
+    const side=ally.facing===-1?-1:1;
+    r(side*22,-44,3,44,'#b48a60');r(side*22,-43,1,41,'#edd19c');
+    r(side*22-4,-51,11,9,'#6acdb7');r(side*22-2,-54,7,14,'#a8f7df');
+    r(side*22,-53,3,9,'#e2fff3');r(side*22-4,-40,11,3,'#e5cb83');
   }
-  horse(c, x, y, time = 0, facing = 1) {
-    c.save(); c.translate(x, y); c.scale(facing, 1);
-    const r = (x, y, w, h, color) => this.rect(c, x, y, w, h, color);
-    const stride = Math.round(Math.sin(time * 12) * 4);
-    r(-30, -2, 61, 8, '#172b3560');
-    for (const [leg, shift] of [[-22, stride], [-12, -stride], [12, -stride], [22, stride]]) {
-      r(leg, -12, 6, 17 + shift, '#68432f'); r(leg - 1, 2 + shift, 8, 4, '#352f2a');
+  horse(c,x,y,time=0,facing=1) {
+    c.save();c.translate(x,y);c.scale(facing,1);
+    const r=(x,y,w,h,color)=>this.rect(c,x,y,w,h,color);
+    const stride=Math.round(Math.sin(time*12)*4);
+    r(-30,-2,61,8,'#172b3560');
+    for(const [leg,shift] of [[-22,stride],[-12,-stride],[12,-stride],[22,stride]]) {
+      r(leg,-12,6,17+shift,'#68432f');r(leg-1,2+shift,8,4,'#352f2a');
     }
-    r(-29, -31, 53, 23, '#a8794b'); r(-24, -33, 42, 9, '#c0925c');
-    r(17, -44, 15, 29, '#9a6b41'); r(23, -51, 21, 16, '#b98955');
-    r(25, -58, 5, 11, '#ae7e49'); r(34, -57, 5, 9, '#ae7e49');
-    r(32, -47, 3, 3, '#211f24'); r(38, -40, 11, 7, '#d2ad7c');
-    r(16, -48, 6, 22, '#473429'); r(-32, -29, 6, 22, '#473429');
-    r(-13, -31, 26, 6, '#354a54'); r(-11, -27, 22, 8, '#b94940');
-    r(28, -37, 17, 2, '#ead0a0'); r(15, -30, 17, 2, '#d7c2a0');
+    r(-29,-31,53,23,'#a8794b');r(-24,-33,42,9,'#c0925c');
+    r(17,-44,15,29,'#9a6b41');r(23,-51,21,16,'#b98955');
+    r(25,-58,5,11,'#ae7e49');r(34,-57,5,9,'#ae7e49');
+    r(32,-47,3,3,'#211f24');r(38,-40,11,7,'#d2ad7c');
+    r(16,-48,6,22,'#473429');r(-32,-29,6,22,'#473429');
+    r(-13,-31,26,6,'#354a54');r(-11,-27,22,8,'#b94940');
+    r(28,-37,17,2,'#ead0a0');r(15,-30,17,2,'#d7c2a0');
     c.restore();
   }
-  rider(c, p, color, time) {
-    if (p.horse && p.mounted) this.horse(c, p.x, p.y, time, p.facing);
-    this.person(c, p.x, p.y - (p.horse && p.mounted ? 24 : 0), color, time, p.facing, true, weaponId(p));
+  rider(c,p,color,time) {
+    if(p.horse && p.mounted) this.horse(c,p.x,p.y,time,p.facing);
+    this.person(c,p.x,p.y-(p.horse && p.mounted?24:0),color,time,p.facing,true,weaponId(p));
   }
   soldier(c, ally, time) {
-    const { x, y } = ally;
-    this.person(c, x, y, '#788c4c', time);
-    const r = (dx, dy, w, h, color) => this.rect(c, x + dx, y + dy, w, h, color);
-    r(-10, -47, 22, 8, '#4d633b'); r(-7, -52, 16, 7, '#71834c');
-    r(-4, -54, 10, 3, '#879b5a'); r(-14, -44, 29, 4, '#586e3e');
-    r(-9, -45, 18, 2, '#a1ac68'); r(-7, -28, 4, 13, '#596c3e');
-    r(-9, -14, 19, 3, '#574b35');
-    drawWeapon(c, 'ak', x, y - 12, .8, ally.facing || 1);
+    const {x,y}=ally;
+    this.person(c,x,y,'#788c4c',time);
+    const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
+    r(-10,-47,22,8,'#4d633b');r(-7,-52,16,7,'#71834c');
+    r(-4,-54,10,3,'#879b5a');r(-14,-44,29,4,'#586e3e');
+    r(-9,-45,18,2,'#a1ac68');r(-7,-28,4,13,'#596c3e');
+    r(-9,-14,19,3,'#574b35');
+    drawWeapon(c,'ak',x,y-12,.8,ally.facing || 1);
   }
   npcProp(c, n) {
     const r = (dx, dy, w, h, color) => this.rect(c, n.x + dx, n.y + dy, w, h, color);
@@ -531,14 +531,14 @@ export class Renderer {
     }
   }
   guard(c, g, time) {
-    const { x, y } = g;
-    this.person(c, x, y, '#5b7fb0', time);
-    const r = (dx, dy, w, h, color) => this.rect(c, x + dx, y + dy, w, h, color);
-    r(-10, -49, 22, 9, '#3b5a85'); r(-7, -54, 16, 7, '#6f90bf'); r(-2, -58, 5, 5, '#d8c070');
-    r(-9, -30, 20, 16, '#6d8fc0'); r(-9, -30, 20, 3, '#c9d4e6'); r(-3, -28, 6, 14, '#d8c070');
-    const side = g.facing === -1 ? -1 : 1, swing = g.attacking > 0 ? (.25 - g.attacking) * 60 : 0;
-    r(side * 20 + swing * side, -52, 3, 46, '#b9bfc7'); r(side * 20 - 3 + swing * side, -56, 9, 7, '#e5e9ee');
-    r(side * 14, -30, 10, 18, '#3f5f90');
+    const {x,y}=g;
+    this.person(c,x,y,'#5b7fb0',time);
+    const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
+    r(-10,-49,22,9,'#3b5a85');r(-7,-54,16,7,'#6f90bf');r(-2,-58,5,5,'#d8c070');
+    r(-9,-30,20,16,'#6d8fc0');r(-9,-30,20,3,'#c9d4e6');r(-3,-28,6,14,'#d8c070');
+    const side=g.facing===-1?-1:1,swing=g.attacking>0?(.25-g.attacking)*60:0;
+    r(side*20+swing*side,-52,3,46,'#b9bfc7');r(side*20-3+swing*side,-56,9,7,'#e5e9ee');
+    r(side*14,-30,10,18,'#3f5f90');
   }
   dragon(c, e, t) {
     const s = e.face === 1 ? 1 : -1, hit = e.hit > 0, winding = e.breathWind > 0;
@@ -615,36 +615,36 @@ export class Renderer {
     c.restore();
   }
   enemy(c, e, t) {
-    if (e.type === 'ogre') return drawOgre(c, e, t, (...args) => this.rect(c, ...args));
-    if (e.type === 'samurai') return drawSamurai(c, e, t, (...args) => this.rect(c, ...args));
+    if(e.type==='ogre') return drawOgre(c,e,t,(...args)=>this.rect(c,...args));
+    if(e.type==='samurai') return drawSamurai(c,e,t,(...args)=>this.rect(c,...args));
     if (e.type === 'dragon') return this.dragon(c, e, t);
     const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
     if (e.type === 'oni' || e.type === 'kitsune') { drawYokai(c, e, t, (...args) => this.rect(c, ...args)); } else {
-      r(-17, -2, 35, 8, '#244a3655');
-      if (e.type === 'slime') {
-        let b = Math.round(Math.sin(t * 4 + e.phase) * 2);
-        r(-17, -17 + b, 34, 16 - b, e.hit ? '#f1e1a4' : '#5b9e65');
-        r(-13, -26 + b, 26, 20, e.hit ? '#fff4d1' : '#89c47b');
-        r(-8, -29 + b, 15, 8, '#b8db8e');
-        r(-9, -16 + b, 4, 5, '#233f40');
-        r(6, -16 + b, 4, 5, '#233f40');
-        r(-3, -7 + b, 6, 2, '#467551');
-        r(-12, -23 + b, 6, 4, '#e6f4c7');
-        r(9, -10 + b, 4, 4, '#68a477');
-        r(-11, -2, 23, 2, '#356a59');
-        r(-7, -15 + b, 1, 2, '#ffffff');
-        r(7, -15 + b, 1, 2, '#ffffff');
-      } else {
-        r(-22, -25, 36, 20, e.hit ? '#c6d7d3' : '#87958d');
-        r(8, -32, 18, 20, '#a2aaa0');
-        r(10, -38, 6, 12, '#657b75');
-        r(21, -37, 5, 11, '#657b75');
-        r(17, -25, 3, 3, '#e2c878');
-        r(22, -19, 9, 5, '#4c625e');
-        r(-21, -10, 6, 13, '#5c716e');
-        r(4, -10, 6, 13, '#5c716e');
-        r(-30, -30, 13, 8, '#a7b1a4');
-      }
+    r(-17, -2, 35, 8, '#244a3655');
+    if (e.type === 'slime') {
+      let b = Math.round(Math.sin(t * 4 + e.phase) * 2);
+      r(-17, -17 + b, 34, 16 - b, e.hit ? '#f1e1a4' : '#5b9e65');
+      r(-13, -26 + b, 26, 20, e.hit ? '#fff4d1' : '#89c47b');
+      r(-8, -29 + b, 15, 8, '#b8db8e');
+      r(-9, -16 + b, 4, 5, '#233f40');
+      r(6, -16 + b, 4, 5, '#233f40');
+      r(-3, -7 + b, 6, 2, '#467551');
+      r(-12, -23 + b, 6, 4, '#e6f4c7');
+      r(9, -10 + b, 4, 4, '#68a477');
+      r(-11, -2, 23, 2, '#356a59');
+      r(-7, -15 + b, 1, 2, '#ffffff');
+      r(7, -15 + b, 1, 2, '#ffffff');
+    } else {
+      r(-22, -25, 36, 20, e.hit ? '#c6d7d3' : '#87958d');
+      r(8, -32, 18, 20, '#a2aaa0');
+      r(10, -38, 6, 12, '#657b75');
+      r(21, -37, 5, 11, '#657b75');
+      r(17, -25, 3, 3, '#e2c878');
+      r(22, -19, 9, 5, '#4c625e');
+      r(-21, -10, 6, 13, '#5c716e');
+      r(4, -10, 6, 13, '#5c716e');
+      r(-30, -30, 13, 8, '#a7b1a4');
+    }
     }
     if (e.slow > 0) {
       c.strokeStyle = '#99eeff';
@@ -696,19 +696,19 @@ export class Renderer {
       if (y > 470 && y < 548) continue;
       this.rect(c, x, y, 8, 1, '#bce5cb80');
     }
-    campAmbience(c, game.time, (...args) => this.rect(c, ...args));
+    campAmbience(c,game.time,(...args)=>this.rect(c,...args));
     const entities = [...TREES.map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
     })), ...NPCS.map(n => ({
       y: n.y,
       draw: () => {
-        if (n.id === 'healer') this.healer(c, n, 0);
-        else if (n.id === 'mercenary') this.soldier(c, n, 0);
-        else if (n.id === 'sakura_samurai') drawFemaleSamurai(c, n, 0, (...args) => this.rect(c, ...args));
+        if(n.id==='healer') this.healer(c,n,0);
+        else if(n.id==='mercenary') this.soldier(c,n,0);
+        else if(n.id==='sakura_samurai') drawFemaleSamurai(c,n,0,(...args)=>this.rect(c,...args));
         else {
-          if (n.id === 'petkeeper') drawPet(c, { kind: 'wolf', x: n.x + 35, y: n.y + 12, facing: 1 }, game.time, (...args) => this.rect(c, ...args));
-          if (n.id === 'stable') this.horse(c, n.x + 45, n.y + 14, 0, 1);
+          if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
+          if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
           this.person(c, n.x, n.y, n.color);
           this.npcProp(c, n);
         }
@@ -747,59 +747,53 @@ export class Renderer {
           c.stroke();
           c.restore();
         }
-        this.rider(c, p, '#81b5bc', game.walking ? game.time : 0);
+        this.rider(c,p,'#81b5bc',game.walking?game.time:0);
         c.font = '9px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = '#ffffd6';
-        c.fillText(p.name, p.x, p.y - (p.mounted ? 83 : 59));
+        c.fillText(p.name, p.x, p.y - (p.mounted?83:59));
         c.fillStyle = '#b6cc8b';
         c.font = '7px sans-serif';
-        c.fillText(`KIẾM SĨ · ${p.level}${p.mounted ? ' · CƯỠI NGỰA' : ''}`, p.x, p.y - (p.mounted ? 73 : 49));
+        c.fillText(`KIẾM SĨ · ${p.level}${p.mounted?' · CƯỠI NGỰA':''}`,p.x,p.y-(p.mounted?73:49));
       }
     }];
     for (const other of game.others || []) entities.push({
       y: other.y,
       draw: () => {
-        this.rider(c, other, '#c69aab', game.time);
+        this.rider(c,other,'#c69aab',game.time);
         c.font = '9px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = '#f2dfad';
-        c.fillText(other.name, other.x, other.y - (other.mounted ? 82 : 58));
+        c.fillText(other.name, other.x, other.y - (other.mounted?82:58));
       }
     });
-    for (const g of game.guards || []) entities.push({
-      y: g.y, draw: () => {
-        this.guard(c, g, g.walking ? game.time : 0);
-        c.textAlign = 'center'; c.font = '8px sans-serif'; c.fillStyle = '#9fc8ff';
-        c.fillText(g.name, g.x, g.y - 62);
-      }
-    });
-    const companions = game.companions || [...(game.companion ? [{ ...game.companion, kind: 'soldier', own: true }] : []), ...(game.healer ? [{ ...game.healer, kind: 'healer', own: true }] : []), ...(game.samuraiAlly ? [{ ...game.samuraiAlly, kind: 'samurai', own: true }] : [])];
-    for (const ally of companions) entities.push({
-      y: ally.y, draw: () => {
-        if (ally.kind === 'healer') this.healer(c, ally, ally.walking ? game.time : 0);
-        else if (ally.kind === 'samurai') drawFemaleSamurai(c, ally, ally.walking ? game.time : 0, (...args) => this.rect(c, ...args));
-        else this.soldier(c, ally, ally.walking ? game.time : 0);
-        c.textAlign = 'center'; c.font = '8px sans-serif'; c.fillStyle = '#b6ed9e';
-        const name = ally.kind === 'healer' ? 'Linh' : ally.kind === 'samurai' ? 'Ayaka' : 'Bình';
-        c.fillText(ally.own ? `${name} · Đồng đội` : `${name} · ${ally.name}`, ally.x, ally.y - 62);
-      }
-    });
-    const pets = game.petFollowers || (game.petFollower ? [{ ...game.petFollower, own: true }] : []);
-    for (const pet of pets) if (Object.hasOwn(PETS, pet.kind)) entities.push({
-      y: pet.y, draw: () => {
-        drawPet(c, pet, game.time, (...args) => this.rect(c, ...args));
-        c.textAlign = 'center'; c.font = '7px sans-serif'; c.fillStyle = PETS[pet.kind].color;
-        c.fillText(`${PETS[pet.kind].name}${pet.own ? ' · Của bạn' : ''}`, pet.x, pet.y - 51);
-      }
-    });
+    for (const g of game.guards || []) entities.push({y:g.y,draw:()=>{
+      this.guard(c,g,g.walking?game.time:0);
+      c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#9fc8ff';
+      c.fillText(g.name,g.x,g.y-62);
+    }});
+    const companions=game.companions || [...(game.companion?[{...game.companion,kind:'soldier',own:true}]:[]),...(game.healer?[{...game.healer,kind:'healer',own:true}]:[]),...(game.samuraiAlly?[{...game.samuraiAlly,kind:'samurai',own:true}]:[])];
+    for(const ally of companions) entities.push({y:ally.y,draw:()=>{
+      if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
+      else if(ally.kind==='samurai') drawFemaleSamurai(c,ally,ally.walking?game.time:0,(...args)=>this.rect(c,...args));
+      else this.soldier(c,ally,ally.walking?game.time:0);
+      c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
+      const name=ally.kind==='healer'?'Linh':ally.kind==='samurai'?'Ayaka':'Bình';
+      c.fillText(ally.own?`${name} · Đồng đội`:`${name} · ${ally.name}`,ally.x,ally.y-62);
+    }});
+    const pets=game.petFollowers || (game.petFollower?[{...game.petFollower,own:true}]:[]);
+    for(const pet of pets) if(Object.hasOwn(PETS,pet.kind)) entities.push({y:pet.y,draw:()=>{
+      drawPet(c,pet,game.time,(...args)=>this.rect(c,...args));
+      c.textAlign='center';c.font='7px sans-serif';c.fillStyle=PETS[pet.kind].color;
+      c.fillText(`${PETS[pet.kind].name}${pet.own?' · Của bạn':''}`,pet.x,pet.y-51);
+    }});
     entities.sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw();
-    const locked = game.enemies.find(e => e.id === game.combatTargetId && !e.dead && e.hp > 0);
-    if (locked) {
-      c.save(); c.strokeStyle = '#ffe394'; c.lineWidth = 2;
-      c.beginPath(); c.ellipse(locked.x, locked.y + 2, locked.boss ? 48 : 26, locked.boss ? 17 : 10, 0, 0, Math.PI * 2); c.stroke();
-      c.fillStyle = '#ffe394'; c.beginPath(); c.moveTo(locked.x - 6, locked.y - (locked.boss ? 115 : 65)); c.lineTo(locked.x + 6, locked.y - (locked.boss ? 115 : 65)); c.lineTo(locked.x, locked.y - (locked.boss ? 105 : 55)); c.fill(); c.restore();
+    const locked=game.enemies.find(e=>e.id===game.combatTargetId && !e.dead && e.hp>0);
+    if(locked) {
+      c.save();c.strokeStyle='#ffe394';c.lineWidth=2;
+      c.beginPath();c.ellipse(locked.x,locked.y+2,locked.boss?48:26,locked.boss?17:10,0,0,Math.PI*2);c.stroke();
+      c.fillStyle='#ffe394';c.beginPath();c.moveTo(locked.x-6,locked.y-(locked.boss?115:65));c.lineTo(locked.x+6,locked.y-(locked.boss?115:65));c.lineTo(locked.x,locked.y-(locked.boss?105:55));c.fill();c.restore();
     }
     if (game.target) {
       c.strokeStyle = '#e9daa2';
@@ -818,8 +812,8 @@ export class Renderer {
       c.lineWidth = 9;
       c.stroke();
     }
-    const orbits = game.sawOrbits || (game.orbitSaws ? [{ ...game.orbitSaws, x: p.x, y: p.y }] : []);
-    drawSawOrbits(c, orbits, game.snapshotAt === undefined ? 0 : Math.min(.15, (performance.now() - game.snapshotAt) / 1000));
+    const orbits=game.sawOrbits || (game.orbitSaws?[{...game.orbitSaws,x:p.x,y:p.y}]:[]);
+    drawSawOrbits(c,orbits,game.snapshotAt===undefined?0:Math.min(.15,(performance.now()-game.snapshotAt)/1000));
     this.drawSkillEffects(c, game);
     for (const f of game.effects) {
       c.globalAlpha = Math.min(1, f.life * 2);
@@ -858,7 +852,7 @@ export class Renderer {
       c.fillStyle = sak;
       c.fillRect(0, 0, w, h);
     }
-    this.drawDaylight(c, game, w, h);
+    this.drawDaylight(c,game,w,h);
     // Global rain & falling sakura petals in the eastern cherry blossom region.
     if (!this.reducedMotion) {
       c.save();
@@ -885,58 +879,58 @@ export class Renderer {
     }
     this.drawMini(game);
   }
-  drawDaylight(c, game, w, h) {
-    const sky = daylight(worldSeconds(game)), darkness = sky.nightAmount;
-    if (darkness <= 0) return;
+  drawDaylight(c,game,w,h) {
+    const sky=daylight(worldSeconds(game)), darkness=sky.nightAmount;
+    if(darkness<=0) return;
     c.save();
-    c.fillStyle = `rgba(12,20,57,${darkness * .46})`; c.fillRect(0, 0, w, h);
+    c.fillStyle=`rgba(12,20,57,${darkness*.46})`;c.fillRect(0,0,w,h);
     // Village lamps and a small pool of light keep paths and characters readable.
-    c.globalCompositeOperation = 'screen';
-    const lights = [[game.p.x, game.p.y - 20, 100, '172,203,240'], [300, 365, 115, '255,191,103'], [525, 330, 100, '255,202,119'], [725, 505, 65, '255,212,128'], [865, 505, 65, '255,212,128']];
-    for (const [wx, wy, rgbRadius, color] of lights) {
-      const x = wx - Math.floor(this.cam.x), y = wy - Math.floor(this.cam.y);
-      const glow = c.createRadialGradient(x, y, 3, x, y, rgbRadius);
-      glow.addColorStop(0, `rgba(${color},${darkness * .25})`); glow.addColorStop(1, `rgba(${color},0)`);
-      c.fillStyle = glow; c.fillRect(x - rgbRadius, y - rgbRadius, rgbRadius * 2, rgbRadius * 2);
+    c.globalCompositeOperation='screen';
+    const lights=[[game.p.x,game.p.y-20,100,'172,203,240'],[300,365,115,'255,191,103'],[525,330,100,'255,202,119'],[725,505,65,'255,212,128'],[865,505,65,'255,212,128']];
+    for(const [wx,wy,rgbRadius,color] of lights) {
+      const x=wx-Math.floor(this.cam.x),y=wy-Math.floor(this.cam.y);
+      const glow=c.createRadialGradient(x,y,3,x,y,rgbRadius);
+      glow.addColorStop(0,`rgba(${color},${darkness*.25})`);glow.addColorStop(1,`rgba(${color},0)`);
+      c.fillStyle=glow;c.fillRect(x-rgbRadius,y-rgbRadius,rgbRadius*2,rgbRadius*2);
     }
     c.restore();
   }
-  drawWeaponEffect(c, v, t) {
-    const weapon = WEAPONS[v.weapon];
-    if (!weapon) return;
-    c.save(); c.translate(v.x, v.y - 15); c.globalAlpha = (1 - t) * .9;
-    c.strokeStyle = weapon.color; c.fillStyle = weapon.color; c.lineWidth = 3;
-    const dx = v.tx - v.x, dy = v.ty - v.y;
-    if (weapon.style === 'shotgun') {
-      const aim = v.aim ?? Math.atan2(dy, dx);
-      for (let i = -3; i <= 3; i++) {
-        const angle = aim + i * weapon.spread / 3, length = weapon.range * (.55 + .45 * t);
-        c.strokeStyle = i % 2 ? '#fff1c0' : '#ffbc72'; c.lineWidth = 2; c.beginPath();
-        c.moveTo(Math.cos(aim) * 22, Math.sin(aim) * 22); c.lineTo(Math.cos(angle) * length, Math.sin(angle) * length); c.stroke();
+  drawWeaponEffect(c,v,t) {
+    const weapon=WEAPONS[v.weapon];
+    if(!weapon) return;
+    c.save();c.translate(v.x,v.y-15);c.globalAlpha=(1-t)*.9;
+    c.strokeStyle=weapon.color;c.fillStyle=weapon.color;c.lineWidth=3;
+    const dx=v.tx-v.x,dy=v.ty-v.y;
+    if(weapon.style==='shotgun') {
+      const aim=v.aim ?? Math.atan2(dy,dx);
+      for(let i=-3;i<=3;i++) {
+        const angle=aim+i*weapon.spread/3,length=weapon.range*(.55+.45*t);
+        c.strokeStyle=i%2?'#fff1c0':'#ffbc72';c.lineWidth=2;c.beginPath();
+        c.moveTo(Math.cos(aim)*22,Math.sin(aim)*22);c.lineTo(Math.cos(angle)*length,Math.sin(angle)*length);c.stroke();
       }
-      this.rect(c, Math.cos(aim) * 27 - 6, Math.sin(aim) * 27 - 5, 12, 10, '#fff1ae');
-    } else if (weapon.style === 'ranged') {
+      this.rect(c,Math.cos(aim)*27-6,Math.sin(aim)*27-5,12,10,'#fff1ae');
+    } else if(weapon.style==='ranged') {
       c.beginPath();
-      const start = weapon.kind === 'ak' ? 0 : Math.max(0, t - .2), end = weapon.kind === 'ak' ? 1 : t;
-      c.moveTo(dx * start, dy * start); c.lineTo(dx * end, dy * end); c.stroke();
-      if (weapon.kind === 'bow') {
-        const length = Math.hypot(dx, dy) || 1, ux = dx / length, uy = dy / length;
-        c.beginPath(); c.moveTo(dx * t - ux * 6 - uy * 4, dy * t - uy * 6 + ux * 4); c.lineTo(dx * t, dy * t); c.lineTo(dx * t - ux * 6 + uy * 4, dy * t - uy * 6 - ux * 4); c.stroke();
+      const start=weapon.kind==='ak'?0:Math.max(0,t-.2),end=weapon.kind==='ak'?1:t;
+      c.moveTo(dx*start,dy*start);c.lineTo(dx*end,dy*end);c.stroke();
+      if(weapon.kind==='bow') {
+        const length=Math.hypot(dx,dy)||1,ux=dx/length,uy=dy/length;
+        c.beginPath();c.moveTo(dx*t-ux*6-uy*4,dy*t-uy*6+ux*4);c.lineTo(dx*t,dy*t);c.lineTo(dx*t-ux*6+uy*4,dy*t-uy*6-ux*4);c.stroke();
       } else {
-        this.rect(c, 22 * v.facing, -4, 12, 8, '#fff0a5');
-        this.rect(c, 27 * v.facing, -8, 4, 16, '#ffb354');
+        this.rect(c,22*v.facing,-4,12,8,'#fff0a5');
+        this.rect(c,27*v.facing,-8,4,16,'#ffb354');
       }
-    } else if (weapon.style === 'pierce') {
-      c.beginPath(); c.moveTo(v.facing * 20, 0); c.lineTo(v.facing * v.radius * (.4 + t * .6), 0); c.stroke();
-      c.lineWidth = 7; c.globalAlpha *= .4; c.stroke();
-    } else if (weapon.style === 'slam') {
-      c.beginPath(); c.ellipse(0, 12, Math.max(1, v.radius * t), Math.max(1, v.radius * t * .55), 0, 0, Math.PI * 2); c.stroke();
-      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; this.rect(c, Math.cos(a) * v.radius * t, 12 + Math.sin(a) * v.radius * t * .55, 4, 7, weapon.color); }
+    } else if(weapon.style==='pierce') {
+      c.beginPath();c.moveTo(v.facing*20,0);c.lineTo(v.facing*v.radius*(.4+t*.6),0);c.stroke();
+      c.lineWidth=7;c.globalAlpha*=.4;c.stroke();
+    } else if(weapon.style==='slam') {
+      c.beginPath();c.ellipse(0,12,Math.max(1,v.radius*t),Math.max(1,v.radius*t*.55),0,0,Math.PI*2);c.stroke();
+      for(let i=0;i<8;i++) {const a=i*Math.PI/4;this.rect(c,Math.cos(a)*v.radius*t,12+Math.sin(a)*v.radius*t*.55,4,7,weapon.color);}
     } else {
-      const reach = weapon.kind === 'chainsaw' ? v.radius : weapon.range * .75;
-      c.beginPath(); c.ellipse(0, 0, reach, reach * .65, 0, v.facing > 0 ? -1.3 : 1.8, (v.facing > 0 ? -1.3 : 1.8) + 2.5); c.stroke();
-      if (weapon.kind === 'hammerSickle') { c.strokeStyle = '#ffd65c'; c.beginPath(); c.arc(0, 0, reach * .7, t * 7, t * 7 + 3); c.stroke(); }
-      if (weapon.kind === 'chainsaw') for (let i = 0; i < 8; i++) this.rect(c, v.facing * (20 + i * 4), Math.sin(i * 4 + t * 12) * 20, 3, 3, i % 2 ? '#fff0aa' : '#ffaf73');
+      const reach=weapon.kind==='chainsaw'?v.radius:weapon.range*.75;
+      c.beginPath();c.ellipse(0,0,reach,reach*.65,0,v.facing>0?-1.3:1.8,(v.facing>0?-1.3:1.8)+2.5);c.stroke();
+      if(weapon.kind==='hammerSickle') {c.strokeStyle='#ffd65c';c.beginPath();c.arc(0,0,reach*.7,t*7,t*7+3);c.stroke();}
+      if(weapon.kind==='chainsaw') for(let i=0;i<8;i++) this.rect(c,v.facing*(20+i*4),Math.sin(i*4+t*12)*20,3,3,i%2?'#fff0aa':'#ffaf73');
     }
     c.restore();
   }
@@ -945,23 +939,23 @@ export class Renderer {
     for (const v of game.vfx || []) {
       const progress = Math.max(0, (now - v.start) / v.duration);
       if (progress >= 1) continue;
-      if (v.type === 'pet-attack') {
-        c.save(); c.globalAlpha = 1 - progress; c.strokeStyle = v.color; c.lineWidth = v.kind === 'drake' ? 4 : 2;
-        c.beginPath(); c.moveTo(v.x, v.y - 12); c.lineTo(v.tx, v.ty - 15); c.stroke();
-        if (v.kind === 'drake') { this.rect(c, v.tx - 5, v.ty - 25, 10, 14, '#ffb36b'); this.rect(c, v.tx - 2, v.ty - 30, 4, 17, '#fff0ad'); }
-        c.restore(); continue;
+      if(v.type==='pet-attack') {
+        c.save();c.globalAlpha=1-progress;c.strokeStyle=v.color;c.lineWidth=v.kind==='drake'?4:2;
+        c.beginPath();c.moveTo(v.x,v.y-12);c.lineTo(v.tx,v.ty-15);c.stroke();
+        if(v.kind==='drake') {this.rect(c,v.tx-5,v.ty-25,10,14,'#ffb36b');this.rect(c,v.tx-2,v.ty-30,4,17,'#fff0ad');}
+        c.restore();continue;
       }
       if (v.type === 'heal') {
-        c.save(); c.globalAlpha = 1 - progress; c.strokeStyle = '#adffd0'; c.lineWidth = 3;
-        c.beginPath(); c.moveTo(v.x, v.y - 40); c.quadraticCurveTo((v.x + v.tx) / 2, Math.min(v.y, v.ty) - 75, v.tx, v.ty - 20); c.stroke();
-        c.strokeStyle = '#d4ffe4'; c.beginPath(); c.ellipse(v.tx, v.ty - 3, 18 + progress * 24, 7 + progress * 8, 0, 0, Math.PI * 2); c.stroke();
-        for (let i = 0; i < 5; i++) {
-          const x = v.tx + Math.cos(i * 2.4) * 22, y = v.ty - 18 - progress * 35 + Math.sin(i * 2.4) * 12;
-          this.rect(c, x - 4, y, 9, 3, '#c4ffdc'); this.rect(c, x - 1, y - 3, 3, 9, '#c4ffdc');
+        c.save();c.globalAlpha=1-progress;c.strokeStyle='#adffd0';c.lineWidth=3;
+        c.beginPath();c.moveTo(v.x,v.y-40);c.quadraticCurveTo((v.x+v.tx)/2,Math.min(v.y,v.ty)-75,v.tx,v.ty-20);c.stroke();
+        c.strokeStyle='#d4ffe4';c.beginPath();c.ellipse(v.tx,v.ty-3,18+progress*24,7+progress*8,0,0,Math.PI*2);c.stroke();
+        for(let i=0;i<5;i++) {
+          const x=v.tx+Math.cos(i*2.4)*22,y=v.ty-18-progress*35+Math.sin(i*2.4)*12;
+          this.rect(c,x-4,y,9,3,'#c4ffdc');this.rect(c,x-1,y-3,3,9,'#c4ffdc');
         }
-        c.restore(); continue;
+        c.restore();continue;
       }
-      if (v.type === 'weapon') { this.drawWeaponEffect(c, v, progress); continue; }
+      if (v.type === 'weapon') { this.drawWeaponEffect(c,v,progress); continue; }
       if (!SKILLS[v.type]) continue;
       const t = this.reducedMotion ? .45 : progress;
       const fade = Math.min(1, (1 - progress) * 3);
@@ -977,32 +971,32 @@ export class Renderer {
         c.ellipse(0, 0, Math.max(1, r), Math.max(1, r * squash), 0, 0, Math.PI * 2);
         c.stroke();
       };
-      if (v.type !== 'radiance') {
-        // The ground sigil marks the exact damage radius at activation.
-        c.fillStyle = color + '15';
-        c.beginPath();
-        c.ellipse(0, 0, radius, radius * .7, 0, 0, Math.PI * 2);
-        c.fill();
-        ring(radius, color + '77', 1);
-        c.globalCompositeOperation = 'source-over';
-        ring(radius * (.25 + t * .75), color, 3);
-        ring(radius * (.2 + t * .6), '#ffffff88', 1);
+      if(v.type!=='radiance') {
+      // The ground sigil marks the exact damage radius at activation.
+      c.fillStyle = color + '15';
+      c.beginPath();
+      c.ellipse(0, 0, radius, radius * .7, 0, 0, Math.PI * 2);
+      c.fill();
+      ring(radius, color + '77', 1);
+      c.globalCompositeOperation = 'source-over';
+      ring(radius * (.25 + t * .75), color, 3);
+      ring(radius * (.2 + t * .6), '#ffffff88', 1);
       }
       if (v.type === 'radiance') {
         // The actual 10 m damage radius is shown without perspective compression.
-        c.globalAlpha = fade * (this.reducedMotion ? .45 : 1);
-        const glow = c.createRadialGradient(0, 0, 5, 0, 0, radius);
-        glow.addColorStop(0, '#fff1a066'); glow.addColorStop(.55, '#ffbc3c33'); glow.addColorStop(1, '#ef394000');
-        c.fillStyle = glow; c.fillRect(-radius, -radius, radius * 2, radius * 2);
-        ring(radius, '#ff615caa', 2, 1);
-        ring(radius * (.25 + t * .75), '#ffe478', 4, 1);
-        ring(radius * (.12 + t * .7), '#ff615c', 3, 1);
-        drawCrossedHammerSickle(c, 0, -35, 2.2);
-        for (let i = 0; i < 16; i++) {
-          const angle = i * Math.PI / 8 + (this.reducedMotion ? 0 : t * .3);
-          const r = radius * (.35 + t * .6), x = Math.cos(angle) * r, y = Math.sin(angle) * r;
-          c.strokeStyle = i % 2 ? '#ff605a' : '#ffe88d'; c.lineWidth = 2;
-          c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x + 4, y); c.moveTo(x, y - 4); c.lineTo(x, y + 4); c.stroke();
+        c.globalAlpha=fade*(this.reducedMotion ? .45 : 1);
+        const glow=c.createRadialGradient(0,0,5,0,0,radius);
+        glow.addColorStop(0,'#fff1a066');glow.addColorStop(.55,'#ffbc3c33');glow.addColorStop(1,'#ef394000');
+        c.fillStyle=glow;c.fillRect(-radius,-radius,radius*2,radius*2);
+        ring(radius,'#ff615caa',2,1);
+        ring(radius*(.25+t*.75),'#ffe478',4,1);
+        ring(radius*(.12+t*.7),'#ff615c',3,1);
+        drawCrossedHammerSickle(c,0,-35,2.2);
+        for(let i=0;i<16;i++) {
+          const angle=i*Math.PI/8+(this.reducedMotion?0:t*.3);
+          const r=radius*(.35+t*.6),x=Math.cos(angle)*r,y=Math.sin(angle)*r;
+          c.strokeStyle=i%2?'#ff605a':'#ffe88d';c.lineWidth=2;
+          c.beginPath();c.moveTo(x-4,y);c.lineTo(x+4,y);c.moveTo(x,y-4);c.lineTo(x,y+4);c.stroke();
         }
       } else if (v.type === 'flame') {
         for (let i = 0; i < 15; i++) {
@@ -1084,7 +1078,7 @@ export class Renderer {
       }
       // Bounded, reproducible sparkles for all spell types.
       if (!this.reducedMotion) for (let i = 0; i < 26; i++) {
-        const a = hash(i * 17) * Math.PI * 2, r = radius * t * (.5 + hash(i * 23) * .6);
+        const a = hash(i * 17) * Math.PI * 2, r = radius * t * ( .5 + hash(i * 23) * .6);
         const x = Math.cos(a) * r, y = Math.sin(a) * r * .65 - Math.sin(t * Math.PI) * 25;
         this.rect(c, x, y, i % 3 ? 2 : 4, 2, i % 2 ? color : '#fff6de');
       }
@@ -1105,7 +1099,7 @@ export class Renderer {
     }
     c.fillStyle = '#7fb0ff';
     for (const g of game.guards || []) c.fillRect(g.x / WORLD.width * w - 1, g.y / WORLD.height * h - 1, 3, 3);
-    for (const boss of game.enemies.filter(e => e.boss && !e.dead)) { c.fillStyle = boss.type === 'ogre' ? '#ffc36d' : '#ff7666'; c.fillRect(boss.x / WORLD.width * w - 2, boss.y / WORLD.height * h - 2, 5, 5); }
+    for(const boss of game.enemies.filter(e=>e.boss && !e.dead)) {c.fillStyle=boss.type==='ogre'?'#ffc36d':'#ff7666';c.fillRect(boss.x/WORLD.width*w-2,boss.y/WORLD.height*h-2,5,5);}
     c.fillStyle = '#f6edbc';
     c.strokeStyle = '#314c40';
     c.lineWidth = 1;
