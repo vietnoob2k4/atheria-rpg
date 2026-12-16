@@ -4,7 +4,7 @@ import { Game, freshPlayer } from '../dist/src/engine.js';
 import { CAVE, WORLD, blocked, inCave, makeEnemies } from '../dist/src/world.js';
 import { companionPath } from '../dist/src/companion.js';
 
-const boss = g => g.enemies.find(e => e.boss);
+const boss = g => g.enemies.find(e => e.type === 'dragon');
 
 test('dragon cave is reachable by land from the village and the boss stands inside it', () => {
   assert.ok(WORLD.height >= 1500);

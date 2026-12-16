@@ -4,7 +4,8 @@ export function drawWeapon(c,id,x,y,scale=1,facing=1) {
   c.save();c.translate(x,y);c.scale(scale*facing,scale);
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
   const steel='#d5e8e8',shade='#688a9a',wood='#956b45',gold='#e7bf72';
-  if(kind==='sword' || kind==='dagger') {
+  if(kind==='unarmed') {r(12,-20,16,14,'#e7b891');r(10,-17,5,8,'#ba8b6c');r(13,-22,3,5,'#f0cba5');r(17,-22,3,5,'#f0cba5');r(21,-22,3,5,'#f0cba5');}
+  else if(kind==='sword' || kind==='dagger') {
     const length=kind==='dagger'?15:32;
     r(17,-length,4,length,shade);r(18,-length,2,length-3,steel);
     r(18,-length-3,2,3,'#f1ffff');r(13,0,12,3,gold);r(17,3,4,9,wood);
@@ -29,6 +30,19 @@ export function drawWeapon(c,id,x,y,scale=1,facing=1) {
     r(9,-4,4,14,'#3b4954');
   } else if(kind==='hammerSickle') {
     drawCrossedHammerSickle(c,18,-8);
+  } else if(kind==='shotgun') {
+    r(6,-8,15,9,wood);r(5,-2,7,7,wood);r(18,-12,18,9,'#485b63');
+    r(32,-13,28,4,steel);r(32,-8,28,3,shade);r(36,-5,15,5,wood);
+    r(22,-4,5,8,'#36434c');r(54,-16,4,4,'#aabfc2');r(59,-13,3,9,'#2c3943');
+  } else if(kind==='sakuraKatana') {
+    r(18,-42,3,44,'#ff9ac8');r(19,-42,2,42,'#fff0f7');r(18,-46,2,5,'#ffffff');
+    r(13,1,12,3,'#e7bf72');r(17,4,4,10,'#8c385a');r(17,13,4,3,'#ff85b3');
+  } else if(kind==='infernoBlade') {
+    // Double-headed fiery battleaxe
+    r(18,-44,4,58,'#42161b');r(19,-42,2,54,'#ffd24d');
+    r(4,-42,14,18,'#b8241e');r(2,-40,6,14,'#ff6e26');r(1,-38,3,10,'#ffe48f');
+    r(22,-42,14,18,'#b8241e');r(32,-40,6,14,'#ff6e26');r(36,-38,3,10,'#ffe48f');
+    r(15,-37,10,8,'#ffd24d');
   } else if(kind==='ak') {
     r(10,-15,26,8,'#3b4b4e');r(28,-14,17,6,wood);r(44,-13,15,3,steel);
     r(8,-12,10,11,wood);r(7,-6,5,7,wood);r(19,-7,5,11,'#36434c');

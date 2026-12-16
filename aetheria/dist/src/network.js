@@ -1,3 +1,4 @@
+import { MOVEMENT_KEYS } from './controls.js';
 /** Authoritative 20 Hz WebSocket transport. PostgreSQL identity stays in an HttpOnly cookie. */
 export class Network {
   constructor(game,onStatus) {
@@ -22,14 +23,18 @@ export class Network {
     this.previous={player:{...this.game.p},enemies:(this.game.enemies || []).map(e=>({...e})),players:(this.game.others || []).map(p=>({...p}))};
     Object.assign(this.game.p,state.player);
     Object.assign(this.game.cool,state.cool);
+    if(this.game.combatTargetId!==null && !(state.enemies || []).some(e=>e.id===this.game.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-state.player.x,e.y-state.player.y)<=600)) this.game.combatTargetId=null;
     this.game.enemies=state.enemies;this.game.time=state.time;this.game.others=state.players;
     this.game.attackAnim=state.attackAnim;this.game.whirling=state.whirling;
+    this.game.invulnerable=Math.max(0,Number.isFinite(state.invulnerable)?state.invulnerable:0);
     this.game.effects=state.effects;this.game.vfx=state.vfx || [];this.game.walking=state.walking;
     this.game.devCheats=state.devCheats===true;
+    this.game.sawOrbits=state.sawOrbits || [];
+    this.game.petFollowers=state.petFollowers || [];
     this.game.companions=state.companions || [];this.game.guards=state.guards || [];
     this.game.worldTime=Number.isFinite(state.worldTime)?state.worldTime:0;
     this.game.snapshotAt=performance.now();
-    this.account=state.account;this.persistence=state.persistence;
+    this.account=state.account;this.persistence=state.persistence;this.room=state.room;
     for(const e of state.events) this.game.emit(e.type,e.text);
   }
   async connect() {
@@ -86,7 +91,7 @@ export class Network {
         clearTimeout(timeout);
         if(this.socket!==ws) return;
         this.socket=null;clearInterval(this.inputTimer);
-        this.game.keys.clear();this.game.target=null;
+        this.game.keys.clear();this.game.analog=null;this.game.target=null;
         this.rejectPending();
         if(!opened) reject(Error('Không kết nối được WebSocket.'));
         if(this.changingIdentity) return;
@@ -109,7 +114,7 @@ export class Network {
   disconnect() {
     clearTimeout(this.retryTimer);clearInterval(this.inputTimer);
     const ws=this.socket;this.socket=null;ws?.close();this.rejectPending();
-    this.game.keys.clear();this.game.target=null;
+    this.game.keys.clear();this.game.analog=null;this.game.target=null;
   }
   async authenticate(mode,username,password) {
     this.changingIdentity=true;
@@ -143,8 +148,9 @@ export class Network {
     if(!this.online || this.socket?.readyState!==WebSocket.OPEN) return;
     if(performance.now()-this.lastMessage>8000) {this.disconnect();this.reconnect();return;}
     if(this.socket.bufferedAmount>8192) return;
+    if([...this.game.keys].some(k=>MOVEMENT_KEYS.has(k))) this.game.target=null;
     const target=this.game.paused?null:this.game.target;
-    this.socket.send(JSON.stringify({type:'input',keys:this.game.paused?[]:[...this.game.keys],target,cancel:!target}));
+    this.socket.send(JSON.stringify({type:'input',keys:this.game.paused?[]:[...this.game.keys],analog:this.game.paused?null:this.game.analog,target,cancel:!target}));
   }
   renderState() {
     // 50 ms interpolation smooths display only; combat always uses server positions.

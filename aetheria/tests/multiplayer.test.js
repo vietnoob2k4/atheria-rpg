@@ -13,7 +13,7 @@ test('two sessions share players and chat, reject remote shopping and foreign or
   const state=await (await request('state',null,bc)).json();
   assert.ok(state.events.some(e=>e.text.includes('Xin chào phòng')));
   await request('action',{action:'buy-sword'},ac);
-  const as=await (await request('state',null,ac)).json();assert.equal(as.player.weapon,'sword');assert.equal(as.player.gold,0);
+  const as=await (await request('state',null,ac)).json();assert.equal(as.player.weapon,'sword');assert.equal(as.player.gold,1000);
   const bad=await request('action',{action:'attack'},ac,{Origin:'https://foreign.invalid'});assert.equal(bad.status,403);
   const noAuth=await request('state');assert.equal(noAuth.status,401);
   await request('input',{keys:['d']},ac);

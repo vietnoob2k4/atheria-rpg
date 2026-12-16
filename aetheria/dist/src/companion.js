@@ -1,5 +1,13 @@
 import { blocked, WORLD } from './world.js';
 
+export const ALLIES = Object.freeze([
+  ['soldier', 'companion', 'Bình'],
+  ['healer', 'healer', 'Linh'],
+  ['samurai', 'samuraiAlly', 'Ayaka'],
+  ['spear', 'spearAlly', 'Phạm Đức'],
+  ['demon', 'demonAlly', 'Kassy']
+]);
+
 // Four-way navigation keeps the follower on land and routes across the bridge.
 export function companionPath(game, from, to) {
   const cell=20, cols=Math.ceil(WORLD.width/cell), rows=Math.ceil(WORLD.height/cell);
@@ -23,7 +31,7 @@ export function companionPath(game, from, to) {
   }
   return [];
 }
-function followOwner(game,ally,dt,spacing=48) {
+export function followOwner(game,ally,dt,spacing=48) {
   const p=game.p;
   ally.cooldown=Math.max(0,ally.cooldown-dt);
   ally.repath=Math.max(0,(ally.repath || 0)-dt);
@@ -37,7 +45,7 @@ function followOwner(game,ally,dt,spacing=48) {
       target=ally.path?.[0];
     } else ally.path=[];
     if(target) {
-      const dx=target.x-ally.x,dy=target.y-ally.y,n=Math.hypot(dx,dy),step=Math.min(n,170*dt);
+      const dx=target.x-ally.x,dy=target.y-ally.y,n=Math.hypot(dx,dy),step=Math.min(n,(p.horse && p.mounted?245:170)*dt);
       if(n>0) {
         const x=ally.x+dx/n*step,y=ally.y+dy/n*step;
         if(!blocked(x,y) && game.clearShot(ally,{x,y})) {
@@ -74,4 +82,55 @@ export function updateHealer(game,dt,maxHealth) {
   ally.facing=p.x>=ally.x?1:-1;
   game.vfx.push({type:'heal',x:ally.x,y:ally.y,tx:p.x,ty:p.y,start:game.time,duration:.9});
   game.effects.push({x:p.x,y:p.y-38,text:`+${amount} HP`,color:'#a8ffbc',life:1});
+}
+
+export function updateSamuraiAlly(game, dt) {
+  const ally = game.samuraiAlly;
+  if (!game.p.samuraiAlly || !ally) return;
+  const distance = followOwner(game, ally, dt, 56);
+  if (ally.cooldown > 0 || distance > 340) return;
+  const target = game.enemies.filter(e => !e.dead && e.hp > 0 && Math.hypot(e.x - ally.x, e.y - ally.y) <= 200 && game.clearShot(ally, e))
+    .sort((a, b) => Math.hypot(a.x - ally.x, a.y - ally.y) - Math.hypot(b.x - ally.x, b.y - ally.y))[0];
+  if (!target) return;
+  ally.facing = target.x >= ally.x ? 1 : -1;
+  ally.cooldown = .55;
+  target.hp -= 28;
+  target.hit = .2;
+  game.vfx.push({ type: 'weapon', weapon: 'sword', x: ally.x, y: ally.y, tx: target.x, ty: target.y, facing: ally.facing, start: game.time, duration: .2, radius: 200 });
+  game.effects.push({ x: target.x, y: target.y - 30, text: '28', color: '#ffb8d2', life: .65 });
+  if (target.hp <= 0) game.rewardKill(target);
+}
+
+export function updateSpearAlly(game, dt) {
+  const ally = game.spearAlly;
+  if (!game.p.spearAlly || !ally) return;
+  const distance = followOwner(game, ally, dt, 52);
+  if (ally.cooldown > 0 || distance > 320) return;
+  const target = game.enemies.filter(e => !e.dead && e.hp > 0 && Math.hypot(e.x - ally.x, e.y - ally.y) <= 170 && game.clearShot(ally, e))
+    .sort((a, b) => Math.hypot(a.x - ally.x, a.y - ally.y) - Math.hypot(b.x - ally.x, b.y - ally.y))[0];
+  if (!target) return;
+  ally.facing = target.x >= ally.x ? 1 : -1;
+  ally.cooldown = .65;
+  target.hp -= 30;
+  target.hit = .2;
+  game.vfx.push({ type: 'weapon', weapon: 'spear', x: ally.x, y: ally.y, tx: target.x, ty: target.y, facing: ally.facing, start: game.time, duration: .22, radius: 170 });
+  game.effects.push({ x: target.x, y: target.y - 30, text: '30', color: '#8ad4ff', life: .65 });
+  if (target.hp <= 0) game.rewardKill(target);
+}
+
+export function updateDemonAlly(game, dt) {
+  const ally = game.demonAlly;
+  if (!game.p.demonAlly || !ally) return;
+  const distance = followOwner(game, ally, dt, 62);
+  if (ally.cooldown > 0 || distance > 340) return;
+  const target = game.enemies.filter(e => !e.dead && e.hp > 0 && Math.hypot(e.x - ally.x, e.y - ally.y) <= 250 && game.clearShot(ally, e))
+    .sort((a, b) => Math.hypot(a.x - ally.x, a.y - ally.y) - Math.hypot(b.x - ally.x, b.y - ally.y))[0];
+  if (!target) return;
+  ally.facing = target.x >= ally.x ? 1 : -1;
+  ally.cooldown = .6;
+  target.hp -= 38;
+  target.hit = .2;
+  game.vfx.push({ type: 'hellfire', x: ally.x, y: ally.y - 18, tx: target.x, ty: target.y - 16, start: game.time, duration: .25 });
+  game.effects.push({ x: target.x, y: target.y - 32, text: '38', color: '#ff7038', life: .7 });
+  if (target.hp <= 0) game.rewardKill(target);
 }

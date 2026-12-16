@@ -1,6 +1,12 @@
+import { HOME, homeBlocked, homePortal } from './home.js';
+import { GEAR, normalizeGear, gearDefense } from './equipment.js';
+import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js';
+import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
+import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { updateCompanion, updateHealer } from './companion.js';
-import { WORLD, NPCS, blocked, makeEnemies } from './world.js';
+import { ALLIES, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
+import { bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
+import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -17,17 +23,26 @@ export const SKILLS = Object.freeze({
   frost: { name: 'Băng liên', key: '4', icon: '❄', mp: 20, cooldown: 7, damage: 28, radius: 130, color: '#92efff', duration: 1.1 },
   thunder: { name: 'Thiên lôi', key: '5', icon: 'ϟ', mp: 24, cooldown: 8, damage: 58, radius: 80, color: '#c9a1ff', duration: .95 },
   nova: { name: 'Tinh tú bộc phá', key: '6', icon: '✺', mp: 40, cooldown: 16, damage: 76, radius: 180, color: '#ffb5ed', duration: 1.3 },
-  radiance: { name: 'Hào quang đỏ vàng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 52, radius: 10 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 1.6, weapon: 'hammerSickle' }
+  radiance: { name: 'Hào quang đỏ vàng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 52, radius: 10 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 1.6, weapon: 'hammerSickle' },
+  tramKich: { name: 'Trảm kích', key: '9', icon: '⚡', mp: 22, cooldown: 3, damage: 68, radius: 340, color: '#ff8cc8', duration: .45, weapon: 'sakuraKatana', selfCast: true },
+  hellSlash: { name: 'Hỏa Ngục Liên Trảm', key: '0', icon: '🔥', mp: 24, cooldown: 3.5, damage: 95, radius: 220, color: '#ff5a1f', duration: .75, weapon: 'infernoBlade', selfCast: true },
+  meteorRain: { name: 'Thiên Hỏa Giáng Thế', key: 'f', icon: '☄', mp: 35, cooldown: 6, damage: 145, radius: 260, color: '#ff9d2e', duration: 1.15, weapon: 'infernoBlade', selfCast: true },
+  infernoNova: { name: 'Địa Ngục Bộc Phát', key: 'g', icon: '💥', mp: 45, cooldown: 8, damage: 185, radius: 300, color: '#ff3b1f', duration: 1.25, weapon: 'infernoBlade', selfCast: true },
+  orbitSaw:{name:'Vòng cưa hộ thể',key:'8',icon:'⚙',mp:28,cooldown:14,damage:18,radius:85,color:'#cce7e3',duration:6,selfCast:true},
 });
 export const SAVE_KEY = 'aetheria-save-v1';
 export function freshPlayer() {
   return {
     name: 'Lữ khách',
+    scene:'world',
+    attributes:{attack:0,defense:0,mana:0,health:0},
+    statPoints:0,
     x: WORLD.spawn.x,
     y: WORLD.spawn.y,
+    map: 'world',
     level: 1,
     xp: 0,
-    gold: 0,
+    gold: 1000,
     hp: 120,
     mp: 60,
     potions: 5,
@@ -38,17 +53,27 @@ export function freshPlayer() {
     kills: 0,
     quest: 0,
     facing: 1,
-    weapon: 'sword',
+    weapon: 'unarmed',
+    gear:[],equippedGear:{armor:null,helmet:null,cape:null,boots:null},
     companion: false,
     healer: false,
+    samuraiAlly: false,
+    spearAlly: false,
+    demonAlly: false,
+    skillLevels: {},
+    pets: [],
+    pet: null,
+    horse: false,
+    mounted: false,
     weapons: ['sword']
   };
 }
 export function maxHp(p) {
-  return 100 + p.level * 20;
+  return 100 + p.level * 20 + attributeBonus(p,'health')*10 + (p.horse===true && p.mounted===true?80:0);
 }
+export function moveSpeed(p) { return p.horse===true && p.mounted===true?210:140; }
 export function maxMp(p) {
-  return 50 + p.level * 10;
+  return (50 + p.level * 10 + attributeBonus(p,'mana')*10) * (p.demonAlly ? 10 : 1);
 }
 export function nextXp(p) {
   return p.level * 100;
@@ -60,6 +85,7 @@ export function readSave(storage) {
     const p = freshPlayer();
     for (const k of ['level', 'xp', 'gold', 'potions', 'mpPotions', 'kills', 'quest']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
     p.level = Math.min(99, Math.max(1, p.level));
+    Object.assign(p,normalizeAttributes({...s.player,level:p.level}));
     p.quest = Math.min(3, p.quest);
     p.armor = Math.min(3, Math.max(0, Math.floor(Number(s.player.armor)) || 0));
     p.gift = s.player.gift === true;
@@ -67,9 +93,20 @@ export function readSave(storage) {
     if (d && Number.isFinite(d.day) && Number.isFinite(d.streak)) p.daily = { day: Math.max(0, Math.floor(d.day)), streak: Math.min(7, Math.max(0, Math.floor(d.streak))) };
     p.companion = s.player.companion === true;
     p.healer = s.player.healer === true;
-    Object.assign(p, normalizeEquipment(s.player));
+    p.samuraiAlly = s.player.samuraiAlly === true;
+    p.spearAlly = s.player.spearAlly === true;
+    p.demonAlly = s.player.demonAlly === true;
+    const sl = s.player.skillLevels;
+    if (sl && typeof sl === 'object' && !Array.isArray(sl)) {
+      for (const k of Object.keys(SKILLS)) if (Number.isFinite(sl[k])) p.skillLevels[k] = Math.min(20, Math.max(0, Math.floor(sl[k])));
+    }
+    p.horse = s.player.horse === true;
+    p.mounted = p.horse && s.player.mounted === true;
+    Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player),normalizeGear(s.player));
+    p.scene=s.player.scene==='home'?'home':'world';
+    if(p.scene==='home') Object.assign(p,HOME.spawn);
     p.name = String(s.player.name || p.name).slice(0, 20);
-    if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
+    if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !(p.scene==='home'?homeBlocked(s.player.x,s.player.y):blocked(s.player.x,s.player.y))) {
       p.x = s.player.x;
       p.y = s.player.y;
     }
@@ -83,12 +120,14 @@ export function readSave(storage) {
 export class Game {
   constructor(player = freshPlayer(), events = () => {}) {
     this.p = player;
+    Object.assign(player,normalizeAttributes(player),normalizeGear(player));
     this.events = events;
     this.enemies = makeEnemies();
     this.effects = [];
     this.vfx = [];
     this.keys = new Set();
     this.target = null;
+    this.combatTargetId = null;
     this.cool = {
       attack: 0,
       whirl: 0,
@@ -100,15 +139,32 @@ export class Game {
     this.time = 0;
     this.worldStarted = performance.now();
     this.worldTime = 0;
+    this.orbitSaws=null;
     this.attackAnim = 0;
     this.invulnerable = 0;
     this.walking = false;
     this.paused = false;
     this.weaponCombo = 0;
     this.devCheats = false;
+    Object.assign(this.p,normalizePets(this.p));
+    this.petCooldown=0;
+    this.petFollower=this.p.pet?{kind:this.p.pet,x:player.x,y:player.y,facing:player.facing || 1,cooldown:0}:null;
     this.guards = makeGuards();
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.samuraiAlly = player.samuraiAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.spearAlly = player.spearAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.demonAlly = player.demonAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+  }
+  allocateStat(key) {
+    if(!Object.hasOwn(ATTRIBUTES,key) || this.p.statPoints<1) return false;
+    this.p.attributes[key]++;this.p.statPoints--;
+    return true;
+  }
+  dismissCompanions() {
+    for (const [, key] of ALLIES) { this.p[key] = false; this[key] = null; }
+    this.p.mp=Math.min(maxMp(this.p),this.p.mp);
+    if(this.companions) this.companions=this.companions.filter(ally=>!ally.own);
   }
   setDevCheats(enabled) {
     this.devCheats=enabled===true;
@@ -141,9 +197,10 @@ export class Game {
     while (p.xp >= nextXp(p)) {
       p.xp -= nextXp(p);
       p.level++;
+      p.statPoints+=10;
       p.hp = maxHp(p);
       p.mp = maxMp(p);
-      this.emit('toast', `Lên cấp ${p.level}! Sinh lực và năng lượng đã hồi phục.`);
+      this.emit('toast', `Lên cấp ${p.level}! +10 điểm chỉ số! Sinh lực và năng lượng đã hồi phục.`);
       this.effects.push({
         x: p.x,
         y: p.y - 35,
@@ -153,9 +210,27 @@ export class Game {
       });
     }
   }
-  action(type) {
+  combatTarget() {
+    if(this.p.scene==='home') return null;
+    return this.enemies.find(e=>e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
+  }
+  selectTarget(id) {
+    if(id===null) {this.combatTargetId=null;return true;}
+    const enemy=this.enemies.find(e=>e.id===id && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600);
+    if(!enemy) return false;
+    this.combatTargetId=id;return true;
+  }
+  cycleTarget() {
+    const enemies=this.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=400)
+      .sort((a,b)=>Math.hypot(a.x-this.p.x,a.y-this.p.y)-Math.hypot(b.x-this.p.x,b.y-this.p.y));
+    if(!enemies.length) {this.combatTargetId=null;return;}
+    const index=enemies.findIndex(e=>e.id===this.combatTargetId);
+    this.selectTarget(enemies[(index+1)%enemies.length].id);
+  }
+  action(type, options={}) {
     if (this.paused) return;
     const p = this.p;
+    if(p.scene==='home' && !['potion','mana'].includes(type)) return;
     if (type === 'potion') {
       if (this.cool.potion > 0) return;
       if (p.potions <= 0) return this.emit('toast', 'Hết bình máu. Hãy ghé nhà buôn Orin.');
@@ -177,18 +252,19 @@ export class Game {
       return;
     }
     if (type === 'dash') {
-      if (this.cool.dash > 0) return;
+      if (!p.demonAlly && this.cool.dash > 0) return;
       if (!this.devCheats && p.mp < 10) return this.emit('toast', 'Cần 10 năng lượng để lướt.');
       if(!this.devCheats) p.mp -= 10;
-      this.cool.dash = 3;
+      if (!p.demonAlly) this.cool.dash = 3;
       let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
         dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
+      if (!dx && !dy && this.analog) { dx = this.analog.x; dy = this.analog.y; }
       if (!dx && !dy) dx = p.facing;
       const n = Math.hypot(dx, dy);
       for (let i = 0; i < 20; i++) {
         const x = p.x + dx / n * 6,
           y = p.y + dy / n * 6;
-        if (!blocked(x, y)) {
+        if (!this.isBlocked(x, y)) {
           p.x = x;
           p.y = y;
         }
@@ -205,9 +281,26 @@ export class Game {
     const weapon=equippedWeapon(p);
     const skill = Object.hasOwn(SKILLS, type) ? SKILLS[type] : null;
     if (type !== 'attack' && !skill) return;
-    if (skill?.weapon && weaponId(p)!==skill.weapon) return this.emit('toast', 'Trang bị cặp búa liềm để dùng Hào quang đỏ vàng.');
-    if (this.cool[type] > 0) return;
+    if (skill?.weapon && weaponId(p)!==skill.weapon) return this.emit('toast', `Trang bị ${WEAPONS[skill.weapon].name} để dùng ${skill.name}.`);
+    if (!p.demonAlly && this.cool[type] > 0) return;
     if (skill && !this.devCheats && p.mp < skill.mp) return this.emit('toast', `Cần ${skill.mp} MP để dùng ${skill.name}.`);
+    let locked=null;
+    if (type==='attack' && (!Object.hasOwn(options,'targetId') || options.targetId==null)) {
+      const near = this.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-p.x,e.y-p.y)<=Math.max(weapon.range, 200))
+        .sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];
+      if (near) { this.combatTargetId=near.id; if(near.x!==p.x) p.facing=near.x>p.x?1:-1; }
+    }
+    // Explicit target requests are checked against server-owned enemies. Legacy
+    // clients without this field keep their existing untargeted casts.
+    if(Object.hasOwn(options,'targetId') && options.targetId!=null && (skill || type==='attack') && !skill?.selfCast) {
+      locked=this.enemies.find(e=>e.id===options.targetId && !e.dead && e.hp>0);
+      if(!locked) return this.emit('toast','Chọn mục tiêu sống bằng chuột hoặc Tab trước khi dùng kỹ năng.');
+      const range=skill?(type==='flame'?230:type==='thunder'?240:skill.radius):weapon.range;
+      if(Math.hypot(locked.x-p.x,locked.y-p.y)>range) return this.emit('toast','Mục tiêu ngoài tầm. Hãy đến gần hơn.');
+      if((['flame','thunder'].includes(type) || (!skill && ['ranged','shotgun'].includes(weapon.style))) && !this.clearShot(p,locked)) return this.emit('toast','Mục tiêu bị vật cản che khuất.');
+      this.combatTargetId=locked.id;
+      if(locked.x!==p.x) p.facing=locked.x>p.x?1:-1;
+    }
     const center = { x: p.x, y: p.y };
     if (type === 'flame') center.x += p.facing * 90;
     if (type === 'thunder') {
@@ -216,10 +309,17 @@ export class Game {
       center.x = target ? target.x : p.x + p.facing * 140;
       center.y = target ? target.y : p.y;
     }
+    if(locked && ['flame','thunder'].includes(type)) {center.x=locked.x;center.y=locked.y;}
+    const aim=locked?Math.atan2(locked.y-p.y,locked.x-p.x):p.facing>0?0:Math.PI;
+    const skillLv = skill ? (p.skillLevels?.[type] || 0) : 0;
     if (skill) {
       if(!this.devCheats) p.mp -= skill.mp;
-      this.cool[type] = skill.cooldown;
-      this.vfx.push({ type, x: center.x, y: center.y, facing: p.facing,
+      if(!p.demonAlly) this.cool[type]=skill.cooldown;
+      if(type==='orbitSaw') {
+        this.orbitSaws={x:p.x,y:p.y,elapsed:0,damage:skill.damage+p.level*2+skillLv*12+weapon.skillBonus+attributeBonus(p,'attack'),hits:new Map()};
+        this.emit('sound','attack');return;
+      }
+      this.vfx.push({ type, x: center.x, y: center.y, facing: p.facing, aim,
         radius: skill.radius, start: this.time, duration: skill.duration });
     } else {
       this.cool.attack = weapon.cooldown;
@@ -229,21 +329,33 @@ export class Game {
     this.whirling = type === 'whirl';
     this.emit('sound', 'attack');
     let candidates=this.enemies.filter(e=>!e.dead && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
+    if (type==='tramKich') {
+      const ca=Math.cos(aim), sa=Math.sin(aim);
+      candidates=candidates.filter(e=>{
+        const dx=e.x-p.x, dy=e.y-p.y, proj=dx*ca+dy*sa, perp=Math.abs(-dx*sa+dy*ca);
+        return proj>=-16 && proj<=skill.radius && perp<=48;
+      });
+    }
     candidates.sort((a,b)=>Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y));
+    if(locked && !skill) candidates.sort((a,b)=>(a.id===locked.id?-1:b.id===locked.id?1:0));
     if(!skill) {
+      if(weapon.style==='shotgun') candidates=candidates.filter(e=>{
+        const a=Math.atan2(e.y-p.y,e.x-p.x)-aim;
+        return Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<=weapon.spread && this.clearShot(p,e);
+      });
       if(weapon.style==='ranged') candidates=candidates.filter(e=>this.clearShot(p,e));
       if(weapon.style==='pierce') candidates=candidates.filter(e=>(e.x-p.x)*p.facing>=0 && Math.abs(e.y-p.y)<=23);
       candidates=candidates.slice(0,weapon.targets);
       const target=candidates[0];
       this.vfx.push({type:'weapon',weapon:weaponId(p),x:p.x,y:p.y,facing:p.facing,
-        tx:target?target.x:p.x+p.facing*weapon.range,ty:target?target.y:p.y,
+        tx:target?target.x:p.x+p.facing*weapon.range,ty:target?target.y:p.y,aim:weapon.style==='shotgun'?aim:undefined,
         start:this.time,duration:Math.min(.4,weapon.cooldown),radius:weapon.range});
     }
     let hits = 0;
     for (const e of candidates) {
       hits++;
       const critical=!skill && weapon.kind==='dagger' && this.weaponCombo%3===0;
-      const damage=skill ? skill.damage+p.level*4+weapon.skillBonus : attackDamage(p)*(critical?2:1);
+      const damage=skill ? skill.damage+p.level*4+skillLv*12+weapon.skillBonus+attributeBonus(p,'attack') : Math.max(1,Math.round(attackDamage(p)*(critical?2:1)*(weapon.style==='shotgun'?1-.5*Math.hypot(e.x-p.x,e.y-p.y)/weapon.range:1)));
       const actualDamage=Math.min(Math.max(0,e.hp),damage);
       e.hp -= damage;
       e.hit = .2;
@@ -264,13 +376,15 @@ export class Game {
   rewardKill(e) {
     if(e.dead) return;
     const p=this.p;
-    e.dead = e.boss ? 180 : e.raider ? 45 : 12;
-    const gold = e.boss ? 500 : e.type === 'slime' ? 8 : 18;
+    e.dead = e.type === 'samurai' ? 240 : e.boss ? 180 : e.raider ? 45 : 12;
+    const gold = e.type === 'samurai' ? 1200 : e.boss ? 500 : e.type === 'oni' ? 35 : e.type === 'kitsune' ? 28 : e.type === 'slime' ? 8 : 18;
+    const xp = e.type === 'samurai' ? 3000 : e.boss ? 1200 : e.type === 'oni' ? 90 : e.type === 'kitsune' ? 70 : e.type === 'slime' ? 24 : 45;
     p.gold += gold;
-    this.gainXp(e.boss ? 1200 : e.type === 'slime' ? 24 : 45);
+    this.gainXp(xp);
     if (e.type === 'slime' && p.quest === 1) p.kills++;
-    if (e.boss) this.emit('toast', `Bạn đã hạ ${e.name}! +${gold} vàng · +1200 EXP`);
-    else this.emit('log', `Hạ ${e.type === 'slime' ? 'Slime xanh' : 'Sói rừng'} · +${gold} vàng`);
+    const label = e.type === 'oni' ? 'Quỷ Oni' : e.type === 'kitsune' ? 'Hồ ly' : e.type === 'slime' ? 'Slime xanh' : 'Sói rừng';
+    if (e.boss) this.emit('toast', `Bạn đã hạ ${e.name}! +${gold} vàng · +${xp} EXP`);
+    else this.emit('log', `Hạ ${label} · +${gold} vàng`);
     if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
   }
   hireCompanion() {
@@ -283,6 +397,40 @@ export class Game {
     this.emit('toast','Đã thuê Bình! Đồng đội sẽ đi theo và tự bắn quái.');
     return true;
   }
+  buyPet(id) {
+    if(typeof id!=='string' || !Object.hasOwn(PETS,id)) return false;
+    const npc=NPCS.find(n=>n.id==='petkeeper');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gặp An ở góc đông nam làng để mua thú cưng.');return false;}
+    if(this.p.pets.includes(id)) {this.emit('toast','Bạn đã sở hữu thú cưng này.');return false;}
+    if(!this.spendGold(PETS[id].price)) {this.emit('toast',`Cần ${PETS[id].price} vàng.`);return false;}
+    this.p.pets.push(id);this.emit('toast',`Đã mua ${PETS[id].name}! Mở túi đồ B để trang bị.`);return true;
+  }
+  equipPet(id) {
+    if(id!==null && (typeof id!=='string' || !this.p.pets.includes(id) || !Object.hasOwn(PETS,id))) return false;
+    if(this.p.pet===id) return true;
+    this.p.pet=id;
+    this.petFollower=id?{kind:id,x:this.p.x,y:this.p.y,facing:this.p.facing,cooldown:0}:null;
+    this.petCooldown=Math.max(this.petCooldown,4);
+    this.emit('toast',id?`${PETS[id].name} đang đồng hành.`:'Đã cất thú cưng vào kho.');return true;
+  }
+  rentHorse() {
+    const npc=NPCS.find(n=>n.id==='stable');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần người giữ ngựa để thuê.');return false;}
+    if(this.p.horse) {this.emit('toast','Bạn đã thuê ngựa. Nhấn H để lên/xuống ngựa.');return false;}
+    if(!this.spendGold(200)) {this.emit('toast','Cần 200 vàng để thuê ngựa.');return false;}
+    this.p.horse=true;this.toggleMount();
+    this.emit('toast','Đã thuê ngựa! Khi cưỡi: +80 máu tối đa, +50% tốc độ. H để lên/xuống.');
+    return true;
+  }
+  toggleMount() {
+    if(!this.p.horse) {this.emit('toast','Hãy thuê ngựa tại chuồng ngựa phía tây làng.');return false;}
+    const fraction=Math.max(0,Math.min(1,this.p.hp/maxHp(this.p)));
+    this.p.mounted=!this.p.mounted;
+    // Preserve health percentage so repeated mounting cannot heal the player.
+    this.p.hp=fraction*maxHp(this.p);
+    this.emit('toast',this.p.mounted?'Đã lên ngựa.':'Đã xuống ngựa.');
+    return true;
+  }
   hireHealer() {
     const npc=NPCS.find(n=>n.id==='healer');
     if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần Linh để thuê người hồi máu.');return false;}
@@ -293,10 +441,38 @@ export class Game {
     this.emit('toast','Đã thuê Linh! Cô ấy sẽ đi theo và tự hồi máu cho bạn.');
     return true;
   }
+  hireSamurai() {
+    const npc=NPCS.find(n=>n.id==='sakura_samurai');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần Ayaka để nhận đồng hành.');return false;}
+    if(this.p.samuraiAlly) {this.emit('toast','Ayaka đã là đồng đội của bạn.');return false;}
+    this.p.samuraiAlly=true;
+    this.samuraiAlly={x:npc.x,y:npc.y,facing:1,cooldown:0};
+    this.emit('toast','Ayaka đã đồng hành cùng bạn! Cô ấy sẽ theo sau và chém quái.');
+    return true;
+  }
+  toggleSpearAlly(follow = !this.p.spearAlly) {
+    const npc = NPCS.find(n => n.id === 'pham_duc');
+    if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 80) { this.emit('toast', 'Đến gần Phạm Đức để tương tác.'); return false; }
+    this.p.spearAlly = !!follow;
+    this.spearAlly = this.p.spearAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
+    this.emit('toast', this.p.spearAlly ? 'Phạm Đức đã đồng hành cùng bạn!' : 'Phạm Đức đã ở lại làng luyện tập.');
+    return true;
+  }
   nearNpc(id, label) {
     if (this.nearestNPC()?.id === id) return true;
     this.emit('toast', `Đến gần ${label} trước.`);
     return false;
+  }
+  buyGear(id) {
+    if(!Object.hasOwn(GEAR,id) || !this.nearNpc('smith','Gorn')) return false;
+    if(this.p.gear.includes(id)) {this.emit('toast','Bạn đã sở hữu món này.');return false;}
+    if(!this.spendGold(GEAR[id].price)) {this.emit('toast',`Cần ${GEAR[id].price} vàng.`);return false;}
+    this.p.gear.push(id);this.emit('toast',`Đã mua ${GEAR[id].name}. Trang bị trong kho đồ.`);return true;
+  }
+  equipGear(id,slot) {
+    if(id===null) {if(!Object.hasOwn(this.p.equippedGear,slot)) return false;this.p.equippedGear[slot]=null;}
+    else {if(!Object.hasOwn(GEAR,id) || !this.p.gear.includes(id)) return false;slot=GEAR[id].slot;this.p.equippedGear[slot]=id;}
+    this.p.armor=GEAR[this.p.equippedGear.armor]?.tier || 0;return true;
   }
   buyItem(id) {
     if (typeof id !== 'string' || !Object.hasOwn(SHOP, id)) return false;
@@ -310,7 +486,7 @@ export class Game {
     if (id === 'potion5') p.potions += 5;
     else if (id === 'mana') p.mpPotions++;
     else if (id === 'mana5') p.mpPotions += 5;
-    else p.armor = item.armor;
+    else {p.armor=item.armor;const id=['leather','chain','plate'][item.armor-1];if(!p.gear.includes(id))p.gear.push(id);p.equippedGear.armor=id;}
     this.emit('toast', `Đã mua ${item.name}.`);
     return true;
   }
@@ -338,8 +514,52 @@ export class Game {
     this.emit('toast', `Thưởng ngày ${streak}/7: +${gold} vàng, +${potions} bình máu${mana ? `, +${mana} bình mana` : ''}.`);
     return true;
   }
+  skillPoints() {
+    const spent = Object.values(this.p.skillLevels || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+    return Math.max(0, (this.p.level - 1) * 2 - spent);
+  }
+  upgradeSkill(id) {
+    if (typeof id !== 'string' || !Object.hasOwn(SKILLS, id)) return false;
+    if (this.skillPoints() <= 0) { this.emit('toast', 'Không đủ điểm nâng cấp kỹ năng.'); return false; }
+    this.p.skillLevels = { ...(this.p.skillLevels || {}) };
+    this.p.skillLevels[id] = (this.p.skillLevels[id] || 0) + 1;
+    this.emit('toast', `Đã nâng cấp ${SKILLS[id].name} lên cấp ${this.p.skillLevels[id]} (+12 sát thương)!`);
+    return true;
+  }
+  claimShrineSword() {
+    if (!this.nearNpc('sakura_shrine', 'Đền Anh Đào')) return false;
+    const owned = ownedWeapons(this.p);
+    if (owned.includes('sakuraKatana')) { this.emit('toast', 'Bạn đã nhận Anh Đào Thần Kiếm rồi.'); return false; }
+    this.p.weapons = [...owned, 'sakuraKatana'];
+    this.p.weapon = 'sakuraKatana';
+    this.emit('toast', 'Đã nhận và trang bị Anh Đào Thần Kiếm! Mở khóa kỹ năng 9 — Trảm kích.');
+    return true;
+  }
+  claimDemonSword() {
+    if (!this.nearNpc('demon_queen', 'Kassy')) return false;
+    const owned = ownedWeapons(this.p);
+    if (owned.includes('infernoBlade')) { this.emit('toast', 'Bạn đã nhận Rìu Hai Đầu Hỏa Ngục rồi.'); return false; }
+    this.p.weapons = [...owned, 'infernoBlade'];
+    this.p.weapon = 'infernoBlade';
+    this.emit('toast', 'Kassy trao tặng Rìu Hai Đầu Hỏa Ngục! Mở khóa 3 skill: phím 0, F & G.');
+    return true;
+  }
+  toggleDemonAlly(follow = !this.p.demonAlly) {
+    const npc = NPCS.find(n => n.id === 'demon_queen');
+    if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 85) { this.emit('toast', 'Đến gần Kassy để tương tác.'); return false; }
+    this.p.demonAlly = !!follow;
+    this.demonAlly = this.p.demonAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
+    if (this.p.demonAlly) {
+      this.p.mp = Math.min(maxMp(this.p), Math.max(this.p.mp * 10, maxMp(this.p)));
+      for (const k of Object.keys(this.cool)) if (k !== 'attack') this.cool[k] = 0;
+    } else {
+      this.p.mp = Math.min(maxMp(this.p), this.p.mp);
+    }
+    this.emit('toast', this.p.demonAlly ? 'Kassy đã đồng hành! MP tối đa ×10 và kỹ năng không cần hồi chiêu.' : 'Kassy đã quay về điện Hỏa Ngục.');
+    return true;
+  }
   buyWeapon(id) {
-    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id)) return false;
+    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id) || WEAPONS[id].price<=0) return false;
     if (this.nearestNPC()?.id!=='merchant') {this.emit('toast','Đến gần Orin để mua vũ khí.');return false;}
     const owned=ownedWeapons(this.p), weapon=WEAPONS[id];
     if (owned.includes(id)) {this.emit('toast','Bạn đã sở hữu vũ khí này.');return false;}
@@ -351,7 +571,7 @@ export class Game {
     return true;
   }
   equipWeapon(id) {
-    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id) || !ownedWeapons(this.p).includes(id)) return false;
+    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id) || (id!=='unarmed' && !ownedWeapons(this.p).includes(id))) return false;
     if (this.cool.attack>0 || this.attackAnim>0) {this.emit('toast','Chờ kết thúc đòn đánh trước khi đổi vũ khí.');return false;}
     const owned=ownedWeapons(this.p);
     this.p.weapon=id;
@@ -363,11 +583,41 @@ export class Game {
   clearShot(from, to) {
     const distance=Math.hypot(to.x-from.x,to.y-from.y);
     for(let step=8;step<distance;step+=6) {
-      if(blocked(from.x+(to.x-from.x)*step/distance,from.y+(to.y-from.y)*step/distance)) return false;
+      if(this.isBlocked(from.x+(to.x-from.x)*step/distance,from.y+(to.y-from.y)*step/distance)) return false;
     }
     return true;
   }
+  isBlocked(x,y) {return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
+  pvpStrike(type, opponentGame) {
+    if (this.p.scene !== 'arena' || opponentGame?.p.scene !== 'arena') return false;
+    const p = this.p, op = opponentGame.p;
+    const skill = Object.hasOwn(SKILLS, type) ? SKILLS[type] : null;
+    if (type !== 'attack' && !skill) return false;
+    const weapon = equippedWeapon(p);
+    const range = skill ? skill.radius : weapon.range;
+    const cx = type === 'flame' ? p.x + p.facing * 90 : p.x;
+    const dist = Math.hypot(op.x - cx, op.y - p.y);
+    if (dist > range + 16) return false;
+    const raw = skill ? skill.damage + p.level * 4 + weapon.skillBonus + attributeBonus(p, 'attack') : attackDamage(p);
+    const dmg = Math.max(2, Math.round(raw - (op.armor || 0) * 2 - attributeBonus(op, 'defense')));
+    op.hp = Math.max(0, op.hp - dmg);
+    const fx = { x: op.x, y: op.y - 32, text: `−${dmg}`, color: skill ? skill.color : '#ff9a85', life: .85 };
+    this.effects.push(fx);
+    opponentGame.effects.push({ ...fx });
+    return true;
+  }
+  changeHome(enter) {
+    if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?'home-entry':'home-exit')) return false;
+    if(enter && this.p.mounted) this.toggleMount();
+    this.p.scene=enter?'home':'world';Object.assign(this.p,enter?HOME.spawn:HOME.outside);
+    this.keys.clear();this.analog=null;this.target=null;this.combatTargetId=null;
+    this.orbitSaws=null;this.vfx=[];this.effects=[];this.attackAnim=0;
+    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
+    this.emit('toast',enter?'Chào mừng về nhà!':'Bạn đã trở lại làng Ánh Dương.');return true;
+  }
   nearestNPC() {
+    const portal=homePortal(this.p);if(portal) return portal;
+    if(this.p.scene==='home') return null;
     let best = null, bestD = 80;
     for (const n of NPCS) {
       const d = Math.hypot(n.x - this.p.x, n.y - this.p.y);
@@ -398,12 +648,14 @@ export class Game {
     this.time += dt;
     this.vfx = this.vfx.filter(v => this.time - v.start < v.duration);
     const p = this.p;
+    if(!this.combatTarget()) this.combatTargetId=null;
     for (const k of Object.keys(this.cool)) this.cool[k] = Math.max(0, this.cool[k] - dt);
     this.attackAnim = Math.max(0, this.attackAnim - dt);
     this.invulnerable = Math.max(0, this.invulnerable - dt);
-    p.mp = Math.min(maxMp(p), p.mp + dt * 2.5);
+    if (p.mp < maxMp(p)) p.mp = Math.min(maxMp(p), p.mp + dt * 2.5);
     let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
       dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
+    if (!dx && !dy && this.analog) { dx = this.analog.x; dy = this.analog.y; }
     if (dx || dy) this.target = null;else if (this.target) {
       dx = this.target.x - p.x;
       dy = this.target.y - p.y;
@@ -415,15 +667,21 @@ export class Game {
     this.walking = !!(dx || dy);
     if (this.walking) {
       const n = Math.hypot(dx, dy),
-        step = 140 * dt;
+        step = moveSpeed(p) * dt * (this.analog && !this.keys.size && !this.target ? Math.min(1, n) : 1);
       if (dx) p.facing = dx > 0 ? 1 : -1;
       const x = p.x + dx / n * step,
         y = p.y + dy / n * step;
-      if (!blocked(x, p.y)) p.x = x;
-      if (!blocked(p.x, y)) p.y = y;
+      if (!this.isBlocked(x, p.y)) p.x = x;
+      if (!this.isBlocked(p.x, y)) p.y = y;
     }
+    if(p.scene==='home') {this.effects=[];return;}
+    updateSawOrbit(this,dt);
     updateCompanion(this,dt);
     updateHealer(this,dt,maxHp(p));
+    updateSamuraiAlly(this,dt);
+    updateSpearAlly(this,dt);
+    updateDemonAlly(this,dt);
+    updatePet(this,dt,maxHp(p),maxMp(p));
     if (simulateEnemies) {
       this.updateCombatAI(dt);
       updateGuards(this.guards, this.enemies, dt);
@@ -434,51 +692,23 @@ export class Game {
     }
     this.effects = this.effects.filter(f => f.life > 0);
   }
-  // The dragon only fights inside its cave, telegraphs a fire cone, then resets when nobody is near.
-  bossPlan(e, dt, p, distance) {
-    e.breathCd = Math.max(0, (e.breathCd || 0) - dt);
-    e.fire = Math.max(0, (e.fire || 0) - dt);
-    const engaged = p.y > 1200 && distance < 520 && p.hp > 0;
-    if (!engaged) {
-      e.breathWind = 0;
-      e.hp = Math.min(e.maxHp, e.hp + 40 * dt);
-      return { tx: e.homeX, ty: e.homeY };
-    }
-    if (e.breathWind > 0) {
-      e.breathWind -= dt;
-      if (e.breathWind <= 0) {
-        e.fire = .7;
-        const dx = p.x - e.x, dy = p.y - (e.y - 40);
-        const diff = Math.abs(Math.atan2(dy, dx) - e.aim);
-        if (Math.hypot(dx, dy) <= 340 && Math.min(diff, Math.PI * 2 - diff) < .32 && this.invulnerable <= 0) {
-          const damage = Math.max(1, 38 - (p.armor || 0) * 2);
-          p.hp -= damage;
-          this.invulnerable = .45;
-          this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#ffb36b', life: .9 });
-          if (p.hp <= 0) this.defeatPlayer();
-        }
-      }
-      return { tx: e.x, ty: e.y };
-    }
-    e.face = p.x >= e.x ? 1 : -1;
-    if (e.breathCd <= 0 && distance < 340) {
-      e.breathWind = 1.1;
-      e.breathCd = 6.5;
-      e.aim = Math.atan2(p.y - (e.y - 40), p.x - e.x);
-      return { tx: e.x, ty: e.y };
-    }
-    return distance > 60 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
-  }
+  bossPlan(e, dt, p, distance) { return bossPlan(this, e, dt, p, distance); }
+  ogrePlan(e, dt, p, distance) { return ogrePlan(this, e, dt, p, distance); }
+  samuraiPlan(e, dt, p, distance) { return samuraiPlan(this, e, dt, p, distance); }
+  ogreImpact(e) { applyOgreImpact(this, e); }
   defeatPlayer() {
+    this.dismissCompanions();
     const p = this.p;
     p.hp = maxHp(p);
     p.x = WORLD.spawn.x;
     p.y = WORLD.spawn.y;
     p.gold = Math.max(0, p.gold - 10);
     this.target = null;
+    this.orbitSaws=null;
     this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
   }
   updateCombatAI(dt, enemies = this.enemies) {
+    if(this.p.scene==='home') return;
     const p = this.p;
     for (const e of enemies) {
       e.hit = Math.max(0, e.hit - dt);
@@ -490,6 +720,7 @@ export class Game {
           e.dead = 0;
           e.hp = e.maxHp;
           e.guardKill = false;
+          e.slamWind=0;e.slamBurst=0;e.slamPulse=false;e.slamCd=3;
           e.breathWind = 0;
           e.fire = 0;
           e.breathCd = 4;
@@ -513,10 +744,10 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({ tx, ty } = this.bossPlan(e, dt, p, distance));
+      if (e.boss) ({tx,ty}=e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
-        const speed = (e.type === 'dragon' ? 52 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
+        const speed = (e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
         const nx = e.x + (tx - e.x) / d * dt * speed,
           ny = e.y + (ty - e.y) / d * dt * speed;
         if (!blocked(nx, ny)) {
@@ -525,8 +756,9 @@ export class Game {
         }
       }
       e.attackTimer -= dt;
+      if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type === 'dragon' ? 30 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2);
+        const damage = Math.max(1, (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8) - gearDefense(p) - attributeBonus(p,'defense'));
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;
@@ -537,14 +769,7 @@ export class Game {
           color: '#ff9a85',
           life: .8
         });
-        if (p.hp <= 0) {
-          p.hp = maxHp(p);
-          p.x = WORLD.spawn.x;
-          p.y = WORLD.spawn.y;
-          p.gold = Math.max(0, p.gold - 10);
-          this.target = null;
-          this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
-        }
+        if (p.hp <= 0) this.defeatPlayer();
       }
     }
   }

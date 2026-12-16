@@ -10,8 +10,8 @@ function arena(id,points) {
   return g;
 }
 function recover(g) {g.cool.attack=0;g.attackAnim=0;}
-test('all nine weapon classes have finite distinct combat properties',()=>{
-  assert.equal(new Set(Object.values(WEAPONS).map(w=>w.kind)).size,9);
+test('weapon classes and unarmed combat have finite distinct combat properties',()=>{
+  assert.equal(new Set(Object.values(WEAPONS).map(w=>w.kind)).size,11);
   for(const [id,w] of Object.entries(WEAPONS)) {
     const g=arena(id,[[10,0]]);g.action('attack');
     assert.ok(g.enemies[0].hp<2000,id);
@@ -28,7 +28,7 @@ test('buying requires Orin and enough gold, duplicate/unknown purchases never sp
   g.p.gold=500;
   assert.equal(g.buyWeapon('bow'),true);
   assert.equal(g.p.gold,500-WEAPONS.bow.price);
-  assert.equal(g.p.weapon,'sword','purchase does not equip automatically');
+  assert.equal(g.p.weapon,'unarmed','purchase does not equip automatically');
   assert.equal(g.buyWeapon('bow'),false);
   assert.equal(g.buyWeapon('__proto__'),false);
   assert.equal(g.p.gold,500-WEAPONS.bow.price);
@@ -51,7 +51,7 @@ test('old numeric saves migrate; new equipment and ownership survive roundtrip',
   const old=read({weapon:1});assert.equal(old.weapon,'ironSword');assert.ok(old.weapons.includes('ironSword'));
   const fresh=read({weapon:0});assert.equal(fresh.weapon,'sword');
   const g=arena('ak',[]),storage={value:null,getItem(){return this.value;},setItem(k,v){assert.equal(k,SAVE_KEY);this.value=v;}};
-  g.save(storage);assert.equal(readSave(storage).weapon,'ak');assert.deepEqual(readSave(storage).weapons,Object.keys(WEAPONS));
+  g.save(storage);assert.equal(readSave(storage).weapon,'ak');assert.deepEqual([...readSave(storage).weapons].sort(),Object.keys(WEAPONS).sort());
   const unsafe=read({weapon:'ak',weapons:['__proto__','unknown','sword','sword']});
   assert.equal(unsafe.weapon,'sword');assert.deepEqual(unsafe.weapons,['sword']);
   const pair=read({weapon:['axe','ak'],weapons:['axe','ak']});assert.equal(pair.weapon,'sword');

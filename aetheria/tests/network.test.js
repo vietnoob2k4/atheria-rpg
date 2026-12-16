@@ -12,7 +12,7 @@ test('a detected backend stays authoritative when join fails',async()=>{
   let retry=false;network.reconnect=()=>{retry=true;};
   await network.connect();
   assert.equal(network.managed,true);assert.equal(network.online,false);assert.equal(retry,true);
-  assert.equal(game.p.gold,0);
+  assert.equal(game.p.gold,1000);
 });
 test('an expired cloud account cannot silently reconnect as a guest',async()=>{
   const game=new Game(),network=new Network(game,()=>{});
@@ -50,4 +50,18 @@ test('intentional logout clears cloud identity before joining as guest',async()=
   assert.equal(joined,true);
   assert.equal(network.online,true);
   assert.equal(network.changingIdentity,false);
+});
+
+test('damage protection indicator follows the authoritative snapshot and clears',()=>{
+ const game=new Game(),network=new Network(game,()=>{});
+ network.apply(state(game,{invulnerable:.45}));assert.equal(game.invulnerable,.45);
+ network.apply(state(game,{invulnerable:0}));assert.equal(game.invulnerable,0);
+ network.apply(state(game,{invulnerable:NaN}));assert.equal(game.invulnerable,0);
+});
+
+test('online input discards stale click destination when movement keys are held',()=>{
+ const game=new Game(),network=new Network(game,()=>{}),sent=[];
+ network.online=true;network.lastMessage=performance.now();network.socket={readyState:WebSocket.OPEN,bufferedAmount:0,send:data=>sent.push(JSON.parse(data))};
+ game.target={x:450,y:530};game.keys.add('d');network.tick();assert.equal(game.target,null);assert.equal(sent[0].target,null);assert.equal(sent[0].cancel,true);
+ game.keys.clear();network.tick();assert.equal(sent[1].target,null);assert.deepEqual(sent[1].keys,[]);
 });

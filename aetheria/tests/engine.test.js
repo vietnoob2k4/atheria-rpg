@@ -6,17 +6,17 @@ test('quest can only award once after five kills', () => {
   const g = new Game();
   g.acceptQuest();
   g.acceptQuest();
-  assert.equal(g.p.gold, 0);
+  assert.equal(g.p.gold, 1000);
   g.p.kills = 5;
   g.acceptQuest();
-  assert.equal(g.p.gold, 80);
+  assert.equal(g.p.gold, 1080);
   assert.equal(g.p.level, 2);
   assert.equal(g.p.xp, 20);
   g.acceptQuest();
-  assert.equal(g.p.gold, 80);
+  assert.equal(g.p.gold, 1080);
 });
 test('combat awards one kill and observes cooldown', () => {
-  const g = new Game();
+  const g = new Game();g.equipWeapon('sword');
   g.acceptQuest();
   const e = g.enemies[0];
   g.p.x = e.x;
@@ -173,9 +173,18 @@ test('spell kills award gold and quest credit exactly once', () => {
   g.acceptQuest();
   g.enemies[0].hp = 1;
   g.action('nova');
-  assert.equal(g.p.gold, 8);
+  assert.equal(g.p.gold, 1008);
   assert.equal(g.p.kills, 1);
   g.action('frost');
-  assert.equal(g.p.gold, 8);
+  assert.equal(g.p.gold, 1008);
   assert.equal(g.p.kills, 1);
+});
+
+test('new characters start with 1000 gold while existing balances stay unchanged on reload',()=>{
+ assert.equal(freshPlayer().gold,1000);
+ assert.equal(readSave({getItem:()=>null}).gold,1000);
+ for(const gold of [0,45,9999]) {
+   const storage={getItem:()=>JSON.stringify({version:1,player:{...freshPlayer(),gold}})};
+   assert.equal(readSave(storage).gold,gold);
+ }
 });
