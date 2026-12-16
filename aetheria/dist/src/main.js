@@ -1,3 +1,4 @@
+import { inventoryView, drawPortrait, statIcon } from './profile-ui.js';
 import { ATTRIBUTES, attributeBonus } from './attributes.js';
 import { PETS } from './pets.js';
 import { drawPet } from './pet-art.js';
@@ -102,6 +103,23 @@ for (const [id, skill] of Object.entries(SKILLS)) {
   button.setAttribute('aria-label', `${button.title} · Phím ${skill.key}`);
 }
 $('viewport').appendChild(skillsBar);
+function positionMessageBanner() {
+  if(activeScreen!=='world') return;
+  const viewport=$('viewport').getBoundingClientRect();
+  const hero=document.querySelector('.hero-card').getBoundingClientRect();
+  const map=document.querySelector('.map-card').getBoundingClientRect();
+  const banner=$('message-banner');
+  const left=hero.right-viewport.left+10;
+  const right=map.left-viewport.left-10;
+  banner.style.left=`${left}px`;
+  banner.style.right=`${Math.max(0,viewport.width-right)}px`;
+  banner.style.top=`${Math.max(hero.top,map.top)-viewport.top+18}px`;
+  banner.style.width=`${Math.max(0,right-left)}px`;
+}
+const bannerLayout=new ResizeObserver(()=>requestAnimationFrame(positionMessageBanner));
+for(const element of [$('viewport'),document.querySelector('.hero-card'),document.querySelector('.map-card')]) bannerLayout.observe(element);
+window.addEventListener('resize',()=>requestAnimationFrame(positionMessageBanner));
+
 $('chat-drawer').appendChild(document.querySelector('.chat'));
 $('utility-toggle').onclick=()=>{
   const menu=$('utility-menu');menu.hidden=!menu.hidden;
@@ -173,10 +191,11 @@ function accountPanel(mode='login') {
     return;
   }
   const register=mode==='register',ready=network.config?.persistent;
-  open(`<div class="eyebrow">AETHERIA · TÀI KHOẢN ONLINE</div><h2>${register?'Tạo hiệp sĩ mới':'Đăng nhập vào thế giới'}</h2><div class="auth-tabs"><button id="auth-login" class="${register?'':'selected'}">Đăng nhập</button><button id="auth-register" class="${register?'selected':''}">Tạo tài khoản</button></div><p>${register?'Tài khoản mới bắt đầu với nhân vật mới. Nhân vật chơi khách không chuyển sang tài khoản.':'Nhân vật, trang bị và đồng đội của bạn sẽ được tải từ database online.'}</p><form id="auth-form"><label for="auth-user">Tên tài khoản</label><input id="auth-user" name="username" autocomplete="username" placeholder="3–24 chữ, số hoặc dấu gạch dưới" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required autocapitalize="none" spellcheck="false"><label for="auth-password">Mật khẩu (ít nhất 10 ký tự)</label><input id="auth-password" name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="10" maxlength="128" required>${register?'<label for="auth-confirm">Nhập lại mật khẩu</label><input id="auth-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>':''}<button class="primary auth-submit" type="submit" ${ready?'':'disabled'}>${register?'Tạo tài khoản và vào game':'Đăng nhập và vào game'}</button><p id="auth-message" role="status"></p></form><button class="text-button" id="play-guest">${network.managed?'Tiếp tục chơi khách (không lưu DB)':'Tiếp tục chơi đơn'}</button>`);
+  open(`<div class="auth-scene"><section class="auth-legend"><div class="game-crest" aria-label="Biểu tượng Aetheria"><img src="assets/aetheria-crest.svg" alt="Huy hiệu hiệp sĩ Aetheria"></div><div class="auth-wordmark">AETHERIA</div><div class="auth-subtitle">KỶ NGUYÊN HIỆP SĨ</div><div class="legend-caption"><span>THUNG LŨNG ĐANG CHỜ BẠN</span><h2>Mỗi huyền thoại<br>bắt đầu từ một bước chân.</h2></div></section><section class="auth-card"><div class="eyebrow">AETHERIA · TÀI KHOẢN ONLINE</div><h2>${register?'Tạo hiệp sĩ mới':'Đăng nhập vào thế giới'}</h2><div class="auth-tabs"><button id="auth-login" class="${register?'':'selected'}">Đăng nhập</button><button id="auth-register" class="${register?'selected':''}">Tạo tài khoản</button></div><p>${register?'Tài khoản mới bắt đầu với nhân vật mới. Nhân vật chơi khách không chuyển sang tài khoản.':'Tiếp tục hành trình với nhân vật và hành trang đã lưu của bạn.'}</p><form id="auth-form"><label for="auth-user">Tên tài khoản</label><input id="auth-user" name="username" autocomplete="username" placeholder="3–24 chữ, số hoặc dấu gạch dưới" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required autocapitalize="none" spellcheck="false"><label for="auth-password">Mật khẩu (ít nhất 10 ký tự)</label><input id="auth-password" name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="10" maxlength="128" required>${register?'<label for="auth-confirm">Nhập lại mật khẩu</label><input id="auth-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>':''}<button class="primary auth-submit" type="submit" ${ready?'':'disabled'}>${register?'Tạo tài khoản và vào game':'Đăng nhập và vào game'}</button><p id="auth-message" role="status"></p></form><button class="text-button" id="play-guest">${network.managed?'Tiếp tục chơi khách (không lưu DB)':'Tiếp tục chơi đơn'}</button></section></div>`);
+  modal.classList.add('auth-modal');
   $('auth-login').onclick=()=>accountPanel('login');$('auth-register').onclick=()=>accountPanel('register');
   $('play-guest').onclick=()=>{close();showScreen('world');};
-  if (!ready) $('auth-message').textContent = network.managed?'Máy chủ chưa kết nối database. Chạy run-lan.sh hoặc run-lan.bat trên máy chủ để bật tài khoản.':'Đang mở bản chơi đơn. Hãy mở địa chỉ LAN do máy chủ hiển thị để đăng nhập và chơi cùng nhau.';
+  if (!ready) $('auth-message').textContent = network.managed?'Đăng nhập tạm thời chưa khả dụng. Bạn vẫn có thể khám phá bằng chế độ khách.':'Bạn đang chơi đơn. Kết nối máy chủ game để sử dụng tài khoản online.';
   $('auth-form').onsubmit = async event => {
     event.preventDefault();
     if (!ready) return;
@@ -222,7 +241,7 @@ function open(html) {
   if(embeddedProfile) { embeddedProfile = false; content = $('profile-content'); content.innerHTML = html; return; }
   resetStick();
   content = modalContent;
-  modal.classList.remove('arsenal-modal');
+  modal.classList.remove('arsenal-modal','auth-modal');
   heldAttack=false;
   game.paused = true;
   game.keys.clear(); game.analog = null;
@@ -412,17 +431,21 @@ function panel(type) {
   embeddedProfile = activeScreen === 'status' && ['inventory','character'].includes(type);
   const p = game.p;
   if (type === 'inventory') {
-    open(`<div class="eyebrow">HÀNH TRANG · 1 Ô VŨ KHÍ</div><h2>Kho vũ khí của bạn</h2><p>◈ ${goldLabel()} vàng · Đang cầm <b>${equippedWeapon(p).name}</b>. Trang bị món mới sẽ thay món đang cầm, không cộng dồn chỉ số. Cặp búa liềm tính là một bộ vũ khí.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id)).join('')}</div>${petSection()}<div class="item">♥ Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div><div class="item">✦ Bình mana × ${p.mpPotions || 0} · Giáp cấp ${p.armor || 0}<button class="primary" id="use-mana">Dùng · Hồi 60 MP (R)</button></div>`);
-    bindWeapons(()=>panel('inventory'));
-    bindPets(()=>panel('inventory'));
-    $('use-mana').onclick = () => { showScreen('world'); game.action('mana'); sync(); };
-    $('use-potion').onclick = () => {
-      showScreen('world');
-      game.action('potion');
-      sync();
-    };
+    open('<div id="rpg-bag"></div>');
+    inventoryView($('rpg-bag'),p,{
+      gold:goldLabel(),portrait:canvas=>drawPortrait(canvas,renderer,p),
+      act:async item=>{
+        if(['potion','mana'].includes(item.id)) {showScreen('world');game.action(item.id);sync();return;}
+        const action=item.art?'equip-weapon':item.pet?'equip-pet':'mount';
+        const value=item.art || (item.equipped?null:item.pet);
+        if(network.managed) await network.send(action,action==='equip-weapon'?{weapon:value}:action==='equip-pet'?{pet:value}:{});
+        else {if(item.art) game.equipWeapon(value);else if(item.pet) game.equipPet(value);else game.toggleMount();game.save(storage);}
+        panel('inventory');sync();
+      }
+    });
   } else if (type === 'character') {
-    open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ</div><h2 id="profile-name"></h2><div class="stats"><div>Cấp độ <b>${p.level}</b></div><div>Hệ phái <b>Kiếm sĩ</b></div><div>Sinh lực <b>${Math.ceil(p.hp)}/${maxHp(p)}</b></div><div>Năng lượng <b>${game.devCheats?'∞':`${Math.floor(p.mp)}/${maxMp(p)}`}</b></div><div>Đòn thường <b>${attackDamage(p)}</b></div><div>Slime nhiệm vụ <b>${Math.min(5, p.kills)}/5</b></div></div><p>Đang cầm ${equippedWeapon(p).name} · Tầm ${equippedWeapon(p).range} · ${equippedWeapon(p).cooldown}s/đòn. ${equippedWeapon(p).strength} Skill nhận thêm ${equippedWeapon(p).skillBonus} sát thương từ vũ khí.</p><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button>`);
+    open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ · CẤP ${p.level}</div><h2 id="profile-name"></h2><div class="character-sheet"><section class="hero-showcase"><div class="hero-halo"></div><canvas id="status-portrait" width="240" height="300" aria-label="Hình nhân vật với vũ khí đang trang bị"></canvas><span class="class-seal">✦ KIẾM SĨ ✦</span><h3>${equippedWeapon(p).name}</h3><p>◈ ${goldLabel()} vàng · ${p.xp} / ${nextXp(p)} EXP</p></section><section><div class="vital-stats">${[['health','Sinh lực',`${Math.ceil(p.hp)} / ${maxHp(p)}`],['attack','Tấn công',attackDamage(p)],['defense','Phòng thủ',(p.armor || 0)*2+attributeBonus(p,'defense')],['mana','Năng lượng',`${Math.floor(p.mp)} / ${maxMp(p)}`]].map(([key,name,value])=>`<div class="vital-card">${statIcon(key)}<div><small>${name}</small><b>${value}</b></div></div>`).join('')}</div><div id="allocation-slot"></div><details class="identity-settings"><summary>Đổi tên hiệp sĩ</summary><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button></details></section></div>`);
+    drawPortrait($('status-portrait'),renderer,p);
     const allocation=document.createElement('div');
     allocation.className='attribute-panel';
     const refresh=()=>{
@@ -430,18 +453,19 @@ function panel(type) {
       for(const [key,label] of Object.entries(ATTRIBUTES)) {
         const row=document.createElement('div');row.className='attribute-row';
         const text=document.createElement('span');
-        text.textContent=`${label}: ${attributeBonus(game.p,key)} điểm · +${['health','mana'].includes(key)?10:1}/điểm`;
+        text.innerHTML=statIcon(key);
+        text.append(document.createTextNode(`${label}: ${attributeBonus(game.p,key)} điểm · +${['health','mana'].includes(key)?10:1}/điểm`));
         const button=document.createElement('button');button.textContent='+1';button.disabled=!(game.p.statPoints>0);
         button.onclick=async()=>{
           button.disabled=true;
           if(network.managed) {try {await network.rpc('action',{action:'allocate-stat',stat:key});} catch(error) {toast(error.message);}}
           else {game.allocateStat(key);game.save(storage);}
-          refresh();sync();
+          panel('character');sync();
         };
         row.append(text,button);allocation.append(row);
       }
     };
-    refresh();$('profile-name').after(allocation);
+    refresh();$('allocation-slot').append(allocation);
     $('profile-name').textContent = p.name;
     $('rename').value = p.name;
     $('rename-button').onclick = async () => {

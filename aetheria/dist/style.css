@@ -1118,9 +1118,9 @@ body.playing .game-bottom,body.playing .save-status,body.playing .weapon-status,
 #utility-menu button:hover {background:#a4c5cb22;}
 body.playing .hero-card {left:60px;top:12px;}
 body.playing .quest-float {top:125px;left:12px;font-size:10px;max-width:calc(100% - 30px);}
-#message-banner {position:absolute;z-index:6;top:160px;left:12px;right:12px;height:27px;overflow:hidden;pointer-events:none;border-radius:5px;background:#0d1c2552;opacity:.72;font-size:11px;line-height:27px;color:#f7ead1;}
+#message-banner {position:absolute;z-index:6;top:30px;left:288px;right:174px;height:27px;overflow:hidden;pointer-events:none;container-type:inline-size;border-radius:5px;background:#0d1c2552;opacity:.72;font-size:11px;line-height:27px;color:#f7ead1;}
 #message-ticker {position:absolute;left:100%;white-space:pre;animation:message-scroll 38s linear infinite;}
-@keyframes message-scroll {from {transform:translateX(0);}to {transform:translateX(calc(-100% - 100vw));}}
+@keyframes message-scroll {from {transform:translateX(0);}to {transform:translateX(calc(-100% - 100cqw));}}
 #chat-drawer {position:absolute;z-index:25;left:12px;top:58px;width:min(370px,calc(100% - 24px));padding:30px 10px 10px;background:#11232bef;border:1px solid #af9c6566;border-radius:12px;}
 #chat-drawer .chat {border:0;padding:0;}
 #chat-drawer #chat-log {height:min(220px,35dvh);overflow:auto;}
@@ -1133,7 +1133,9 @@ body.playing .quest-float {top:125px;left:12px;font-size:10px;max-width:calc(100
  body.playing .map-card canvas {width:100%;height:auto;}
  body.playing .map-card span {font-size:6px;}
  body.playing .quest-float {top:105px;}
- #message-banner {top:135px;height:24px;line-height:24px;font-size:10px;}
+ body.playing .hero-card .portrait {display:none;}
+ body.playing .hero-card .bar {width:110px;}
+ #message-banner {height:24px;line-height:24px;font-size:10px;}
 }
 @media(prefers-reduced-motion:reduce) {
  #message-ticker {position:static;display:block;overflow:hidden;text-overflow:ellipsis;animation:none;}
@@ -1144,3 +1146,76 @@ body.playing .quest-float {top:125px;left:12px;font-size:10px;max-width:calc(100
  body.playing .hero-card .portrait {display:none;}
  body.playing .map-card {width:90px;}
 }
+/* Character and inventory: parchment-metal panels over a midnight backdrop. */
+#status-screen {max-width:1120px;background:radial-gradient(ellipse at 10% 0,#30464a80,transparent 65%),#101e28;border:1px solid #b6a06b55;border-radius:12px;}
+#status-screen > h1 {font-size:25px;letter-spacing:1px;}
+#status-screen .auth-tabs {border-bottom:1px solid #b6a06b33;padding-bottom:10px;}
+#status-screen .auth-tabs button {padding:10px 18px;}
+.inventory-heading {display:flex;justify-content:space-between;align-items:center;gap:14px;margin:24px 0;}
+.inventory-heading h2 {margin:6px 0;font-size:24px;}
+.coin-purse {color:#efd492;background:#070f1880;border:1px solid #b6a06b44;border-radius:7px;padding:10px 14px;white-space:nowrap;font-size:12px;}
+.rpg-inventory {display:grid;grid-template-columns:240px minmax(260px,1fr) 220px;gap:18px;align-items:start;}
+.equipment-pane,.bag-pane,.item-detail,.hero-showcase {border:1px solid #b6a06b30;background:linear-gradient(145deg,#23343d90,#0b1722bb);border-radius:10px;padding:16px;}
+.equipment-pane > .eyebrow {text-align:center;font-size:9px;letter-spacing:2px;}
+.paper-doll {position:relative;height:310px;background:radial-gradient(ellipse at 50% 70%,#6fc4bb24,transparent 65%);}
+.paper-doll > canvas {width:100%;height:280px;image-rendering:pixelated;}
+.gear-slot {position:absolute;width:56px;height:58px;border:1px solid #b9a47188;background:linear-gradient(140deg,#394c51,#15262d);border-radius:7px;color:#ead49b;font-size:25px;}
+.gear-slot small {display:block;font-size:7px;color:#c5cbbd;}
+.weapon-slot {left:-5px;top:85px;}.armor-slot {right:-5px;top:85px;}.pet-slot {left:calc(50% - 28px);bottom:0;}
+.equipment-note,.bag-note {font-size:10px!important;line-height:1.5!important;color:#8da4a8!important;}
+.equipment-note {text-align:center;margin-bottom:0;}
+.bag-filters {display:flex;flex-wrap:wrap;gap:5px;margin-bottom:16px;}
+.bag-filters button {font-size:10px;padding:7px 8px;border-radius:4px;border:1px solid transparent;}
+.bag-filters button[aria-pressed=true] {background:#b7a06d25;color:#f5db9c;border-color:#b7a06d80;}
+.bag-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;}
+.bag-slot {position:relative;aspect-ratio:1;min-width:0;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid #60747a55;border-radius:5px;background:linear-gradient(145deg,#243b46,#0a1924);box-shadow:inset 0 0 12px #0005;}
+.bag-slot.empty {background:#0a1721aa;border-color:#31475077;}
+.bag-slot.is-equipped {border-color:#ad9a63;}
+.bag-slot[aria-pressed=true] {outline:2px solid #f3d89b;outline-offset:1px;background:#526762;}
+.bag-slot:hover:not(.empty) {border-color:#c7e3d5;}
+.bag-slot canvas {width:100%;max-width:68px;height:auto;image-rendering:pixelated;}
+.stack-count {position:absolute;right:4px;bottom:2px;font-size:10px;color:white;text-shadow:1px 1px #000;}
+.equipped-mark {position:absolute;right:3px;top:0;color:#efd18b;font-size:9px;}
+.bag-glyph {font-size:30px;color:#c6d7ce;}.bag-glyph.potion {color:#ec8b8b;}.bag-glyph.mana {color:#83c8ee;}
+.item-detail {min-height:310px;}
+.detail-art {height:90px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse,#83b4a522,transparent 70%);margin-bottom:14px;}
+.detail-art canvas {width:100px;height:84px;image-rendering:pixelated;}.detail-art .bag-glyph {font-size:46px;}
+.item-detail > small {font-size:8px;letter-spacing:1px;color:#d6bd80;}
+.item-detail h3 {font-size:19px;margin:10px 0;}.item-detail p {font-size:11px;line-height:1.8;}
+.item-detail .primary {width:100%;padding:11px;font-size:11px;}
+.detail-power {display:flex;align-items:center;gap:7px;color:#f2d7ac;font-size:12px;}
+.character-sheet {display:grid;grid-template-columns:300px 1fr;gap:28px;margin:20px 0;}
+.hero-showcase {position:relative;text-align:center;overflow:hidden;background:radial-gradient(ellipse at 50% 55%,#4a8c8c3b,transparent 65%),linear-gradient(#182f3a,#0b1925);}
+.hero-showcase canvas {position:relative;max-width:100%;image-rendering:pixelated;}
+.hero-halo {position:absolute;width:190px;height:190px;border:1px solid #c2b07844;border-radius:50%;top:50px;left:calc(50% - 95px);box-shadow:0 0 50px #73c8b716,inset 0 0 30px #73c8b716;}
+.class-seal {display:block;letter-spacing:3px;font-size:10px;color:#d7c48d;}.hero-showcase h3 {font-size:18px;}.hero-showcase p {font-size:11px;}
+.vital-stats {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+.vital-card {display:flex;align-items:center;gap:12px;padding:16px;background:#09172088;border:1px solid #8da99c33;border-radius:8px;}
+.vital-card small {display:block;font-size:11px;color:#a2b6b7;margin-bottom:7px;}.vital-card b {font-size:20px;color:#f0e9d7;}
+.stat-icon {width:25px;height:27px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;}
+.stat-icon.health {color:#ed9399;fill:#ed939933;}.stat-icon.attack {color:#e9c38a;}.stat-icon.defense {color:#9bc7b9;fill:#9bc7b922;}.stat-icon.mana {color:#81bdec;fill:#81bdec33;}
+.attribute-row span {display:flex;align-items:center;gap:9px;font-size:11px;}.attribute-row .stat-icon {width:18px;height:20px;}.attribute-panel p {font-size:12px;}
+.identity-settings {margin-top:20px;font-size:12px;}.identity-settings input {width:100%;margin:10px 0;}
+/* The gate illustration and crest are original vector art. */
+#modal.auth-modal {width:min(930px,94vw);max-width:94vw;padding:0;border:1px solid #b6a06b88;border-radius:14px;background:#10212d;overflow:hidden;}
+.auth-modal #modal-content {padding:0;}.auth-modal #close-modal {z-index:3;right:14px;top:8px;}
+.auth-scene {display:grid;grid-template-columns:1fr 1fr;min-height:590px;}
+.auth-legend {position:relative;text-align:center;padding:35px 20px;background:linear-gradient(#08141e20,#08141e10 50%,#08141ed9),url('assets/aetheria-gate.svg') center/cover;display:flex;align-items:center;flex-direction:column;}
+.game-crest {display:grid;place-items:center;width:60px;height:60px;color:#f0daa1;font-size:49px;filter:drop-shadow(0 0 15px #aeeed688);}
+.auth-wordmark {font-family:Georgia,serif;font-size:39px;letter-spacing:6px;color:#ead6a3;text-shadow:0 3px 12px #000;}
+.auth-subtitle {letter-spacing:4px;font-size:8px;color:#c4d5c6;margin-top:10px;}
+.legend-caption {margin-top:auto;text-align:left;align-self:stretch;padding:30px 15px 12px;}.legend-caption span {font-size:8px;letter-spacing:2px;color:#a4d1c4;}.legend-caption h2 {font-size:24px;line-height:1.5;color:#f2e8d2;}
+.auth-card {padding:60px 38px 30px;background:radial-gradient(ellipse at top,#29434b55,transparent 65%),#10212d;}
+.auth-card h2 {font-size:27px;line-height:1.35;margin:12px 0 20px;}.auth-card p {font-size:11px;line-height:1.8;color:#9fb4b6;}.auth-card label {font-size:11px;color:#c9d3cc;}
+.auth-card input {display:block;width:100%;padding:13px 12px;margin:8px 0 18px;border:1px solid #526d7566;border-radius:6px;background:#071621aa;color:#f1e9d7;font-size:12px;}
+.auth-card input:focus {outline:1px solid #d4be82;}.auth-card .auth-tabs {display:flex;gap:15px;margin-bottom:20px;}.auth-card .auth-tabs button {font-size:11px;padding:8px 0;}.auth-card .auth-tabs .selected {color:#edd6a0;border-bottom:2px solid #c4aa72;}
+.auth-card .auth-submit {width:100%;padding:14px;}.auth-card .text-button {display:block;margin:15px auto 0;font-size:10px;}
+@media(max-width:1000px) {.rpg-inventory {grid-template-columns:190px 1fr;}.item-detail {grid-column:1 / -1;min-height:0;display:grid;grid-template-columns:100px 1fr;column-gap:20px;}.item-detail .detail-art {grid-row:1 / 6;}.item-detail .primary {width:auto;justify-self:start;}.bag-grid {grid-template-columns:repeat(6,minmax(0,1fr));}}
+@media(max-width:650px) {
+ #status-screen {margin:10px;padding:16px;}.character-sheet {grid-template-columns:1fr;gap:16px;}.hero-showcase {padding:5px 15px 16px;}.hero-showcase canvas {height:220px;width:176px;}.hero-halo {top:20px;}.vital-card {padding:12px;gap:8px;}.vital-card b {font-size:17px;}
+ .rpg-inventory {grid-template-columns:1fr;gap:12px;}.equipment-pane {padding:12px;}.paper-doll {height:210px;max-width:250px;margin:auto;}.paper-doll > canvas {height:210px;width:165px;margin-left:40px;}.weapon-slot,.armor-slot {top:60px;}.pet-slot {bottom:0;left:auto;right:0;}.bag-grid {grid-template-columns:repeat(5,minmax(0,1fr));}.inventory-heading {align-items:flex-start;}.coin-purse {font-size:10px;padding:8px;}.inventory-heading h2 {font-size:21px;}
+ .auth-scene {grid-template-columns:1fr;min-height:0;}.auth-legend {min-height:170px;padding:14px;background-position:center 42%;}.game-crest {height:45px;font-size:36px;}.auth-wordmark {font-size:29px;}.auth-subtitle {font-size:7px;}.legend-caption {display:none;}.auth-card {padding:25px;}.auth-card h2 {font-size:23px;}.auth-modal {max-height:94dvh;overflow:auto!important;}
+}
+
+.game-crest img {width:72px;height:72px;}
+@media(max-width:650px) {.game-crest img {width:48px;height:48px;}.bag-grid {grid-template-columns:repeat(5,minmax(0,1fr));}}

@@ -11,7 +11,7 @@ import { makeGuards, updateGuards } from './dist/src/guards.js';
 import { createStore, PublicError, newToken, restoreCharacter } from './lib/store.mjs';
 
 const root = fileURLToPath(new URL('./dist/', import.meta.url));
-const types = {'.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8'};
+const types = {'.svg':'image/svg+xml', '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8'};
 const allowedKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 const cleanName = value => String(value || 'Lữ khách').replace(/[\x00-\x1f]/g, '').slice(0,20);
 const json = (res, code, value, headers={}) => { res.writeHead(code, {'Content-Type':'application/json', 'Cache-Control':'no-store', ...headers}); res.end(JSON.stringify(value)); };
