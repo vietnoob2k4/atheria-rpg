@@ -279,7 +279,6 @@ export class Game {
     if(locked && ['flame','thunder'].includes(type)) {center.x=locked.x;center.y=locked.y;}
     if (skill) {
       if(!this.devCheats) p.mp -= skill.mp;
-      this.cool[type] = skill.cooldown;
       if(type==='orbitSaw') {
         this.orbitSaws={x:p.x,y:p.y,elapsed:0,damage:skill.damage+p.level*2+weapon.skillBonus+attributeBonus(p,'attack'),hits:new Map()};
         this.emit('sound','attack');return;

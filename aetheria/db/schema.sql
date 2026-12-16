@@ -25,3 +25,13 @@ SELECT id, jsonb_build_object('weapons', character->'weapons', 'weapon', charact
   'horse', character->'horse', 'mounted', character->'mounted',
   'companion', character->'companion', 'healer', character->'healer')
 FROM aetheria.accounts ON CONFLICT (account_id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS aetheria.friendships (
+  user_a UUID NOT NULL REFERENCES aetheria.accounts(id) ON DELETE CASCADE,
+  user_b UUID NOT NULL REFERENCES aetheria.accounts(id) ON DELETE CASCADE,
+  requester_id UUID NOT NULL REFERENCES aetheria.accounts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL CHECK (status IN ('pending', 'accepted')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_a, user_b),
+  CHECK (user_a < user_b)
+);

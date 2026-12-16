@@ -82,6 +82,58 @@ export class PostgresStore {
     if (!result.rows.length) throw new PublicError(409, 'Nhân vật đang được mở trên máy chủ khác. Vui lòng đăng nhập lại.');
     return result.rows[0].revision;
   }
+  async listFriends(accountId) {
+    const result = await this.pool.query(
+      `SELECT f.status, f.requester_id, a.id, a.username
+       FROM aetheria.friendships f
+       JOIN aetheria.accounts a ON a.id = CASE WHEN f.user_a = $1 THEN f.user_b ELSE f.user_a END
+       WHERE f.user_a = $1 OR f.user_b = $1
+       ORDER BY a.username ASC`,
+      [accountId]
+    );
+    const friends = [], incoming = [], outgoing = [];
+    for (const row of result.rows) {
+      const entry = { id: row.id, username: row.username };
+      if (row.status === 'accepted') friends.push(entry);
+      else if (row.requester_id === accountId) outgoing.push(entry);
+      else incoming.push(entry);
+    }
+    return { friends, incoming, outgoing };
+  }
+  async sendFriendRequest(accountId, username) {
+    const clean = String(username || '').trim();
+    if (!/^[A-Za-z0-9_]{3,24}$/.test(clean)) throw new PublicError(400, 'Tên tài khoản cần 3-24 ký tự (chữ, số, _).');
+    const target = await this.pool.query('SELECT id, username FROM aetheria.accounts WHERE LOWER(username)=LOWER($1)', [clean]);
+    if (!target.rows.length) throw new PublicError(404, 'Không tìm thấy tài khoản.');
+    const other = target.rows[0];
+    if (other.id === accountId) throw new PublicError(400, 'Không thể tự kết bạn với chính mình.');
+    const [a, b] = accountId < other.id ? [accountId, other.id] : [other.id, accountId];
+    const existing = await this.pool.query('SELECT status, requester_id FROM aetheria.friendships WHERE user_a=$1 AND user_b=$2', [a, b]);
+    if (existing.rows.length) {
+      const row = existing.rows[0];
+      if (row.status === 'accepted') throw new PublicError(409, 'Hai bạn đã là bạn bè.');
+      if (row.requester_id === accountId) throw new PublicError(409, 'Đã gửi lời mời kết bạn rồi.');
+      await this.pool.query("UPDATE aetheria.friendships SET status='accepted' WHERE user_a=$1 AND user_b=$2", [a, b]);
+      return { id: other.id, username: other.username, status: 'accepted' };
+    }
+    await this.pool.query("INSERT INTO aetheria.friendships (user_a, user_b, requester_id, status) VALUES ($1, $2, $3, 'pending')", [a, b, accountId]);
+    return { id: other.id, username: other.username, status: 'pending' };
+  }
+  async respondFriendRequest(accountId, targetId, accept) {
+    if (typeof targetId !== 'string' || !targetId) throw new PublicError(400, 'Tài khoản không hợp lệ.');
+    const [a, b] = accountId < targetId ? [accountId, targetId] : [targetId, accountId];
+    if (accept) {
+      const res = await this.pool.query("UPDATE aetheria.friendships SET status='accepted' WHERE user_a=$1 AND user_b=$2 AND status='pending' AND requester_id<>$3 RETURNING user_a", [a, b, accountId]);
+      if (!res.rows.length) throw new PublicError(404, 'Không tìm thấy lời mời kết bạn.');
+    } else {
+      await this.pool.query('DELETE FROM aetheria.friendships WHERE user_a=$1 AND user_b=$2', [a, b]);
+    }
+  }
+  async removeFriend(accountId, targetId) {
+    if (typeof targetId !== 'string' || !targetId) throw new PublicError(400, 'Tài khoản không hợp lệ.');
+    const [a, b] = accountId < targetId ? [accountId, targetId] : [targetId, accountId];
+    await this.pool.query('DELETE FROM aetheria.friendships WHERE user_a=$1 AND user_b=$2', [a, b]);
+  }
   async health() { await this.pool.query('SELECT 1'); }
   async close() { await this.pool.end(); }
 }

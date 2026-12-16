@@ -231,6 +231,12 @@ export function createGameServer({store, env=process.env}) {
         s.seen=Date.now();
         if(pathname==='/api/state' && req.method==='GET') return json(res,200,snapshot(s));
         if(pathname==='/api/auth/me' && req.method==='GET') return json(res,200,{account:s.accountId?{username:s.username}:null,persistent:store.persistent});
+        if(pathname==='/api/friends' && req.method==='GET') {
+          if(!s.accountId || !store.persistent) throw new PublicError(401,'Đăng nhập tài khoản để dùng danh sách bạn bè.');
+          const data=await store.listFriends(s.accountId);
+          const mark=list=>list.map(f=>({...f, online:accounts.has(f.id)}));
+          return json(res,200,{friends:mark(data.friends), incoming:mark(data.incoming), outgoing:mark(data.outgoing)});
+        }
         if(req.method!=='POST') throw new PublicError(405,'Method not allowed');
         const data=await body(req);
         if(pathname==='/api/auth/password') {
@@ -245,6 +251,25 @@ export function createGameServer({store, env=process.env}) {
           if(s.accountId) await store.revokeSession(s.token);
           await dropSession(s);
           return json(res,200,{ok:true},{'Set-Cookie':cookie('',true)});
+        }
+        if(pathname==='/api/friends/request') {
+          if(!s.accountId || !store.persistent) throw new PublicError(401,'Đăng nhập tài khoản để kết bạn.');
+          const result=await store.sendFriendRequest(s.accountId,data.username);
+          const target=accounts.get(result.id);
+          if(target && target.events.length<100) target.events.push({type:'toast',text:result.status==='accepted'?`${s.username} đã trở thành bạn bè của bạn.`:`${s.username} đã gửi lời mời kết bạn.`});
+          return json(res,200,result);
+        }
+        if(pathname==='/api/friends/respond') {
+          if(!s.accountId || !store.persistent) throw new PublicError(401,'Đăng nhập tài khoản để phản hồi lời mời.');
+          await store.respondFriendRequest(s.accountId,data.id,!!data.accept);
+          const target=data.accept && accounts.get(data.id);
+          if(target && target.events.length<100) target.events.push({type:'toast',text:`${s.username} đã chấp nhận lời mời kết bạn.`});
+          return json(res,200,{ok:true});
+        }
+        if(pathname==='/api/friends/remove') {
+          if(!s.accountId || !store.persistent) throw new PublicError(401,'Đăng nhập tài khoản để xóa bạn.');
+          await store.removeFriend(s.accountId,data.id);
+          return json(res,200,{ok:true});
         }
         await command(s,pathname.slice(5),data);
         return json(res,200,{ok:true});

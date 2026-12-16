@@ -237,6 +237,45 @@ $('room-button').onclick=roomPanel;
 $('mount-button').onclick=()=>{if(network.managed) network.send('mount');else {game.toggleMount();game.save(storage);}sync();};
 $('unlock-target').onclick=()=>{game.selectTarget(null);sync();};
 $('account-button').onclick = accountPanel;
+async function friendsPanel() {
+  if (!network.account) {
+    open(`<div class="eyebrow">CỘNG ĐỒNG · BẠN BÈ</div><h2>Danh sách bạn bè</h2><p>Đăng nhập tài khoản online để kết bạn, xem trạng thái trực tuyến và gửi lời mời kết bạn.</p><button class="primary" id="friends-login">Đăng nhập ngay</button>`);
+    $('friends-login').onclick = accountPanel;
+    return;
+  }
+  open(`<div class="eyebrow">CỘNG ĐỒNG · BẠN BÈ</div><h2>Danh sách bạn bè</h2><form id="friend-form" class="auth-actions" style="margin-bottom:12px"><input id="friend-user" placeholder="Tên tài khoản muốn kết bạn" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required><button class="primary" type="submit">Gửi lời mời</button></form><p id="friend-msg" role="status"></p><div id="friend-lists"><p>Đang tải danh sách…</p></div>`);
+  const load = async () => {
+    try {
+      const data = await network.http('friends');
+      const row = (f, btns) => `<div class="item" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${f.online ? '●' : '○'} <b class="friend-name"></b></span><span style="display:flex;gap:6px">${btns}</span></div>`;
+      const parts = [];
+      if (data.incoming.length) parts.push(`<h3>Lời mời đến (${data.incoming.length})</h3>` + data.incoming.map(f => row(f, `<button class="primary" data-accept="${f.id}">Chấp nhận</button><button data-decline="${f.id}">Từ chối</button>`)).join(''));
+      parts.push(`<h3>Bạn bè (${data.friends.length})</h3>` + (data.friends.length ? data.friends.map(f => row(f, `<button data-remove="${f.id}">Xóa</button>`)).join('') : '<p>Chưa có bạn bè nào.</p>'));
+      if (data.outgoing.length) parts.push(`<h3>Đã gửi lời mời (${data.outgoing.length})</h3>` + data.outgoing.map(f => row(f, `<button data-remove="${f.id}">Hủy</button>`)).join(''));
+      $('friend-lists').innerHTML = parts.join('');
+      const names = [...data.incoming, ...data.friends, ...data.outgoing];
+      $('friend-lists').querySelectorAll('.friend-name').forEach((el, i) => { el.textContent = names[i].username; });
+      $('friend-lists').querySelectorAll('[data-accept]').forEach(b => b.onclick = async () => { await network.http('friends/respond', { id: b.dataset.accept, accept: true }); load(); });
+      $('friend-lists').querySelectorAll('[data-decline]').forEach(b => b.onclick = async () => { await network.http('friends/respond', { id: b.dataset.decline, accept: false }); load(); });
+      $('friend-lists').querySelectorAll('[data-remove]').forEach(b => b.onclick = async () => { await network.http('friends/remove', { id: b.dataset.remove }); load(); });
+    } catch (e) {
+      $('friend-lists').innerHTML = '';
+      $('friend-msg').textContent = e.message;
+    }
+  };
+  $('friend-form').onsubmit = async e => {
+    e.preventDefault();
+    $('friend-msg').textContent = '';
+    try {
+      const res = await network.http('friends/request', { username: $('friend-user').value.trim() });
+      $('friend-user').value = '';
+      $('friend-msg').textContent = res.status === 'accepted' ? `Đã trở thành bạn bè với ${res.username}.` : `Đã gửi lời mời tới ${res.username}.`;
+      load();
+    } catch (err) { $('friend-msg').textContent = err.message; }
+  };
+  load();
+}
+$('friends-button').onclick = friendsPanel;
 function open(html) {
   if(embeddedProfile) { embeddedProfile = false; content = $('profile-content'); content.innerHTML = html; return; }
   resetStick();
