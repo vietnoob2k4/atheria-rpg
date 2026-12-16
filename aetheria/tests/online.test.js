@@ -412,3 +412,26 @@ test('shotgun ownership and live orbit saws are server-owned and broadcast witho
   const observer=await request(app.origin,'state',null,b.cookie);assert.ok(observer.data.sawOrbits.some(v=>!v.own && v.elapsed>0));assert.equal(observer.data.player.mp,60);
  } finally {await app.close();}
 });
+
+
+test('allocated stats persist online and logout dismisses hired followers',async()=>{
+ const db=new PGlite();
+ const pool={query:(sql,params)=>params?db.query(sql,params):sql.includes(';')?db.exec(sql).then(r=>r.at(-1)):db.query(sql),end:async()=>{}};
+ const store=new PostgresStore(pool);await store.init();const app=await start(store);
+ try {
+  const registered=await request(app.origin,'auth/register',{username:'stat_knight',password:'test-password-123'});
+  const s=[...app.sessions.values()][0];s.game.gainXp(100);
+  const client=await connect(app.origin,registered.cookie);
+  client.send({type:'action',action:'allocate-stat',stat:'attack',id:901});
+  const ack=await client.next(m=>m.type==='ack' && m.id===901);
+  assert.equal(ack.state.player.attributes.attack,1);assert.equal(ack.state.player.statPoints,9);
+  Object.assign(s.game.p,{companion:true,healer:true,pets:['wolf'],pet:'wolf'});
+  s.game.companion={x:s.game.p.x,y:s.game.p.y};s.game.healer={x:s.game.p.x,y:s.game.p.y};
+  assert.equal((await request(app.origin,'auth/logout',{},registered.cookie)).status,200);
+  const row=(await pool.query('SELECT character FROM aetheria.accounts')).rows[0].character;
+  assert.equal(row.companion,false);assert.equal(row.healer,false);assert.equal(row.attributes.attack,1);
+  const login=await request(app.origin,'auth/login',{username:'stat_knight',password:'test-password-123'});
+  assert.equal(login.data.player.attributes.attack,1);assert.equal(login.data.player.statPoints,9);
+  assert.equal(login.data.player.companion,false);assert.equal(login.data.player.healer,false);assert.equal(login.data.player.pet,'wolf');
+ } finally {await app.close();await db.close();}
+});

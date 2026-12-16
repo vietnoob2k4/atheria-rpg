@@ -1,3 +1,4 @@
+import { ATTRIBUTES, attributeBonus } from './attributes.js';
 import { PETS } from './pets.js';
 import { drawPet } from './pet-art.js';
 import { WORLD, OGRE_CAMP } from './world.js';
@@ -81,6 +82,7 @@ const game = new Game(readSave(storage), (type, text) => {
   if (type === 'npc') npcPanel(text);
   if (type === 'sound') tone();
 });
+game.dismissCompanions();
 // Build the expanded hotbar from the same definitions used by the server.
 const skillsBar = document.querySelector('.skills');
 for (const [id, skill] of Object.entries(SKILLS)) {
@@ -95,6 +97,13 @@ for (const [id, skill] of Object.entries(SKILLS)) {
   button.title = `${skill.name} · ${skill.mp} MP · Hồi ${skill.cooldown}s${skill.weapon ? ' · Cặp búa liềm · Bán kính 10m' : ''}`;
   button.setAttribute('aria-label', `${button.title} · Phím ${skill.key}`);
 }
+$('viewport').appendChild(skillsBar);
+const primaryAttack=document.querySelector('[data-action="attack"]');
+primaryAttack.innerHTML='<kbd>SPACE / E</kbd><span class="action-icon">⚔</span><small>Tấn công</small>';
+const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1]];
+[...skillsBar.children].filter(b=>b!==primaryAttack).forEach((b,i)=>{
+  const [row,col]=ringPositions[i];b.style.gridRow=row;b.style.gridColumn=col;
+});
 const renderer = new Renderer($('game'), $('minimap'));
 const network = new Network(game, (online, connection) => {
   const labels = {local:'● Chơi đơn · Lưu trên thiết bị', connecting:'◌ Đang kết nối', reconnecting:'◌ Mất mạng · Đang kết nối lại', 'signed-out':'○ Cần đăng nhập lại'};
@@ -109,6 +118,7 @@ const localAction = game.action.bind(game),
   localSave = game.save.bind(game);
 let nextAutoAttack=0, heldAttack=false;
 game.action = type => {
+  if(type==='attack' && !game.paused && game.nearestNPC() && !game.combatTarget()) return game.interact();
   if(game.paused || (type==='attack' && performance.now()<nextAutoAttack)) return;
   const target=game.combatTarget();
   if(Object.hasOwn(SKILLS,type) && !SKILLS[type].selfCast && !target) return toast('Nhấp vào quái hoặc nhấn Tab để khóa mục tiêu trước.');
@@ -297,14 +307,14 @@ function npcPanel(id) {
       npcPanel(id);sync();
     };
   } else if (id === 'healer') {
-    open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · LINH</div><h2>Nữ pháp sư cầm trượng</h2><p>Linh đi theo bạn và tự hồi 25 HP mỗi 3 giây khi bạn mất máu, trong tầm 9 m và không bị vật cản che khuất.</p><p>Thuê một lần, lưu cùng nhân vật. Linh có thể đồng hành cùng Bình.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-healer" ${p.healer?'disabled':''}>${p.healer?'Linh đang đồng hành':'Thuê Linh · 100 vàng'}</button>`);
+    open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · LINH</div><h2>Nữ pháp sư cầm trượng</h2><p>Linh đi theo bạn và tự hồi 25 HP mỗi 3 giây khi bạn mất máu, trong tầm 9 m và không bị vật cản che khuất.</p><p>Đồng hành đến khi bạn chết hoặc đăng xuất; sau đó cần thuê lại. Linh có thể đi cùng Bình.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-healer" ${p.healer?'disabled':''}>${p.healer?'Linh đang đồng hành':'Thuê Linh · 100 vàng'}</button>`);
     $('hire-healer').onclick=async()=>{
       if(network.managed) await network.send('hire-healer');
       else {game.hireHealer();game.save(storage);}
       npcPanel(id);sync();
     };
   } else if (id === 'mercenary') {
-    open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · BÌNH</div><h2>Lính AK đội mũ cối</h2><p>Bình sẽ đi theo bạn, tự bắn quái trong tầm 13 m. Mỗi loạt gây 12 sát thương, cách nhau 0,45 giây. Quái bị hạ vẫn cho bạn vàng, EXP và tiến độ nhiệm vụ.</p><p>Thuê một lần, đồng hành lâu dài và lưu cùng nhân vật. Mỗi nhân vật có một lính thuê.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-companion" ${p.companion?'disabled':''}>${p.companion?'Bình đang đồng hành':'Thuê Bình · 100 vàng'}</button>`);
+    open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · BÌNH</div><h2>Lính AK đội mũ cối</h2><p>Bình sẽ đi theo bạn, tự bắn quái trong tầm 13 m. Mỗi loạt gây 12 sát thương, cách nhau 0,45 giây. Quái bị hạ vẫn cho bạn vàng, EXP và tiến độ nhiệm vụ.</p><p>Đồng hành đến khi bạn chết hoặc đăng xuất; sau đó cần thuê lại. Mỗi nhân vật có một lính thuê.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-companion" ${p.companion?'disabled':''}>${p.companion?'Bình đang đồng hành':'Thuê Bình · 100 vàng'}</button>`);
     $('hire-companion').onclick=async()=>{
       if(network.managed) await network.send('hire-companion');
       else {game.hireCompanion();game.save(storage);}
@@ -394,6 +404,25 @@ function panel(type) {
     };
   } else if (type === 'character') {
     open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ</div><h2 id="profile-name"></h2><div class="stats"><div>Cấp độ <b>${p.level}</b></div><div>Hệ phái <b>Kiếm sĩ</b></div><div>Sinh lực <b>${Math.ceil(p.hp)}/${maxHp(p)}</b></div><div>Năng lượng <b>${game.devCheats?'∞':`${Math.floor(p.mp)}/${maxMp(p)}`}</b></div><div>Đòn thường <b>${attackDamage(p)}</b></div><div>Slime nhiệm vụ <b>${Math.min(5, p.kills)}/5</b></div></div><p>Đang cầm ${equippedWeapon(p).name} · Tầm ${equippedWeapon(p).range} · ${equippedWeapon(p).cooldown}s/đòn. ${equippedWeapon(p).strength} Skill nhận thêm ${equippedWeapon(p).skillBonus} sát thương từ vũ khí.</p><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button>`);
+    const allocation=document.createElement('div');
+    allocation.className='attribute-panel';
+    const refresh=()=>{
+      allocation.innerHTML=`<p>Điểm chưa cộng: <b>${game.p.statPoints || 0}</b> · Mỗi cấp +10 điểm</p>`;
+      for(const [key,label] of Object.entries(ATTRIBUTES)) {
+        const row=document.createElement('div');row.className='attribute-row';
+        const text=document.createElement('span');
+        text.textContent=`${label}: ${attributeBonus(game.p,key)} điểm · +${['health','mana'].includes(key)?10:1}/điểm`;
+        const button=document.createElement('button');button.textContent='+1';button.disabled=!(game.p.statPoints>0);
+        button.onclick=async()=>{
+          button.disabled=true;
+          if(network.managed) {try {await network.rpc('action',{action:'allocate-stat',stat:key});} catch(error) {toast(error.message);}}
+          else {game.allocateStat(key);game.save(storage);}
+          refresh();sync();
+        };
+        row.append(text,button);allocation.append(row);
+      }
+    };
+    refresh();$('profile-name').after(allocation);
     $('profile-name').textContent = p.name;
     $('rename').value = p.name;
     $('rename-button').onclick = async () => {
@@ -469,6 +498,10 @@ function sync() {
     button.setAttribute('aria-disabled', String(!!noMana || !!wrongWeapon || game.cool[k] > .05));
   }
   const npc = game.nearestNPC();
+  const interacting=!!npc && !game.combatTarget();
+  primaryAttack.querySelector('.action-icon').textContent=interacting?'?':'⚔';
+  primaryAttack.querySelector('small').textContent=interacting?'Tương tác':equippedWeapon(p).auto?'Giữ để đánh':'Tấn công';
+  primaryAttack.setAttribute('aria-label',interacting?`Nói chuyện với ${npc.name}`:'Tấn công');
   $('interact-hint').style.display = npc ? 'block' : 'none';
   $('interact-hint').textContent = npc ? `[E] Nói chuyện với ${npc.name}` : '';
 }
@@ -556,7 +589,7 @@ window.addEventListener('blur',resetStick);
 document.addEventListener('visibilitychange',resetStick);
 for(const button of [document.querySelector('[data-action="attack"]'),$('touch-attack')]) {
   button.addEventListener('pointerdown',event=>{
-    if(button.id==='touch-attack' && game.nearestNPC()) return;
+    if(game.nearestNPC() && !game.combatTarget()) return;
     heldAttack=true;button.setPointerCapture(event.pointerId);
     if(equippedWeapon(game.p).auto) game.action('attack');
   });

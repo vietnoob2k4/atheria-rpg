@@ -25,18 +25,3 @@ SELECT id, jsonb_build_object('weapons', character->'weapons', 'weapon', charact
   'horse', character->'horse', 'mounted', character->'mounted',
   'companion', character->'companion', 'healer', character->'healer')
 FROM aetheria.accounts ON CONFLICT (account_id) DO NOTHING;
-
--- Preserve the existing runtime roles' DML access for the new private table.
-DO $$
-DECLARE permission RECORD;
-BEGIN
-  FOR permission IN
-    SELECT DISTINCT grantee, privilege_type FROM information_schema.role_table_grants
-    WHERE table_schema = 'aetheria' AND table_name = 'accounts'
-      AND privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
-      AND grantee <> current_user AND grantee <> 'PUBLIC'
-  LOOP
-    EXECUTE format('GRANT %s ON aetheria.account_inventory TO %I',
-      permission.privilege_type, permission.grantee);
-  END LOOP;
-END $$;

@@ -1,3 +1,4 @@
+import { attributeBonus } from './attributes.js';
 export const WORLD_UNITS_PER_METRE = 20;
 // Shared by client and authoritative server. One equipped id, separate ownership list.
 export const WEAPONS = Object.freeze({
@@ -29,4 +30,4 @@ export function normalizeEquipment(data) {
   const id=weaponId(data);
   return {weapons,weapon:weapons.includes(id)?id:'sword'};
 }
-export const attackDamage = player => equippedWeapon(player).damage + equippedWeapon(player).scaling * player.level;
+export const attackDamage = player => equippedWeapon(player).damage + equippedWeapon(player).scaling * player.level + attributeBonus(player,'attack');

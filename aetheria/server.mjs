@@ -84,6 +84,7 @@ export function createGameServer({store, env=process.env}) {
     return s.saving;
   }
   async function dropSession(s) {
+    s.game.dismissCompanions();
     await persist(s);
     s.socket?.close(4001,'Session ended');
     sessions.delete(s.token);
@@ -120,6 +121,7 @@ export function createGameServer({store, env=process.env}) {
       if(!devCheatsAllowed) throw new PublicError(403,'Chế độ phát triển đã bị tắt trên máy chủ này.');
       g.setDevCheats(!g.devCheats);return;
     }
+    if(action==='allocate-stat') {g.allocateStat(data.stat);return;}
     if(action==='buy-pet') {g.buyPet(data.pet);return;}
     if(action==='equip-pet') {g.equipPet(data.pet);return;}
     if(action==='rent-horse') {g.rentHorse();return;}
@@ -183,7 +185,7 @@ export function createGameServer({store, env=process.env}) {
     return accountLock(key,async()=>{
       const account=await (register?store.register(data.username,data.password):store.login(data.username,data.password));
       const old=accounts.get(account.id);
-      if(old) {await persist(old); account.character={...old.game.p}; account.revision=old.revision;}
+      if(old) {old.game.dismissCompanions();await persist(old); account.character={...old.game.p}; account.revision=old.revision;}
       // Check capacity before replacing any existing session.
       const guest=tokenFor(req) && sessions.get(tokenFor(req));
       if(!old && !guest && sessions.size>=capacity) throw new PublicError(503,'Phòng đã đầy.');
@@ -193,6 +195,7 @@ export function createGameServer({store, env=process.env}) {
       if(old) {old.socket?.close(4001,'Signed in elsewhere');sessions.delete(old.token);accounts.delete(account.id);}
       if(guest && guest!==old) await dropSession(guest);
       const s=createSession(token,account);
+      s.game.dismissCompanions();
       s.seen=Date.now();
       return s;
     });
@@ -237,6 +240,7 @@ export function createGameServer({store, env=process.env}) {
           return json(res,200,{ok:true});
         }
         if(pathname==='/api/auth/logout') {
+          s.game.dismissCompanions();
           await persist(s);
           if(s.accountId) await store.revokeSession(s.token);
           await dropSession(s);

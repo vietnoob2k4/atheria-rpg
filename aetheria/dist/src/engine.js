@@ -1,3 +1,4 @@
+import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js';
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
@@ -26,6 +27,8 @@ export const SAVE_KEY = 'aetheria-save-v1';
 export function freshPlayer() {
   return {
     name: 'Lữ khách',
+    attributes:{attack:0,defense:0,mana:0,health:0},
+    statPoints:0,
     x: WORLD.spawn.x,
     y: WORLD.spawn.y,
     level: 1,
@@ -52,11 +55,11 @@ export function freshPlayer() {
   };
 }
 export function maxHp(p) {
-  return 100 + p.level * 20 + (p.horse===true && p.mounted===true?80:0);
+  return 100 + p.level * 20 + attributeBonus(p,'health')*10 + (p.horse===true && p.mounted===true?80:0);
 }
 export function moveSpeed(p) { return p.horse===true && p.mounted===true?210:140; }
 export function maxMp(p) {
-  return 50 + p.level * 10;
+  return 50 + p.level * 10 + attributeBonus(p,'mana')*10;
 }
 export function nextXp(p) {
   return p.level * 100;
@@ -68,6 +71,7 @@ export function readSave(storage) {
     const p = freshPlayer();
     for (const k of ['level', 'xp', 'gold', 'potions', 'mpPotions', 'kills', 'quest']) if (Number.isFinite(s.player[k])) p[k] = Math.max(0, Math.floor(s.player[k]));
     p.level = Math.min(99, Math.max(1, p.level));
+    Object.assign(p,normalizeAttributes({...s.player,level:p.level}));
     p.quest = Math.min(3, p.quest);
     p.armor = Math.min(3, Math.max(0, Math.floor(Number(s.player.armor)) || 0));
     p.gift = s.player.gift === true;
@@ -93,6 +97,7 @@ export function readSave(storage) {
 export class Game {
   constructor(player = freshPlayer(), events = () => {}) {
     this.p = player;
+    Object.assign(player,normalizeAttributes(player));
     this.events = events;
     this.enemies = makeEnemies();
     this.effects = [];
@@ -125,6 +130,16 @@ export class Game {
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
+  allocateStat(key) {
+    if(!Object.hasOwn(ATTRIBUTES,key) || this.p.statPoints<1) return false;
+    this.p.attributes[key]++;this.p.statPoints--;
+    return true;
+  }
+  dismissCompanions() {
+    this.p.companion=false;this.p.healer=false;
+    this.companion=null;this.healer=null;
+    if(this.companions) this.companions=this.companions.filter(ally=>!ally.own);
+  }
   setDevCheats(enabled) {
     this.devCheats=enabled===true;
     this.emit('toast',this.devCheats?'DEV: Đã bật vàng và mana vô hạn.':'DEV: Đã tắt vàng và mana vô hạn.');
@@ -156,9 +171,10 @@ export class Game {
     while (p.xp >= nextXp(p)) {
       p.xp -= nextXp(p);
       p.level++;
+      p.statPoints+=10;
       p.hp = maxHp(p);
       p.mp = maxMp(p);
-      this.emit('toast', `Lên cấp ${p.level}! Sinh lực và năng lượng đã hồi phục.`);
+      this.emit('toast', `Lên cấp ${p.level}! +10 điểm chỉ số! Sinh lực và năng lượng đã hồi phục.`);
       this.effects.push({
         x: p.x,
         y: p.y - 35,
@@ -265,7 +281,7 @@ export class Game {
       if(!this.devCheats) p.mp -= skill.mp;
       this.cool[type] = skill.cooldown;
       if(type==='orbitSaw') {
-        this.orbitSaws={x:p.x,y:p.y,elapsed:0,damage:skill.damage+p.level*2+weapon.skillBonus,hits:new Map()};
+        this.orbitSaws={x:p.x,y:p.y,elapsed:0,damage:skill.damage+p.level*2+weapon.skillBonus+attributeBonus(p,'attack'),hits:new Map()};
         this.emit('sound','attack');return;
       }
       this.vfx.push({ type, x: center.x, y: center.y, facing: p.facing,
@@ -298,7 +314,7 @@ export class Game {
     for (const e of candidates) {
       hits++;
       const critical=!skill && weapon.kind==='dagger' && this.weaponCombo%3===0;
-      const damage=skill ? skill.damage+p.level*4+weapon.skillBonus : Math.max(1,Math.round(attackDamage(p)*(critical?2:1)*(weapon.style==='shotgun'?1-.5*Math.hypot(e.x-p.x,e.y-p.y)/weapon.range:1)));
+      const damage=skill ? skill.damage+p.level*4+weapon.skillBonus+attributeBonus(p,'attack') : Math.max(1,Math.round(attackDamage(p)*(critical?2:1)*(weapon.style==='shotgun'?1-.5*Math.hypot(e.x-p.x,e.y-p.y)/weapon.range:1)));
       const actualDamage=Math.min(Math.max(0,e.hp),damage);
       e.hp -= damage;
       e.hit = .2;
@@ -544,7 +560,7 @@ export class Game {
         const dx = p.x - e.x, dy = p.y - (e.y - 40);
         const diff = Math.abs(Math.atan2(dy, dx) - e.aim);
         if (Math.hypot(dx, dy) <= 340 && Math.min(diff, Math.PI * 2 - diff) < .32 && this.invulnerable <= 0) {
-          const damage = Math.max(1, 38 - (p.armor || 0) * 2);
+          const damage = Math.max(1, 38 - (p.armor || 0) * 2 - attributeBonus(p,'defense'));
           p.hp -= damage;
           this.invulnerable = .45;
           this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#ffb36b', life: .9 });
@@ -564,7 +580,7 @@ export class Game {
   }
   ogreImpact(e) {
     if(this.invulnerable>0 || Math.hypot(this.p.x-e.slamX,this.p.y-e.slamY)>125) return;
-    const damage=Math.max(1,42-(this.p.armor || 0)*2);
+    const damage=Math.max(1,42-(this.p.armor || 0)*2-attributeBonus(this.p,'defense'));
     this.p.hp-=damage;this.invulnerable=.45;
     this.effects.push({x:this.p.x,y:this.p.y-35,text:`−${damage}`,color:'#ffb36b',life:.9});
     if(this.p.hp<=0) this.defeatPlayer();
@@ -588,6 +604,7 @@ export class Game {
     return distance>50?{tx:p.x,ty:p.y}:{tx:e.x,ty:e.y};
   }
   defeatPlayer() {
+    this.dismissCompanions();
     const p = this.p;
     p.hp = maxHp(p);
     p.x = WORLD.spawn.x;
@@ -647,7 +664,7 @@ export class Game {
       e.attackTimer -= dt;
       if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type === 'ogre'?22:e.type === 'dragon' ? 30 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2);
+        const damage = Math.max(1, (e.type === 'ogre'?22:e.type === 'dragon' ? 30 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2 - attributeBonus(p,'defense'));
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;
@@ -658,15 +675,7 @@ export class Game {
           color: '#ff9a85',
           life: .8
         });
-        if (p.hp <= 0) {
-          p.hp = maxHp(p);
-          p.x = WORLD.spawn.x;
-          p.y = WORLD.spawn.y;
-          p.gold = Math.max(0, p.gold - 10);
-          this.target = null;
-          this.orbitSaws=null;
-          this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
-        }
+        if (p.hp <= 0) this.defeatPlayer();
       }
     }
   }

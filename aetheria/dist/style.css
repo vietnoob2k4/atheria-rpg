@@ -1079,3 +1079,27 @@ dialog.arsenal-modal { width:min(820px,94vw); max-height:86vh; overflow-y:auto; 
 #joystick-knob { width:44px; height:44px; border-radius:50%; background:#d5b77acc; border:2px solid #f3deb1; pointer-events:none; }
 nav { gap:14px; margin-left:0; }
 @media(max-width:850px) { nav button:last-child,nav button.selected { display:block; } header { height:auto; flex-wrap:wrap; padding:12px; gap:10px; } nav { order:2; width:100%; justify-content:space-around; } .screen { margin:16px; padding:18px; } .auth-actions { flex-wrap:wrap; } }
+
+/* Combat controls remain beside the right thumb on every screen size. */
+.viewport > .skills {
+  --combat-size:52px;position:absolute;right:12px;bottom:16px;z-index:8;
+  display:grid;grid-template-columns:repeat(4,var(--combat-size));
+  grid-template-rows:repeat(4,var(--combat-size));gap:6px;
+  pointer-events:none;justify-content:end;
+}
+.viewport > .skills .skill {pointer-events:auto;width:var(--combat-size);height:var(--combat-size);min-width:0;border-radius:50%;font-size:23px;margin:0;touch-action:none;}
+.viewport > .skills .skill small {font-size:7px;line-height:1.1;white-space:normal;}
+.viewport > .skills .skill kbd {font-size:7px;top:-3px;}
+.viewport > .skills .skill-cost {font-size:6px;margin-top:1px;}
+.viewport > .skills .skill i {border-radius:50%;}
+.viewport > .skills .skill.sword {grid-column:3 / 5;grid-row:3 / 5;width:96px;height:96px;justify-self:center;align-self:center;font-size:36px;}
+.viewport > .skills .skill.sword small {font-size:11px;}
+#touch-attack {display:none!important;}
+.attribute-row {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0;}
+.attribute-row button {padding:8px 16px;min-height:40px;}
+.attribute-panel {padding:12px;background:#152630;border:1px solid #776a47;border-radius:8px;}
+@media(max-width:600px) {
+ .viewport > .skills {--combat-size:44px;gap:5px;right:6px;bottom:10px;}
+ .viewport > .skills .skill.sword {width:82px;height:82px;}
+ .viewport > .skills .skill small {font-size:6px;}
+}
