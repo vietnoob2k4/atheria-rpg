@@ -506,7 +506,7 @@ export class Game {
     for (const k of Object.keys(this.cool)) this.cool[k] = Math.max(0, this.cool[k] - dt);
     this.attackAnim = Math.max(0, this.attackAnim - dt);
     this.invulnerable = Math.max(0, this.invulnerable - dt);
-    p.mp = Math.min(maxMp(p), p.mp + dt * 2.5);
+    if (p.mp < maxMp(p)) p.mp = Math.min(maxMp(p), p.mp + dt * 2.5);
     let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
       dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
     if (!dx && !dy && this.analog) { dx = this.analog.x; dy = this.analog.y; }

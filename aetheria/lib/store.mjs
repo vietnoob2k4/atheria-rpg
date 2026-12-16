@@ -18,8 +18,8 @@ export function credentials(username, password) {
 export function restoreCharacter(data) {
   // Accept only known fields and valid world positions, never prototype properties.
   const p = readSave({getItem: key => key === SAVE_KEY ? JSON.stringify({version:1, player:data}) : null});
-  if (Number.isFinite(data?.hp)) p.hp = Math.max(1, Math.min(maxHp(p), data.hp));
-  if (Number.isFinite(data?.mp)) p.mp = Math.max(0, Math.min(maxMp(p), data.mp));
+  if (Number.isFinite(data?.hp)) p.hp = Math.max(1, data.hp);
+  if (Number.isFinite(data?.mp)) p.mp = Math.max(0, data.mp);
   p.facing = data?.facing === -1 ? -1 : 1;
   return p;
 }
