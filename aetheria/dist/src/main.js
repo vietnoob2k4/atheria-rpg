@@ -16,6 +16,9 @@ let content = modalContent;
 let activeScreen = 'lobby', profileTab = 'character', embeddedProfile = false;
 function showScreen(name) {
   resetStick();
+  document.body.classList.toggle('playing',name==='world');
+  $('utility-menu').hidden=true;$('utility-toggle').setAttribute('aria-expanded','false');
+  $('chat-drawer').hidden=true;
   activeScreen = name; heldAttack = false; game.keys.clear(); game.analog = null; game.target = null;
   game.paused = name !== 'world' || modal.open;
   for (const id of ['lobby','world','status']) $(id+'-screen').hidden = id !== name;
@@ -49,6 +52,7 @@ function log(text) {
   $('chat-log').append(line);
   while ($('chat-log').children.length > 50) $('chat-log').firstChild.remove();
   $('chat-log').scrollTop = 100000;
+  $('message-ticker').textContent=[...$('chat-log').children].slice(-6).map(line=>line.textContent).join('     ✦     ');
 }
 function toast(text) {
   $('toast').textContent = text;
@@ -98,6 +102,21 @@ for (const [id, skill] of Object.entries(SKILLS)) {
   button.setAttribute('aria-label', `${button.title} · Phím ${skill.key}`);
 }
 $('viewport').appendChild(skillsBar);
+$('chat-drawer').appendChild(document.querySelector('.chat'));
+$('utility-toggle').onclick=()=>{
+  const menu=$('utility-menu');menu.hidden=!menu.hidden;
+  $('utility-toggle').setAttribute('aria-expanded',String(!menu.hidden));
+};
+$('utility-chat').onclick=()=>{
+  $('chat-drawer').hidden=false;$('utility-menu').hidden=true;
+  $('utility-toggle').setAttribute('aria-expanded','false');$('chat-input').focus();
+};
+$('close-chat').onclick=()=>{$('chat-drawer').hidden=true;$('chat-input').blur();};
+document.querySelectorAll('[data-utility]').forEach(button=>button.onclick=()=>{
+  $('utility-menu').hidden=true;$('utility-toggle').setAttribute('aria-expanded','false');
+  $(button.dataset.utility).click();
+});
+
 const primaryAttack=document.querySelector('[data-action="attack"]');
 primaryAttack.innerHTML='<kbd>SPACE / E</kbd><span class="action-icon">⚔</span><small>Tấn công</small>';
 const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1]];
@@ -463,6 +482,7 @@ function sync() {
   $('world-day').classList.toggle('night',sky.night);
   $('save-status').textContent = network.persistence?.error ? 'Chưa lưu được lên DB · đang thử lại' : network.account ? 'Nhân vật được lưu trên DB online' : network.managed ? 'Chơi khách · chưa lưu lên DB' : 'Lưu trên trình duyệt';
   const p = game.p;
+  $('utility-mount').hidden=!p.horse;
   const weapon=equippedWeapon(p);
   $('equipped-weapon').textContent=`${weapon.icon} ${weapon.name} · ${attackDamage(p)} sát thương · Tầm ${weapon.range}`;
   const attackButton=document.querySelector('[data-action="attack"]');
@@ -546,6 +566,10 @@ $('game').addEventListener('pointerdown', e => {
   game.target=point;
 });
 window.addEventListener('keydown', e => {
+  if(e.key==='Escape' && (!$('utility-menu').hidden || !$('chat-drawer').hidden)) {
+    $('utility-menu').hidden=true;$('chat-drawer').hidden=true;
+    $('utility-toggle').setAttribute('aria-expanded','false');$('chat-input').blur();return;
+  }
   if (e.target.matches('input,textarea,select,[contenteditable="true"]') || game.paused) return;
   const k = controlKey(e);
   if(k==='tab') {e.preventDefault();if(!e.repeat) {game.cycleTarget();sync();}return;}
