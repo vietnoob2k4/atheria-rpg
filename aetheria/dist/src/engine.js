@@ -4,7 +4,7 @@ import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { updateCompanion, updateHealer, updateSamuraiAlly } from './companion.js';
+import { updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly } from './companion.js';
 import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
@@ -53,6 +53,7 @@ export function freshPlayer() {
     companion: false,
     healer: false,
     samuraiAlly: false,
+    spearAlly: false,
     pets: [],
     pet: null,
     horse: false,
@@ -86,6 +87,7 @@ export function readSave(storage) {
     p.companion = s.player.companion === true;
     p.healer = s.player.healer === true;
     p.samuraiAlly = s.player.samuraiAlly === true;
+    p.spearAlly = s.player.spearAlly === true;
     p.horse = s.player.horse === true;
     p.mounted = p.horse && s.player.mounted === true;
     Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player),normalizeGear(s.player));
@@ -139,6 +141,7 @@ export class Game {
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.samuraiAlly = player.samuraiAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.spearAlly = player.spearAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
   allocateStat(key) {
     if(!Object.hasOwn(ATTRIBUTES,key) || this.p.statPoints<1) return false;
@@ -421,6 +424,14 @@ export class Game {
     this.emit('toast','Ayaka đã đồng hành cùng bạn! Cô ấy sẽ theo sau và chém quái.');
     return true;
   }
+  toggleSpearAlly(follow = !this.p.spearAlly) {
+    const npc = NPCS.find(n => n.id === 'pham_duc');
+    if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 80) { this.emit('toast', 'Đến gần Phạm Đức để tương tác.'); return false; }
+    this.p.spearAlly = !!follow;
+    this.spearAlly = this.p.spearAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
+    this.emit('toast', this.p.spearAlly ? 'Phạm Đức đã đồng hành cùng bạn!' : 'Phạm Đức đã ở lại làng luyện tập.');
+    return true;
+  }
   nearNpc(id, label) {
     if (this.nearestNPC()?.id === id) return true;
     this.emit('toast', `Đến gần ${label} trước.`);
@@ -580,6 +591,7 @@ export class Game {
     updateCompanion(this,dt);
     updateHealer(this,dt,maxHp(p));
     updateSamuraiAlly(this,dt);
+    updateSpearAlly(this,dt);
     updatePet(this,dt,maxHp(p),maxMp(p));
     if (simulateEnemies) {
       this.updateCombatAI(dt);

@@ -9,7 +9,7 @@ export const WORLD = {
 };
 export const SAMURAI_ARENA=Object.freeze({x:3300,y:520,radius:320});
 export const OGRE_CAMP=Object.freeze({x:1710,y:580,radius:270,boss:{x:1740,y:570},fires:[{x:1560,y:430},{x:1870,y:700}],rocks:[{x:1470,y:320,r:24},{x:1690,y:290,r:30},{x:1910,y:410,r:26},{x:1930,y:790,r:30},{x:1620,y:850,r:25},{x:1460,y:770,r:21}]});
-export const NPCS = [{id:'petkeeper',name:'An',role:'Thú cưng · Mua và đồng hành',x:680,y:740,color:'#a99ec7'}, {id:'stable',name:'Dũng',role:'Giữ ngựa · Thuê 200 vàng',x:170,y:480,color:'#bda070'}, {id:'healer', name:'Linh', role:'Nữ pháp sư hồi máu · 100 vàng', x:520, y:710, color:'#b69acf'}, {id:'mercenary', name:'Bình', role:'Lính thuê AK · 100 vàng', x:640, y:610, color:'#798b4e'}, {id:'sakura_samurai', name:'Ayaka', role:'Nữ Samurai · Đồng hành miễn phí', x:2075, y:545, color:'#e8a2c8'}, {
+export const NPCS = [{id:'petkeeper',name:'An',role:'Thú cưng · Mua và đồng hành',x:680,y:740,color:'#a99ec7'}, {id:'stable',name:'Dũng',role:'Giữ ngựa · Thuê 200 vàng',x:170,y:480,color:'#bda070'}, {id:'healer', name:'Linh', role:'Nữ pháp sư hồi máu · 100 vàng', x:520, y:710, color:'#b69acf'}, {id:'mercenary', name:'Bình', role:'Lính thuê AK · 100 vàng', x:640, y:610, color:'#798b4e'}, {id:'sakura_samurai', name:'Ayaka', role:'Nữ Samurai · Đồng hành miễn phí', x:2075, y:545, color:'#e8a2c8'}, {id:'pham_duc', name:'Phạm Đức', role:'Thương thủ · Đồng hành miễn phí', x:520, y:400, color:'#3a6896'}, {
   id: 'alchemist',
   name: 'Mira',
   role: 'Nhà giả kim · Bình máu/mana',

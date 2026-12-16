@@ -811,6 +811,7 @@ export class Renderer {
         if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else if(n.id==='sakura_samurai') drawFemaleSamurai(c,n,0,(...args)=>this.rect(c,...args));
+        else if(n.id==='pham_duc') this.person(c,n.x,n.y,n.color,0,1,true,'spear');
         else {
           if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
           if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
@@ -881,13 +882,14 @@ export class Renderer {
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#9fc8ff';
       c.fillText(g.name,g.x,g.y-62);
     }});
-    const companions=game.companions || [...(game.companion?[{...game.companion,kind:'soldier',own:true}]:[]),...(game.healer?[{...game.healer,kind:'healer',own:true}]:[]),...(game.samuraiAlly?[{...game.samuraiAlly,kind:'samurai',own:true}]:[])];
+    const companions=game.companions || [...(game.companion?[{...game.companion,kind:'soldier',own:true}]:[]),...(game.healer?[{...game.healer,kind:'healer',own:true}]:[]),...(game.samuraiAlly?[{...game.samuraiAlly,kind:'samurai',own:true}]:[]),...(game.spearAlly?[{...game.spearAlly,kind:'spear',own:true}]:[])];
     for(const ally of companions) entities.push({y:ally.y,draw:()=>{
       if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
       else if(ally.kind==='samurai') drawFemaleSamurai(c,ally,ally.walking?game.time:0,(...args)=>this.rect(c,...args));
+      else if(ally.kind==='spear') this.person(c,ally.x,ally.y,'#3a6896',ally.walking?game.time:0,ally.facing,true,'spear');
       else this.soldier(c,ally,ally.walking?game.time:0);
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
-      const name=ally.kind==='healer'?'Linh':ally.kind==='samurai'?'Ayaka':'Bình';
+      const name=ally.kind==='healer'?'Linh':ally.kind==='samurai'?'Ayaka':ally.kind==='spear'?'Phạm Đức':'Bình';
       c.fillText(ally.own?`${name} · Đồng đội`:`${name} · ${ally.name}`,ally.x,ally.y-62);
     }});
     const pets=game.petFollowers || (game.petFollower?[{...game.petFollower,own:true}]:[]);

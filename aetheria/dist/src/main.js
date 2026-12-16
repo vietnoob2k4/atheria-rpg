@@ -12,6 +12,7 @@ import { Network } from './network.js';
 import { Game, readSave, maxHp, maxMp, nextXp, SKILLS, SHOP, dayKey } from './engine.js';
 import { daylight, worldSeconds } from './daylight.js';
 import { Renderer } from './render.js';
+import { npcPortraitHtml } from './npc-portraits.js';
 const $ = id => document.getElementById(id),
   modal = $('modal'),
   modalContent = $('modal-content');
@@ -419,6 +420,14 @@ function renderNpcPanel(id) {
       else {game.hireHealer();game.save(storage);}
       npcPanel(id);sync();
     };
+  } else if (id === 'pham_duc') {
+    open(`<div class="eyebrow">THƯƠNG THỦ · PHẠM ĐỨC</div><h2>Chiến binh luyện thương</h2><p>Phạm Đức đang luyện tập thương pháp tại làng. Bạn có muốn mời anh ấy đi theo hỗ trợ đánh quái (30 sát thương mỗi 0,65 giây, miễn phí)?</p><button class="primary" id="toggle-spear">${p.spearAlly ? 'Cho Phạm Đức ở lại làng' : 'Mời Phạm Đức đồng hành'}</button>`);
+    $('toggle-spear').onclick = async () => {
+      const follow = !p.spearAlly;
+      if (network.managed) await network.send('toggle-spear', { follow });
+      else { game.toggleSpearAlly(follow); game.save(storage); }
+      npcPanel(id); sync();
+    };
   } else if (id === 'sakura_samurai') {
     open(`<div class="eyebrow">NỮ SAMURAI · AYAKA</div><h2>Đồng hành vùng Hoa Anh Đào</h2><p>Ayaka đề nghị đi theo giúp đỡ bạn tiêu diệt quái vật và Rối Samurai Maguu Kenki (gây 28 sát thương mỗi 0,55 giây, miễn phí).</p><button class="primary" id="hire-samurai" ${p.samuraiAlly?'disabled':''}>${p.samuraiAlly?'Ayaka đang đồng hành':'Đồng hành cùng Ayaka (Miễn phí)'}</button>`);
     $('hire-samurai').onclick=async()=>{
@@ -506,6 +515,16 @@ function renderNpcPanel(id) {
       toast('Sinh lực và năng lượng đã hồi phục.');
     };
   }
+  const wrap = document.createElement('div');
+  wrap.className = 'npc-layout';
+  const body = document.createElement('div');
+  body.className = 'npc-body';
+  while (content.firstChild) body.append(content.firstChild);
+  const portrait = document.createElement('div');
+  portrait.className = 'npc-portrait';
+  portrait.innerHTML = npcPortraitHtml(id);
+  wrap.append(body, portrait);
+  content.append(wrap);
 }
 function panel(type) {
   if(type === 'inventory' || type === 'character') {

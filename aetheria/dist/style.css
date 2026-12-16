@@ -1254,3 +1254,9 @@ canvas.forge-icon {width:54px;height:54px;image-rendering:pixelated;}
 }
 
 .shop-page-bar > div {flex:1;min-width:0;}.shop-page-bar > button {width:auto;flex:0 0 auto;}
+
+.npc-layout{display:flex;gap:18px;align-items:flex-start}
+.npc-body{flex:1;min-width:0}
+.npc-portrait{width:170px;flex-shrink:0;border-radius:12px;overflow:hidden;border:1px solid rgba(232,196,104,.35);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+.npc-portrait svg,.npc-portrait img{display:block;width:100%;height:auto}
+@media(max-width:640px){.npc-layout{flex-direction:column-reverse;align-items:center}.npc-portrait{width:140px}}

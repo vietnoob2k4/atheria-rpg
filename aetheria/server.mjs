@@ -11,7 +11,7 @@ import { makeGuards, updateGuards } from './dist/src/guards.js';
 import { createStore, PublicError, newToken, restoreCharacter } from './lib/store.mjs';
 
 const root = fileURLToPath(new URL('./dist/', import.meta.url));
-const types = {'.svg':'image/svg+xml', '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8'};
+const types = {'.png':'image/png', '.svg':'image/svg+xml', '.html':'text/html; charset=utf-8', '.css':'text/css; charset=utf-8', '.js':'text/javascript; charset=utf-8'};
 const allowedKeys = new Set(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright']);
 const cleanName = value => String(value || 'Lữ khách').replace(/[\x00-\x1f]/g, '').slice(0,20);
 const json = (res, code, value, headers={}) => { res.writeHead(code, {'Content-Type':'application/json', 'Cache-Control':'no-store', ...headers}); res.end(JSON.stringify(value)); };
@@ -97,7 +97,7 @@ export function createGameServer({store, env=process.env}) {
       players:active.filter(p=>p!==s).map(p=>({...p.game.p, id:p.accountId || p.publicId})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling, invulnerable:g.invulnerable,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
-      companions:active.flatMap(p=>[['soldier',p.game.companion],['healer',p.game.healer],['samurai',p.game.samuraiAlly]].filter(([,ally])=>ally).map(([kind,ally])=>({kind,x:ally.x,y:ally.y,facing:ally.facing,walking:ally.walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
+      companions:active.flatMap(p=>[['soldier',p.game.companion],['healer',p.game.healer],['samurai',p.game.samuraiAlly],['spear',p.game.spearAlly]].filter(([,ally])=>ally).map(([kind,ally])=>({kind,x:ally.x,y:ally.y,facing:ally.facing,walking:ally.walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
       petFollowers:active.filter(owner=>owner.game.petFollower).map(owner=>({kind:owner.game.p.pet,x:owner.game.petFollower.x,y:owner.game.petFollower.y,facing:owner.game.petFollower.facing,walking:owner.game.petFollower.walking,own:owner===s,owner:owner.accountId || owner.publicId,name:owner.game.p.name})),
       sawOrbits:active.filter(owner=>owner.game.orbitSaws).map(owner=>({x:owner.game.p.x,y:owner.game.p.y,elapsed:owner.game.orbitSaws.elapsed,own:owner===s})),
       effects:g.effects, walking:g.walking,
@@ -131,6 +131,7 @@ export function createGameServer({store, env=process.env}) {
     if(action==='hire-healer') {g.hireHealer();return;}
     if(action==='hire-companion') {g.hireCompanion();return;}
     if(action==='hire-samurai') {g.hireSamurai();return;}
+    if(action==='toggle-spear') {g.toggleSpearAlly(data.follow);return;}
     if(action==='buy-item') {g.buyItem(data.item);return;}
     if(action==='claim-gift') {g.claimGift();return;}
     if(action==='claim-daily') {g.claimDaily();return;}
