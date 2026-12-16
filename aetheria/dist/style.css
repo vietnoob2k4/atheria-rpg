@@ -1065,3 +1065,17 @@ dialog.arsenal-modal { width:min(820px,94vw); max-height:86vh; overflow-y:auto; 
 .pet-art { width:120px; height:90px; max-width:100%; align-self:center; image-rendering:pixelated; }
 @media(max-width:400px) { .pet-grid { grid-template-columns:1fr; } }
 .skill.orbitSaw { color:#d7f1ec; background:radial-gradient(ellipse at top,#587c88,#1b303d 80%); border-color:#9fbfc4; }
+
+/* Three independent screens. */
+[hidden] { display:none !important; }
+.screen { max-width:1100px; margin:32px auto; padding:28px; border:1px solid var(--line); background:#162128; border-radius:8px; }
+#lobby-info aside { display:block; border:0; padding:28px 0 0; }
+#lobby-info .adventure { display:none; }
+#world-screen { display:block; max-width:none; padding:14px; }
+#world-screen .viewport { height:65dvh; min-height:360px; }
+#world-screen .world-top,#world-screen .controls-line { display:none; }
+#profile-content input { display:block; width:100%; padding:12px; background:#0c1c22; color:var(--text); border:1px solid var(--line); }
+.joystick { position:absolute; left:24px; bottom:24px; width:124px; height:124px; border-radius:50%; background:#10293288; border:2px solid #d6e0b866; touch-action:none; display:grid; place-items:center; user-select:none; }
+#joystick-knob { width:44px; height:44px; border-radius:50%; background:#d5b77acc; border:2px solid #f3deb1; pointer-events:none; }
+nav { gap:14px; margin-left:0; }
+@media(max-width:850px) { nav button:last-child,nav button.selected { display:block; } header { height:auto; flex-wrap:wrap; padding:12px; gap:10px; } nav { order:2; width:100%; justify-content:space-around; } .screen { margin:16px; padding:18px; } .auth-actions { flex-wrap:wrap; } }

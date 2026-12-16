@@ -91,7 +91,7 @@ export class Network {
         clearTimeout(timeout);
         if(this.socket!==ws) return;
         this.socket=null;clearInterval(this.inputTimer);
-        this.game.keys.clear();this.game.target=null;
+        this.game.keys.clear();this.game.analog=null;this.game.target=null;
         this.rejectPending();
         if(!opened) reject(Error('Không kết nối được WebSocket.'));
         if(this.changingIdentity) return;
@@ -114,7 +114,7 @@ export class Network {
   disconnect() {
     clearTimeout(this.retryTimer);clearInterval(this.inputTimer);
     const ws=this.socket;this.socket=null;ws?.close();this.rejectPending();
-    this.game.keys.clear();this.game.target=null;
+    this.game.keys.clear();this.game.analog=null;this.game.target=null;
   }
   async authenticate(mode,username,password) {
     this.changingIdentity=true;
@@ -150,7 +150,7 @@ export class Network {
     if(this.socket.bufferedAmount>8192) return;
     if([...this.game.keys].some(k=>MOVEMENT_KEYS.has(k))) this.game.target=null;
     const target=this.game.paused?null:this.game.target;
-    this.socket.send(JSON.stringify({type:'input',keys:this.game.paused?[]:[...this.game.keys],target,cancel:!target}));
+    this.socket.send(JSON.stringify({type:'input',keys:this.game.paused?[]:[...this.game.keys],analog:this.game.paused?null:this.game.analog,target,cancel:!target}));
   }
   renderState() {
     // 50 ms interpolation smooths display only; combat always uses server positions.

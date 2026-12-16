@@ -214,6 +214,7 @@ export class Game {
       this.cool.dash = 3;
       let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
         dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
+      if (!dx && !dy && this.analog) { dx = this.analog.x; dy = this.analog.y; }
       if (!dx && !dy) dx = p.facing;
       const n = Math.hypot(dx, dy);
       for (let i = 0; i < 20; i++) {
@@ -493,6 +494,7 @@ export class Game {
     p.mp = Math.min(maxMp(p), p.mp + dt * 2.5);
     let dx = (this.keys.has('d') || this.keys.has('arrowright') ? 1 : 0) - (this.keys.has('a') || this.keys.has('arrowleft') ? 1 : 0),
       dy = (this.keys.has('s') || this.keys.has('arrowdown') ? 1 : 0) - (this.keys.has('w') || this.keys.has('arrowup') ? 1 : 0);
+    if (!dx && !dy && this.analog) { dx = this.analog.x; dy = this.analog.y; }
     if (dx || dy) this.target = null;else if (this.target) {
       dx = this.target.x - p.x;
       dy = this.target.y - p.y;
@@ -504,7 +506,7 @@ export class Game {
     this.walking = !!(dx || dy);
     if (this.walking) {
       const n = Math.hypot(dx, dy),
-        step = moveSpeed(p) * dt;
+        step = moveSpeed(p) * dt * (this.analog && !this.keys.size && !this.target ? Math.min(1, n) : 1);
       if (dx) p.facing = dx > 0 ? 1 : -1;
       const x = p.x + dx / n * step,
         y = p.y + dy / n * step;

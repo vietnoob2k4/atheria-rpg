@@ -222,3 +222,15 @@ Kho `pets` và ô `pet` được lưu cùng JSON nhân vật trong localStorage/
 Orin bán **Shotgun tán xạ — 300 vàng**. Bắn tỏa hình quạt khoảng **55°**, tầm **190 đơn vị (9,5 m)**, tối đa **5 quái/lần**, hồi **1,05 giây**; sát thương cơ bản **38 + 4/cấp**, giảm tuyến tính còn 50% tại cuối tầm. Bắn theo hướng nhìn hoặc hướng quái đang khóa; không xuyên vật cản. Shotgun nằm trong kho vũ khí, vẫn chỉ trang bị một vũ khí và được lưu như các món cũ.
 
 **Phím 8 — Vòng cưa hộ thể:** tiêu hao **28 MP**, hồi **14 giây**, tạo **3 lưỡi cưa** quay ở bán kính **85 đơn vị** quanh người trong **6 giây**. Không cần khóa mục tiêu hay trang bị máy cưa. Mỗi lần chạm gây **18 + 2/cấp + bonus kỹ năng từ vũ khí lúc kích hoạt**; cùng một quái không thể bị trúng nhanh hơn mỗi **0,45 giây**. Chỉ quái chạm một lưỡi cưa mới bị thương, không gây sát thương lập tức cho cả vòng. Có kiểm tra vật cản và lấy mẫu va chạm khi quay. Vòng cưa đi theo nhân vật, không quét sát thương trên cả đoạn đường khi lướt/teleport; mất khi hết thời gian hoặc người chơi bị hạ. Server mô phỏng va chạm, quyết định sát thương/phần thưởng và gửi vòng cưa cho cả phòng; trạng thái kỹ năng đang chạy không lưu vào DB.
+
+### Ba màn hình và kho đồ theo tài khoản
+
+- **Sảnh**: đăng nhập/đăng ký, quản lý tài khoản, phòng online và thông tin nhiệm vụ.
+- **Vào game**: bản đồ, HUD chiến đấu và cần analog kéo để di chuyển. WASD vẫn dùng được trên máy tính.
+- **Nhân vật & Kho đồ**: trạng thái cá nhân, đổi tên, trang bị vũ khí, thú cưng và vật phẩm.
+
+Chạy `npm run db:migrate` bằng tài khoản DB có quyền tạo bảng để bổ sung
+`aetheria.account_inventory`. Migration giữ đồ hiện có trong `accounts.character`
+và chuyển bản sao sang kho riêng theo `account_id`. Nhân vật và kho đồ được lưu
+nguyên tử, kiểm tra revision để tránh ghi đè từ phiên cũ. Chế độ khách không lưu
+vào kho tài khoản. Khi mở sảnh/kho, input di chuyển dừng; thế giới online vẫn tiếp tục chạy.

@@ -106,8 +106,10 @@ export function createGameServer({store, env=process.env}) {
   }
   function input(s,data) {
     s.game.keys=new Set((Array.isArray(data.keys)?data.keys:[]).filter(k=>allowedKeys.has(k)).slice(0,4));
+    const a=data.analog, n=Math.hypot(a?.x,a?.y);
+    s.game.analog = Number.isFinite(n) && n>.1 ? {x:a.x/Math.max(1,n),y:a.y/Math.max(1,n)} : null;
     s.inputAt=Date.now();
-    if(s.game.keys.size) {s.game.target=null;return;}
+    if(s.game.keys.size || s.game.analog) {s.game.target=null;return;}
     if(data.target && Number.isFinite(data.target.x) && Number.isFinite(data.target.y)) s.game.target={x:Math.max(25,Math.min(WORLD.width-25,data.target.x)),y:Math.max(40,Math.min(WORLD.height-25,data.target.y))};
     if(data.cancel) s.game.target=null;
   }
@@ -296,7 +298,7 @@ export function createGameServer({store, env=process.env}) {
     });
     ws.on('close',()=>{
       if(s.socket!==ws) return;
-      s.socket=null;s.game.keys.clear();s.game.target=null;
+      s.socket=null;s.game.keys.clear();s.game.analog=null;s.game.target=null;
       // A replaced login was already saved before the new session was created.
       // Saving it again would advance the DB revision behind the new session.
       if(sessions.get(s.token)===s) persist(s).catch(()=>{});
@@ -307,7 +309,7 @@ export function createGameServer({store, env=process.env}) {
     const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
     const active=[...sessions.values()].filter(s=>Date.now()-s.seen<30000 && s.expires>Date.now());
     for(const s of active) {
-      if(Date.now()-s.inputAt>400) {s.game.keys.clear();s.game.target=null;}
+      if(Date.now()-s.inputAt>400) {s.game.keys.clear();s.game.analog=null;s.game.target=null;}
       s.game.update(dt,false);
     }
     for(const enemy of enemies) {

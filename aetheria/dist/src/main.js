@@ -10,7 +10,21 @@ import { daylight, worldSeconds } from './daylight.js';
 import { Renderer } from './render.js';
 const $ = id => document.getElementById(id),
   modal = $('modal'),
-  content = $('modal-content');
+  modalContent = $('modal-content');
+let content = modalContent;
+let activeScreen = 'lobby', profileTab = 'character', embeddedProfile = false;
+function showScreen(name) {
+  resetStick();
+  activeScreen = name; heldAttack = false; game.keys.clear(); game.analog = null; game.target = null;
+  game.paused = name !== 'world' || modal.open;
+  for (const id of ['lobby','world','status']) $(id+'-screen').hidden = id !== name;
+  document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('selected',b.dataset.screen === name));
+  if(name === 'status') panel(profileTab);
+  if(name !== 'status') $('profile-content').replaceChildren();
+  if(network.online) network.tick();
+  window.dispatchEvent(new Event('resize'));
+}
+
 let storage;
 try {
   storage = window.localStorage;
@@ -104,7 +118,7 @@ game.action = type => {
 };
 game.acceptQuest = () => network.managed ? network.send('quest') : localQuest();
 game.save = store => network.managed ? true : localSave(store);
-network.connect().then(()=>{if(network.config?.persistent && !network.account && !modal.open) accountPanel();});
+network.connect();
 function accountPanel(mode='login') {
   if (network.account) {
     open(`<div class="eyebrow">TÀI KHOẢN ONLINE</div><h2>Hiệp sĩ của bạn</h2><p id="account-name"></p><p>Nhân vật được lưu trên database online. Đăng nhập cùng tài khoản để tiếp tục; mỗi tài khoản điều khiển một nhân vật tại một thời điểm.</p><p id="account-save"></p><div class="auth-actions"><button class="primary" id="open-room">Xem phòng online</button><button class="primary" id="logout-account">Lưu và đăng xuất</button></div><details class="password-settings"><summary>Đổi mật khẩu</summary><form id="password-form"><label for="current-password">Mật khẩu hiện tại</label><input id="current-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required><label for="new-password">Mật khẩu mới</label><input id="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><label for="confirm-password">Nhập lại mật khẩu mới</label><input id="confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><button class="primary" id="change-password">Lưu mật khẩu mới</button><p id="password-message" role="status"></p></form></details><p id="auth-message" role="status"></p>`);
@@ -132,7 +146,7 @@ function accountPanel(mode='login') {
   const register=mode==='register',ready=network.config?.persistent;
   open(`<div class="eyebrow">AETHERIA · TÀI KHOẢN ONLINE</div><h2>${register?'Tạo hiệp sĩ mới':'Đăng nhập vào thế giới'}</h2><div class="auth-tabs"><button id="auth-login" class="${register?'':'selected'}">Đăng nhập</button><button id="auth-register" class="${register?'selected':''}">Tạo tài khoản</button></div><p>${register?'Tài khoản mới bắt đầu với nhân vật mới. Nhân vật chơi khách không chuyển sang tài khoản.':'Nhân vật, trang bị và đồng đội của bạn sẽ được tải từ database online.'}</p><form id="auth-form"><label for="auth-user">Tên tài khoản</label><input id="auth-user" name="username" autocomplete="username" placeholder="3–24 chữ, số hoặc dấu gạch dưới" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required autocapitalize="none" spellcheck="false"><label for="auth-password">Mật khẩu (ít nhất 10 ký tự)</label><input id="auth-password" name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="10" maxlength="128" required>${register?'<label for="auth-confirm">Nhập lại mật khẩu</label><input id="auth-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>':''}<button class="primary auth-submit" type="submit" ${ready?'':'disabled'}>${register?'Tạo tài khoản và vào game':'Đăng nhập và vào game'}</button><p id="auth-message" role="status"></p></form><button class="text-button" id="play-guest">${network.managed?'Tiếp tục chơi khách (không lưu DB)':'Tiếp tục chơi đơn'}</button>`);
   $('auth-login').onclick=()=>accountPanel('login');$('auth-register').onclick=()=>accountPanel('register');
-  $('play-guest').onclick=close;
+  $('play-guest').onclick=()=>{close();showScreen('world');};
   if (!ready) $('auth-message').textContent = network.managed?'Máy chủ chưa kết nối database. Chạy run-lan.sh hoặc run-lan.bat trên máy chủ để bật tài khoản.':'Đang mở bản chơi đơn. Hãy mở địa chỉ LAN do máy chủ hiển thị để đăng nhập và chơi cùng nhau.';
   $('auth-form').onsubmit = async event => {
     event.preventDefault();
@@ -142,7 +156,7 @@ function accountPanel(mode='login') {
     $('auth-message').textContent='Đang kết nối tài khoản…';
     try {
       await network.authenticate(register?'register':'login',$('auth-user').value.trim(),$('auth-password').value);
-      close();toast(register?'Đã tạo tài khoản. Nhân vật sẽ được lưu online.':'Đã tải nhân vật từ database online.');
+      close();showScreen('world');toast(register?'Đã tạo tài khoản. Nhân vật sẽ được lưu online.':'Đã tải nhân vật từ database online.');
     } catch(error) {
       if($('auth-message')) {$('auth-password').value='';$('auth-message').textContent=error.message;button.disabled=false;}
     }
@@ -176,19 +190,23 @@ $('mount-button').onclick=()=>{if(network.managed) network.send('mount');else {g
 $('unlock-target').onclick=()=>{game.selectTarget(null);sync();};
 $('account-button').onclick = accountPanel;
 function open(html) {
+  if(embeddedProfile) { embeddedProfile = false; content = $('profile-content'); content.innerHTML = html; return; }
+  resetStick();
+  content = modalContent;
   modal.classList.remove('arsenal-modal');
   heldAttack=false;
   game.paused = true;
-  game.keys.clear();
+  game.keys.clear(); game.analog = null;
   content.innerHTML = html;
   if (!modal.open) modal.showModal();
 }
 function close() {
   modal.close();
-  game.paused = false;
+  game.paused = activeScreen !== 'world';
   game.keys.clear();
   game.save(storage);
   sync();
+  if(activeScreen === 'status') panel(profileTab);
 }
 $('close-modal').onclick = close;
 modal.addEventListener('cancel', e => {
@@ -358,14 +376,19 @@ function npcPanel(id) {
   }
 }
 function panel(type) {
+  if(type === 'inventory' || type === 'character') {
+    profileTab = type;
+    if(activeScreen !== 'status') { if(modal.open) modal.close(); showScreen('status'); return; }
+  }
+  embeddedProfile = activeScreen === 'status' && ['inventory','character'].includes(type);
   const p = game.p;
   if (type === 'inventory') {
     open(`<div class="eyebrow">HÀNH TRANG · 1 Ô VŨ KHÍ</div><h2>Kho vũ khí của bạn</h2><p>◈ ${goldLabel()} vàng · Đang cầm <b>${equippedWeapon(p).name}</b>. Trang bị món mới sẽ thay món đang cầm, không cộng dồn chỉ số. Cặp búa liềm tính là một bộ vũ khí.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id)).join('')}</div>${petSection()}<div class="item">♥ Bình máu × ${p.potions}<button class="primary" id="use-potion">Dùng · Hồi 80 HP</button></div><div class="item">✦ Bình mana × ${p.mpPotions || 0} · Giáp cấp ${p.armor || 0}<button class="primary" id="use-mana">Dùng · Hồi 60 MP (R)</button></div>`);
     bindWeapons(()=>panel('inventory'));
     bindPets(()=>panel('inventory'));
-    $('use-mana').onclick = () => { close(); game.action('mana'); sync(); };
+    $('use-mana').onclick = () => { showScreen('world'); game.action('mana'); sync(); };
     $('use-potion').onclick = () => {
-      close();
+      showScreen('world');
       game.action('potion');
       sync();
     };
@@ -450,6 +473,7 @@ function sync() {
   $('interact-hint').textContent = npc ? `[E] Nói chuyện với ${npc.name}` : '';
 }
 function navigate(x, y, message) {
+  if(activeScreen !== 'world') showScreen('world');
   closeIfOpen();
   game.target = {
     x,
@@ -513,21 +537,23 @@ document.addEventListener('visibilitychange', () => {
   game.keys.clear();heldAttack=false;
   if (document.hidden) game.save(storage);
 });
-document.querySelectorAll('[data-move]').forEach(b => {
-  const k = {
-    up: 'w',
-    down: 's',
-    left: 'a',
-    right: 'd'
-  }[b.dataset.move];
-  b.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    b.setPointerCapture(e.pointerId);
-    pressControl(game,k);
-    if(network.online) network.tick();
-  });
-  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(event, () => game.keys.delete(k));
-});
+const stick = $('joystick'), knob = $('joystick-knob');
+let stickPointer = null;
+function resetStick() { stickPointer = null; game.analog = null; knob.style.transform = ''; if(network.online) network.tick(); }
+function moveStick(e) {
+  if(e.pointerId !== stickPointer) return;
+  const r = stick.getBoundingClientRect(), radius = r.width / 2 - 22;
+  let x = (e.clientX-r.left-r.width/2)/radius, y = (e.clientY-r.top-r.height/2)/radius;
+  const n = Math.hypot(x,y); if(n>1) { x/=n; y/=n; }
+  game.analog = n<.12 ? null : {x,y}; game.target = null;
+  knob.style.transform = `translate(${x*radius}px,${y*radius}px)`;
+  if(network.online) network.tick();
+}
+stick.onpointerdown = e => { if(game.paused || stickPointer !== null) return; e.preventDefault(); stickPointer=e.pointerId; stick.setPointerCapture(e.pointerId); moveStick(e); };
+stick.onpointermove = moveStick;
+for(const event of ['pointerup','pointercancel','lostpointercapture']) stick.addEventListener(event,e=>{if(e.pointerId===stickPointer) resetStick();});
+window.addEventListener('blur',resetStick);
+document.addEventListener('visibilitychange',resetStick);
 for(const button of [document.querySelector('[data-action="attack"]'),$('touch-attack')]) {
   button.addEventListener('pointerdown',event=>{
     if(button.id==='touch-attack' && game.nearestNPC()) return;
@@ -565,7 +591,7 @@ function frame(now) {
   last = now;
   if(!game.paused && equippedWeapon(game.p).auto && (heldAttack || game.keys.has(' ')) && now>=nextAutoAttack) game.action('attack');
   if (!network.managed) game.update(dt);
-  renderer.render(network.renderState());
+  if(activeScreen === 'world') renderer.render(network.renderState());
   ui += dt;
   if (ui > .1) {
     sync();
@@ -576,3 +602,10 @@ function frame(now) {
 requestAnimationFrame(frame);
 setInterval(() => game.save(storage), 5000);
 window.addEventListener('pagehide', () => game.save(storage));
+
+document.querySelectorAll('[data-screen]').forEach(b => b.onclick = () => showScreen(b.dataset.screen));
+document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => panel(b.dataset.profile));
+$('lobby-login').onclick = () => accountPanel();
+$('lobby-room').onclick = roomPanel;
+$('lobby-info').append(document.querySelector('aside'));
+showScreen('lobby');

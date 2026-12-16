@@ -23,11 +23,14 @@ export function restoreCharacter(data) {
   p.facing = data?.facing === -1 ? -1 : 1;
   return p;
 }
+export function inventoryOf(player) {
+  return Object.fromEntries(['weapons','weapon','pets','pet','potions','mpPotions','armor','horse','mounted','companion','healer'].filter(key => Object.hasOwn(player,key)).map(key => [key,player[key]]));
+}
 export class PostgresStore {
   constructor(pool) { this.pool = pool; this.persistent = true; }
   async init() {
     // A runtime role only needs DML privileges once the owner applied the schema.
-    try { await this.pool.query('SELECT id, character, revision, session_hash FROM aetheria.accounts LIMIT 0'); }
+    try { await this.pool.query('SELECT a.id, a.character, a.revision, a.session_hash, i.items FROM aetheria.accounts a LEFT JOIN aetheria.account_inventory i ON i.account_id=a.id LIMIT 0'); }
     catch (error) {
       if (!['42P01', '3F000'].includes(error.code)) throw error;
       await this.pool.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
@@ -39,8 +42,8 @@ export class PostgresStore {
     const derived = await scrypt(password, salt, 64);
     const p = freshPlayer(); p.name = username;
     try {
-      const result = await this.pool.query('INSERT INTO aetheria.accounts (id, username, password_hash, character) VALUES ($1,$2,$3,$4) RETURNING *',
-        [randomUUID(), username, `${salt}:${derived.toString('hex')}`, JSON.stringify(p)]);
+      const result = await this.pool.query('WITH created AS (INSERT INTO aetheria.accounts (id, username, password_hash, character) VALUES ($1,$2,$3,$4) RETURNING *), inventory AS (INSERT INTO aetheria.account_inventory(account_id,items) SELECT id,$5::jsonb FROM created) SELECT * FROM created',
+        [randomUUID(), username, `${salt}:${derived.toString('hex')}`, JSON.stringify(p), JSON.stringify(inventoryOf(p))]);
       return result.rows[0];
     } catch (error) {
       if (error.code === '23505') throw new PublicError(409, 'Tên tài khoản đã được sử dụng.');
@@ -49,7 +52,7 @@ export class PostgresStore {
   }
   async login(username, password) {
     username = credentials(username, password);
-    const result = await this.pool.query('SELECT * FROM aetheria.accounts WHERE username=$1', [username]);
+    const result = await this.pool.query(`SELECT a.*, a.character || COALESCE(i.items, '{}'::jsonb) AS character FROM aetheria.accounts a LEFT JOIN aetheria.account_inventory i ON i.account_id=a.id WHERE a.username=$1`, [username]);
     const account = result.rows[0];
     const [salt, encoded] = (account?.password_hash || `${'0'.repeat(32)}:${'0'.repeat(128)}`).split(':');
     const derived = await scrypt(password, salt, 64);
@@ -70,12 +73,12 @@ export class PostgresStore {
     await this.pool.query("UPDATE aetheria.accounts SET session_hash=$2, session_expires=NOW()+INTERVAL '7 days' WHERE id=$1", [accountId, tokenHash(token)]);
   }
   async getSession(token) {
-    const result = await this.pool.query('SELECT * FROM aetheria.accounts WHERE session_hash=$1 AND session_expires>NOW()', [tokenHash(token)]);
+    const result = await this.pool.query(`SELECT a.*, a.character || COALESCE(i.items, '{}'::jsonb) AS character FROM aetheria.accounts a LEFT JOIN aetheria.account_inventory i ON i.account_id=a.id WHERE a.session_hash=$1 AND a.session_expires>NOW()`, [tokenHash(token)]);
     return result.rows[0] || null;
   }
   async revokeSession(token) { await this.pool.query('UPDATE aetheria.accounts SET session_hash=NULL, session_expires=NULL WHERE session_hash=$1', [tokenHash(token)]); }
   async saveCharacter(id, player, revision) {
-    const result = await this.pool.query('UPDATE aetheria.accounts SET character=$2, revision=revision+1, updated_at=NOW() WHERE id=$1 AND revision=$3 RETURNING revision', [id, JSON.stringify(player), revision]);
+    const result = await this.pool.query('WITH saved AS (UPDATE aetheria.accounts SET character=$2, revision=revision+1, updated_at=NOW() WHERE id=$1 AND revision=$3 RETURNING id,revision), inventory AS (INSERT INTO aetheria.account_inventory(account_id,items) SELECT id,$4::jsonb FROM saved ON CONFLICT(account_id) DO UPDATE SET items=EXCLUDED.items,updated_at=NOW()) SELECT revision FROM saved', [id, JSON.stringify(player), revision, JSON.stringify(inventoryOf(player))]);
     if (!result.rows.length) throw new PublicError(409, 'Nhân vật đang được mở trên máy chủ khác. Vui lòng đăng nhập lại.');
     return result.rows[0].revision;
   }
