@@ -1219,7 +1219,7 @@ body.playing .quest-float {top:125px;left:12px;font-size:10px;max-width:calc(100
 
 .game-crest img {width:72px;height:72px;}
 @media(max-width:650px) {.game-crest img {width:48px;height:48px;}.bag-grid {grid-template-columns:repeat(5,minmax(0,1fr));}}
-.gear-accessories {display:flex;justify-content:center;gap:8px;margin-top:14px;}.accessory-slot {position:relative;left:auto;right:auto;top:auto;bottom:auto;}
+.gear-accessories {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px;}.accessory-slot {position:relative;left:auto;right:auto;top:auto;bottom:auto;}
 #modal.npc-drawer {position:fixed;inset:auto 0 0;margin:0 auto;width:min(1080px,100%);max-width:100%;max-height:65dvh;border:1px solid #ad9b6b88;border-bottom:0;border-radius:22px 22px 0 0;background:linear-gradient(145deg,#223b43f5,#10202bf8);padding:30px 30px max(20px,env(safe-area-inset-bottom));box-shadow:0 -12px 45px #0005;animation:npc-slide-up .24s ease-out;z-index:40;overflow:auto;}
 #modal.npc-drawer::before {content:'';position:absolute;width:44px;height:4px;background:#adc3b655;border-radius:5px;top:9px;left:calc(50% - 22px);}
 #modal.npc-drawer #close-modal {position:sticky;float:right;top:0;right:0;z-index:2;}
@@ -1291,3 +1291,40 @@ canvas.forge-icon {width:54px;height:54px;image-rendering:pixelated;}
 #modal.npc-drawer .npc-bust.framed img{border-radius:16px;-webkit-mask-image:radial-gradient(ellipse at 50% 42%,#000 56%,transparent 94%);mask-image:radial-gradient(ellipse at 50% 42%,#000 56%,transparent 94%)}
 #modal.npc-drawer .npc-nameplate{position:absolute;top:-34px;right:26px;z-index:4;min-width:140px;text-align:center;padding:5px 20px;border-radius:6px;background:linear-gradient(180deg,#632f22,#381912);border:1.5px solid #d9b25f;color:#fff2cf;font-weight:700;font-size:15px;box-shadow:0 4px 14px rgba(0,0,0,.5);letter-spacing:.03em}
 @media(max-width:640px){#modal.npc-drawer{padding:16px 14px 14px;width:calc(100% - 16px);bottom:8px}#modal.npc-drawer .npc-body{padding-right:126px}#modal.npc-drawer .npc-bust{width:132px;right:-8px;bottom:-14px}#modal.npc-drawer .npc-nameplate{right:8px;min-width:104px;font-size:13px;padding:4px 12px}}
+.portrait #hero-portrait {display:block;width:48px;height:60px;image-rendering:pixelated;}
+body.playing .hero-card .portrait {display:block;}
+@media(max-width:360px) {body.playing .hero-card .portrait {display:block;width:32px;min-width:32px;height:40px;} .portrait #hero-portrait {width:32px;height:40px;} body.playing .hero-card .bar {width:88px;}}
+/* Entry screen: illustrated landscape, two clear ways into the world. */
+body.in-lobby {margin:0;background:#101e2a;overflow:hidden;}
+body.in-lobby>header,body.in-lobby>footer {display:none!important;}
+body.in-lobby .app,body.in-lobby .layout {margin:0;padding:0;max-width:none;}
+#lobby-screen.landing {position:fixed;inset:0;margin:0;padding:24px;max-width:none;border:0;border-radius:0;display:grid;place-items:center;isolation:isolate;background:#142c39 url('assets/aetheria-gate.svg') center/cover no-repeat;overflow:auto;}
+#lobby-screen[hidden] {display:none!important;}
+.landing-shade {position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#081720bb,#102b3955,#07182199),linear-gradient(0deg,#08151eeb,transparent 65%);}
+.landing-content {text-align:center;max-width:650px;color:#f5e9c9;}
+.landing-crest {width:112px;height:132px;filter:drop-shadow(0 8px 24px #0008);}
+.landing-kicker {font-size:10px;letter-spacing:.35em;color:#d9cb9c;}
+#lobby-screen h1 {font:clamp(42px,8vw,86px) Georgia,serif;letter-spacing:.14em;margin:14px 0 5px;color:#f7dda0;text-shadow:0 4px 22px #0008;}
+.landing-subtitle {letter-spacing:.45em;font-size:12px;color:#dccb9e;}
+.landing-rule {color:#d4b975;margin:22px auto;display:flex;align-items:center;gap:16px;justify-content:center;}
+.landing-rule:before,.landing-rule:after {content:'';height:1px;width:100px;background:linear-gradient(90deg,transparent,#d4b975);}
+.landing-rule:after {transform:rotate(180deg);}
+.landing-story {font-size:13px;color:#d9e0d7;}
+.landing-actions {display:grid;gap:12px;max-width:340px;margin:30px auto 45px;}
+.landing-actions button {min-height:52px;font-size:15px;border:1px solid #cbb27388;border-radius:4px;cursor:pointer;}
+.landing-actions button.primary {background:linear-gradient(#e3ce8c,#b79754);color:#17242a;font-weight:700;box-shadow:0 5px 30px #0005;}
+.landing-actions button:not(.primary) {background:#132b36c9;color:#e6d7b6;}
+.landing-actions button:hover {filter:brightness(1.12);}
+.landing-caption {position:absolute;bottom:18px;left:0;right:0;text-align:center;font-size:8px;letter-spacing:.25em;color:#b0c1bd;pointer-events:none;}
+body.playing .quest-float {display:block;left:auto;right:16px;top:155px;width:250px;max-width:calc(100% - 32px);padding:0;z-index:8;box-sizing:border-box;background:#142830ed;border:1px solid #c2b07877;border-radius:4px;}
+.quest-float summary {list-style:none;cursor:pointer;padding:10px 12px;color:#ead69e;font-size:12px;}
+.quest-float summary::-webkit-details-marker {display:none;}
+.quest-chevron {float:right;transition:transform .2s;}
+.quest-float[open] .quest-chevron {transform:rotate(180deg);}
+.quest-dropdown-body {max-height:min(32dvh,280px);overflow:auto;padding:0 10px 10px;}
+.quest-dropdown-body>p {font-size:11px;margin:2px 0 10px;color:#dfd5b5;}
+.quest-dropdown-body .quest-card {padding:12px;margin:0;box-shadow:none;}
+.quest-dropdown-body .quest-card h2 {font-size:17px;}
+.quest-dropdown-body .quest-card p {font-size:11px;}
+@media(max-width:640px) {body.playing .quest-float {top:110px;right:8px;width:210px;} .landing-crest {width:82px;height:96px;} .landing-actions {margin-bottom:22px;} .landing-story {max-width:290px;margin-inline:auto;line-height:1.6;}}
+@media(max-width:360px) {body.playing .quest-float {top:102px;width:190px;}}

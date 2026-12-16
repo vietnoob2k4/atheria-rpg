@@ -6,7 +6,7 @@ import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { ALLIES, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
 import { bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
-import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
+import { WORLD, NPCS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -54,7 +54,7 @@ export function freshPlayer() {
     quest: 0,
     facing: 1,
     weapon: 'unarmed',
-    gear:[],equippedGear:{armor:null,helmet:null,cape:null,boots:null},
+    gear:[],equippedGear:{armor:null,helmet:null,cape:null,boots:null,shield:null},
     companion: false,
     healer: false,
     samuraiAlly: false,
@@ -215,12 +215,14 @@ export class Game {
     return this.enemies.find(e=>e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
   }
   selectTarget(id) {
+    if(this.p.scene==='home') {this.combatTargetId=null;return false;}
     if(id===null) {this.combatTargetId=null;return true;}
     const enemy=this.enemies.find(e=>e.id===id && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600);
     if(!enemy) return false;
     this.combatTargetId=id;return true;
   }
   cycleTarget() {
+    if(this.p.scene==='home') {this.combatTargetId=null;return;}
     const enemies=this.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=400)
       .sort((a,b)=>Math.hypot(a.x-this.p.x,a.y-this.p.y)-Math.hypot(b.x-this.p.x,b.y-this.p.y));
     if(!enemies.length) {this.combatTargetId=null;return;}
@@ -423,6 +425,7 @@ export class Game {
     return true;
   }
   toggleMount() {
+    if(this.p.scene==='home') return false;
     if(!this.p.horse) {this.emit('toast','Hãy thuê ngựa tại chuồng ngựa phía tây làng.');return false;}
     const fraction=Math.max(0,Math.min(1,this.p.hp/maxHp(this.p)));
     this.p.mounted=!this.p.mounted;
@@ -451,11 +454,11 @@ export class Game {
     return true;
   }
   toggleSpearAlly(follow = !this.p.spearAlly) {
-    const npc = NPCS.find(n => n.id === 'pham_duc');
+    const npc = npcPosition(NPCS.find(n => n.id === 'pham_duc'),this.time);
     if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 80) { this.emit('toast', 'Đến gần Phạm Đức để tương tác.'); return false; }
     this.p.spearAlly = !!follow;
     this.spearAlly = this.p.spearAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
-    this.emit('toast', this.p.spearAlly ? 'Phạm Đức đã đồng hành cùng bạn!' : 'Phạm Đức đã ở lại làng luyện tập.');
+    this.emit('toast', this.p.spearAlly ? 'Phạm Đức đã đồng hành cùng bạn!' : 'Phạm Đức Thi đã ở lại đồng sói tuần tra.');
     return true;
   }
   nearNpc(id, label) {
@@ -599,7 +602,7 @@ export class Game {
     const dist = Math.hypot(op.x - cx, op.y - p.y);
     if (dist > range + 16) return false;
     const raw = skill ? skill.damage + p.level * 4 + weapon.skillBonus + attributeBonus(p, 'attack') : attackDamage(p);
-    const dmg = Math.max(2, Math.round(raw - (op.armor || 0) * 2 - attributeBonus(op, 'defense')));
+    const dmg = Math.max(2, Math.round(raw - gearDefense(op) - attributeBonus(op, 'defense')));
     op.hp = Math.max(0, op.hp - dmg);
     const fx = { x: op.x, y: op.y - 32, text: `−${dmg}`, color: skill ? skill.color : '#ff9a85', life: .85 };
     this.effects.push(fx);
@@ -607,19 +610,21 @@ export class Game {
     return true;
   }
   changeHome(enter) {
+    if(enter && (this.p.scene||'world')!=='world') return false;
     if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?'home-entry':'home-exit')) return false;
     if(enter && this.p.mounted) this.toggleMount();
     this.p.scene=enter?'home':'world';Object.assign(this.p,enter?HOME.spawn:HOME.outside);
     this.keys.clear();this.analog=null;this.target=null;this.combatTargetId=null;
     this.orbitSaws=null;this.vfx=[];this.effects=[];this.attackAnim=0;
-    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
+    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.spearAlly,this.demonAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
     this.emit('toast',enter?'Chào mừng về nhà!':'Bạn đã trở lại làng Ánh Dương.');return true;
   }
   nearestNPC() {
     const portal=homePortal(this.p);if(portal) return portal;
     if(this.p.scene==='home') return null;
     let best = null, bestD = 80;
-    for (const n of NPCS) {
+    for (const raw of NPCS) {
+      const n=npcPosition(raw,this.time);
       const d = Math.hypot(n.x - this.p.x, n.y - this.p.y);
       if (d < bestD) {best = n; bestD = d;}
     }
@@ -695,7 +700,7 @@ export class Game {
   bossPlan(e, dt, p, distance) { return bossPlan(this, e, dt, p, distance); }
   ogrePlan(e, dt, p, distance) { return ogrePlan(this, e, dt, p, distance); }
   samuraiPlan(e, dt, p, distance) { return samuraiPlan(this, e, dt, p, distance); }
-  ogreImpact(e) { applyOgreImpact(this, e); }
+  ogreImpact(e) { if(this.p.scene!=='home') applyOgreImpact(this, e); }
   defeatPlayer() {
     this.dismissCompanions();
     const p = this.p;

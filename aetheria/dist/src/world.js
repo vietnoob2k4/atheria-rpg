@@ -1,4 +1,4 @@
-import { HOME } from './home.js';
+import { HOME, VILLAGE_HOUSES } from './home.js';
 export const WORLD = {
   width: 3600,
   height: 3100,
@@ -9,7 +9,7 @@ export const WORLD = {
 };
 export const SAMURAI_ARENA = Object.freeze({ x: 3300, y: 520, radius: 320 });
 export const OGRE_CAMP = Object.freeze({ x: 1710, y: 580, radius: 270, boss: { x: 1740, y: 570 }, fires: [{ x: 1560, y: 430 }, { x: 1870, y: 700 }], rocks: [{ x: 1470, y: 320, r: 24 }, { x: 1690, y: 290, r: 30 }, { x: 1910, y: 410, r: 26 }, { x: 1930, y: 790, r: 30 }, { x: 1620, y: 850, r: 25 }, { x: 1460, y: 770, r: 21 }] });
-export const NPCS = [{ id: 'petkeeper', name: 'An', role: 'Thú cưng · Mua và đồng hành', x: 680, y: 740, color: '#a99ec7' }, { id: 'stable', name: 'Dũng', role: 'Giữ ngựa · Thuê 200 vàng', x: 170, y: 480, color: '#bda070' }, { id: 'healer', name: 'Linh', role: 'Nữ pháp sư hồi máu · 100 vàng', x: 520, y: 710, color: '#b69acf' }, { id: 'mercenary', name: 'Bình', role: 'Lính thuê AK · 100 vàng', x: 640, y: 610, color: '#798b4e' }, { id: 'sakura_samurai', name: 'Ayaka', role: 'Nữ Samurai · Đồng hành miễn phí', x: 2075, y: 545, color: '#e8a2c8' }, { id: 'sakura_shrine', name: 'Đền Anh Đào', role: 'Thần kiếm · Nhấn E nhận kiếm', x: 2320, y: 420, color: '#ff96c5' }, { id: 'demon_queen', name: 'Kassy', role: 'Nữ Quỷ Hỏa Ngục · Kiếm lửa & Đồng hành', x: 720, y: 2845, color: '#d93842' }, { id: 'pham_duc', name: 'Phạm Đức', role: 'Thương thủ · Đồng hành miễn phí', x: 520, y: 400, color: '#3a6896' }, {
+export const NPCS = [{ id: 'petkeeper', name: 'An', role: 'Thú cưng · Mua và đồng hành', x: 680, y: 740, color: '#a99ec7' }, { id: 'stable', name: 'Dũng', role: 'Giữ ngựa · Thuê 200 vàng', x: 170, y: 480, color: '#bda070' }, { id: 'healer', name: 'Linh', role: 'Nữ pháp sư hồi máu · 100 vàng', x: 520, y: 710, color: '#b69acf' }, { id: 'mercenary', name: 'Bình', role: 'Lính thuê AK · 100 vàng', x: 640, y: 610, color: '#798b4e' }, { id: 'sakura_samurai', name: 'Ayaka', role: 'Nữ Samurai · Đồng hành miễn phí', x: 2075, y: 545, color: '#e8a2c8' }, { id: 'sakura_shrine', name: 'Đền Anh Đào', role: 'Thần kiếm · Nhấn E nhận kiếm', x: 2320, y: 420, color: '#ff96c5' }, { id: 'demon_queen', name: 'Kassy', role: 'Nữ Quỷ Hỏa Ngục · Kiếm lửa & Đồng hành', x: 720, y: 2845, color: '#d93842' }, { id: 'pham_duc', name: 'Phạm Đức Thi', role: 'Thương thủ · Đồng hành miễn phí', x: 1120, y: 850, color: '#3a6896' }, {
   id: 'alchemist',
   name: 'Mira',
   role: 'Nhà giả kim · Bình máu/mana',
@@ -94,6 +94,7 @@ export function arenaBlocked(x, y) {
   return x < 65 || x > 695 || y < 95 || y > 445;
 }
 export function blocked(x, y) {
+  if(VILLAGE_HOUSES.some(h=>x>h.x+7 && x<h.x+h.width-7 && y>h.y+36 && y<h.y+h.height)) return true;
   const home = HOME.building; if (x > home.x && x < home.x + home.width && y > home.y + 30 && y < home.y + home.height) return true;
   if (y >= CAVE.top && (!inCave(x, y) || CAVE.pools.some(p => inEllipse(x, y, p.x, p.y, p.rx, p.ry)))) return true;
   if (x < 25 || x > WORLD.width - 25 || y < 40 || y > WORLD.height - 25) return true;
@@ -150,4 +151,15 @@ export function makeEnemies() {
     dead: 25 + (i - 11) * 20, hit: 0, attackTimer: 0, phase: hash(i) * 6.28, raider: true
   });
   return enemies;
+}
+
+// One shared patrol position for rendering, proximity checks and recruitment.
+export function npcPosition(n,time=0) {
+ if(n.id!=='pham_duc') return n;
+ const phase=time*.22;return {...n,x:n.x+65*Math.sin(phase),y:n.y+30*Math.sin(phase*2),facing:Math.cos(phase)>=0?1:-1};
+}
+// Keep doors, village lanes and the spearman's patrol free of trunks.
+for(let i=TREES.length-1;i>=0;i--) {
+ const t=TREES[i];
+ if((t.x>1020 && t.x<1220 && t.y>790 && t.y<910) || VILLAGE_HOUSES.some(h=>t.x>h.x-20 && t.x<h.x+h.width+20 && t.y>h.y-10 && t.y<h.y+h.height+50)) TREES.splice(i,1);
 }

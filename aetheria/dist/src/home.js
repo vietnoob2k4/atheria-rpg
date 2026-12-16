@@ -35,3 +35,5 @@ export function paintHome(c) {
  c.textAlign='center';c.font='bold 14px Georgia';c.fillStyle='#f6e5ba';c.fillText('NGÔI NHÀ CỦA BẠN',400,81);
  c.font='11px sans-serif';c.fillStyle='#ead6aa';c.fillText('CỬA RA · E',400,585);
 }
+
+export const VILLAGE_HOUSES=[{x:480,y:845,width:120,height:100,roof:'#627e77'},{x:645,y:80,width:100,height:100,roof:'#8e647a'},{x:320,y:80,width:120,height:100,roof:'#6b777b'},{x:500,y:80,width:125,height:100,roof:'#9b6753'},{x:90,y:830,width:130,height:110,roof:'#626e83'},{x:285,y:845,width:125,height:105,roof:'#9a7550'}];

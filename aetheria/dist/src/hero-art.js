@@ -28,7 +28,7 @@ export function drawKnight(c,x,y,time=0,facing=1,weapon='unarmed',color='#518ca3
  r(-12,-21,25,5,'#76533b');r(-2,-21,6,5,'#c8ac6d');
  // Bare face, black hair, visible eye and jaw line.
  r(-10,-62,22,22,'#26313a');r(-8,-60,18,20,'#e6b790');r(-6,-55,15,12,'#efc8a4');
- r(-10,-64,22,9,'#151c26');r(-9,-65,17,4,'#252733');r(-11,-59,5,12,'#151c26');r(6,-60,6,5,'#151c26');r(-6,-61,9,6,'#20232d');
+ r(-9,-63,20,6,'#11151d');r(-7,-65,15,4,'#191d27');r(-10,-59,4,7,'#11151d');r(8,-59,3,5,'#11151d');r(-6,-60,5,3,'#11151d');r(-4,-64,10,1,'#343943');
  r(1,-51,3,3,'#1b2b37');r(7,-51,2,3,'#1b2b37');r(2,-44,5,1,'#a46e59');
  if(helmet) {
   const hat=equipped.helmet==='rangerHat';
@@ -49,7 +49,20 @@ export function drawKnight(c,x,y,time=0,facing=1,weapon='unarmed',color='#518ca3
   r(18,-24,6,5,'#f0c39e');r(20,-23,4,1,'#b58464');
   if(ranged) {r(-3,-31,17,5,'#e7b48d');r(9,-30,7,5,'#f0c39e');}
  }
+ if(GEAR[equipped.shield]) {
+  c.save();c.translate(-16,-26);c.rotate(-.1+walk*.025);
+  drawShield(c,GEAR[equipped.shield],equipped.shield,0,0,1);c.restore();
+ }
  c.restore();
+}
+export function drawShield(c,item,id,x=0,y=0,scale=1) {
+ c.save();c.translate(x,y);c.scale(scale,scale);
+ c.beginPath();
+ if(id==='woodenShield') c.arc(0,0,14,0,Math.PI*2);
+ else {c.moveTo(-14,-16);c.lineTo(14,-16);c.lineTo(13,4);c.quadraticCurveTo(10,14,0,19);c.quadraticCurveTo(-10,14,-13,4);c.closePath();}
+ c.fillStyle=item.color;c.fill();c.strokeStyle=id==='guardianShield'?'#e5c67b':'#344852';c.lineWidth=3;c.stroke();
+ c.fillStyle='#d3dce0';c.fillRect(-2,-11,4,23);c.fillRect(-8,-3,16,4);
+ c.beginPath();c.arc(0,0,4,0,Math.PI*2);c.fillStyle=id==='guardianShield'?'#f6dc8c':'#718997';c.fill();c.restore();
 }
 export function drawGearIcon(canvas,id) {
  const item=GEAR[id];if(!item)return;
@@ -57,7 +70,8 @@ export function drawGearIcon(canvas,id) {
  c.save();c.scale(canvas.width/64,canvas.height/64);
  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
  const base=item.color,edge='#1a2b35',shine='#e4deba';
- if(item.slot==='armor') {
+ if(item.slot==='shield') {drawShield(c,item,id,32,30,1.35);}
+ else if(item.slot==='armor') {
   r(13,15,38,37,edge);r(9,16,13,17,edge);r(42,16,13,17,edge);
   r(16,17,32,31,base);r(11,18,12,11,base);r(42,18,11,11,base);r(21,17,22,4,shine);r(29,20,4,26,'#67858b');
   if(item.tier===2) for(let y=24;y<46;y+=5) for(let x=20;x<46;x+=5)r(x,y,2,2,'#cbd8cb');
@@ -72,4 +86,10 @@ export function drawGearIcon(canvas,id) {
   c.beginPath();c.moveTo(25,15);c.lineTo(40,15);c.lineTo(50,48);c.lineTo(16,48);c.closePath();c.fillStyle=base;c.fill();r(21,45,25,3,shine);r(25,15,14,3,'#dfc58b');r(29,23,4,20,'#ffffff22');
  } else {for(const x of [12,35]) {r(x,17,15,35,edge);r(x+2,20,11,24,base);r(x+2,42,18,9,base);r(x+3,22,9,3,shine);r(x,50,21,3,'#172830');}}
  c.restore();
+}
+
+export function drawHudPortrait(canvas,p) {
+ const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(canvas.width/48,canvas.height/60);
+ c.fillStyle='#1b3440';c.fillRect(0,0,48,60);c.translate(23,96);c.scale(1.3,1.3);
+ drawKnight(c,0,0,0,1,'unarmed','#518ca3',p);c.restore();
 }

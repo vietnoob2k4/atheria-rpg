@@ -65,3 +65,12 @@ test('online input discards stale click destination when movement keys are held'
  game.target={x:450,y:530};game.keys.add('d');network.tick();assert.equal(game.target,null);assert.equal(sent[0].target,null);assert.equal(sent[0].cancel,true);
  game.keys.clear();network.tick();assert.equal(sent[1].target,null);assert.deepEqual(sent[1].keys,[]);
 });
+
+test('login state stays unknown until the server verifies the session',()=>{
+ const game=new Game(),network=new Network(game,()=>{});
+ assert.equal(network.sessionChecked,false);
+ network.apply(state(game,{account:{username:'knight'}}));
+ assert.equal(network.sessionChecked,true);assert.equal(network.account.username,'knight');
+ network.apply(state(game,{account:null}));
+ assert.equal(network.sessionChecked,true);assert.equal(network.account,null);
+});

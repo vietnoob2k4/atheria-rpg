@@ -117,9 +117,10 @@ export function createGameServer({store, env=process.env}) {
   const lightGuards = () => guards.map(({ id, name, x, y, facing, walking, attacking }) => ({ id, name, x, y, facing, walking, attacking }));
   function snapshot(s, precomputed = null) {
     const g=s.game;
-    const active=precomputed?.active || [...sessions.values()].filter(p=>Date.now()-p.seen<30000);
+    const allActive=precomputed?.active || [...sessions.values()].filter(p=>Date.now()-p.seen<30000);
+    const active=allActive.filter(other=>g.p.scene==='home'?other===s:(other.game.p.scene||'world')===(g.p.scene||'world'));
     const guardList=precomputed?.guards || lightGuards();
-    return {player:g.p, enemies, guards:guardList, cool:g.cool, time:g.time, worldTime:precomputed?.worldTime ?? (performance.now()-worldStarted)/1000, devCheats:g.devCheats,
+    return {player:g.p, enemies:g.p.scene==='home'?[]:enemies, guards:g.p.scene==='home'?[]:guardList, cool:g.cool, time:g.time, worldTime:precomputed?.worldTime ?? (performance.now()-worldStarted)/1000, devCheats:g.devCheats,
       players:active.filter(p=>p!==s && (p.game.p.scene||'world')===(g.p.scene||'world')).map(p=>({...p.game.p, id:p.accountId || p.publicId, username:p.username || null})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling, invulnerable:g.invulnerable,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
@@ -128,7 +129,7 @@ export function createGameServer({store, env=process.env}) {
       sawOrbits:active.filter(owner=>owner.game.orbitSaws).map(owner=>({x:owner.game.p.x,y:owner.game.p.y,elapsed:owner.game.orbitSaws.elapsed,own:owner===s})),
       effects:g.effects, walking:g.walking,
       account:s.accountId?{username:s.username}:null,
-      room:{online:active.length,capacity},
+      room:{online:allActive.length,capacity},
       persistence:{enabled:!!s.accountId, savedAt:s.savedAt, error:s.saveError}};
   }
   function input(s,data) {
@@ -143,6 +144,7 @@ export function createGameServer({store, env=process.env}) {
   function transact(s,action,data={}) {
     if(typeof action!=='string') throw new PublicError(400,'Kỹ năng không hợp lệ.');
     const g=s.game,p=g.p;
+    if(action==='enter-home' || action==='exit-home') {if(!s.duel)g.changeHome(action==='enter-home');return;}
     if(action==='dev-cheats') {
       if(!devCheatsAllowed) throw new PublicError(403,'Chế độ phát triển đã bị tắt trên máy chủ này.');
       g.setDevCheats(!g.devCheats);return;
@@ -176,8 +178,10 @@ export function createGameServer({store, env=process.env}) {
       return;
     }
     if(action==='duel-invite') {
+      if(p.scene==='home') {g.emit('toast','Ra khỏi nhà trước khi thách đấu.');return;}
       const target=sessions.values().find(x=>x!==s && (x.accountId || x.publicId)===data.targetId && Date.now()-x.seen<30000);
       if(!target) {g.emit('toast','Người chơi không còn trực tuyến.');return;}
+      if(target.game.p.scene==='home') {g.emit('toast','Người chơi đang ở trong nhà.');return;}
       if(s.duel || target.duel) {g.emit('toast','Một trong hai người đang trong trận đấu.');return;}
       target.duelPending={from:s, at:Date.now()};
       if(target.events.length<100) target.events.push({type:'duel-invite',text:JSON.stringify({fromId:s.accountId||s.publicId, fromName:p.name})});
@@ -193,7 +197,7 @@ export function createGameServer({store, env=process.env}) {
         if(from.events.length<100) from.events.push({type:'toast',text:`${p.name} đã từ chối lời mời thách đấu.`});
         return;
       }
-      if(s.duel || from.duel) return;
+      if(s.duel || from.duel || p.scene==='home' || from.game.p.scene==='home') return;
       from.duelReturn={x:from.game.p.x, y:from.game.p.y, scene:from.game.p.scene||'world'};
       s.duelReturn={x:p.x, y:p.y, scene:p.scene||'world'};
       Object.assign(from.game.p, {scene:'arena', x:ARENA.spawnA.x, y:ARENA.spawnA.y, facing:1, hp:maxHp(from.game.p), mp:maxMp(from.game.p)});
@@ -418,11 +422,12 @@ export function createGameServer({store, env=process.env}) {
       if(nowMs-s.inputAt>400) {s.game.keys.clear();s.game.analog=null;s.game.target=null;}
       s.game.update(dt,false);
     }
+    const outdoors=active.filter(s=>(s.game.p.scene||'world')==='world');
     for(const enemy of enemies) {
-      const nearest=active.reduce((best,s)=>!best || Math.hypot(s.game.p.x-enemy.x,s.game.p.y-enemy.y)<Math.hypot(best.game.p.x-enemy.x,best.game.p.y-enemy.y)?s:best,null);
+      const nearest=outdoors.reduce((best,s)=>!best || Math.hypot(s.game.p.x-enemy.x,s.game.p.y-enemy.y)<Math.hypot(best.game.p.x-enemy.x,best.game.p.y-enemy.y)?s:best,null);
       if(nearest) nearest.game.updateCombatAI(dt,[enemy]);
       if(enemy.type==='ogre' && enemy.slamPulse) {
-        for(const s of active) if(s!==nearest) s.game.ogreImpact(enemy);
+        for(const s of outdoors) if(s!==nearest) s.game.ogreImpact(enemy);
         enemy.slamPulse=false;
       }
     }

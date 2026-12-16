@@ -1,3 +1,4 @@
+import { HOME, VILLAGE_HOUSES, paintHome } from './home.js';
 import { drawKnight } from './hero-art.js';
 import { drawSawOrbits } from './saw-orbit.js';
 import { drawPet } from './pet-art.js';
@@ -12,7 +13,7 @@ import { SKILLS, dayKey } from './engine.js';
 import { ALLIES } from './companion.js';
 import { buildCave, drawCaveAmbience } from './cave-art.js';
 import { drawSkillEffects } from './vfx.js';
-import { WORLD, TREES, NPCS, OGRE_CAMP, ARENA, hash, riverX } from './world.js';
+import { WORLD, TREES, NPCS, npcPosition, OGRE_CAMP, ARENA, hash, riverX } from './world.js';
 const ALLY_NAMES = Object.fromEntries(ALLIES.map(([k, , name]) => [k, name]));
 const C = {
   grass: '#66894e',
@@ -108,6 +109,13 @@ export class Renderer {
       r(x, y, 2, 6, '#4d794a');
       r(x - 2, y, 6, 3, col);
     }
+    this.house(c,HOME.building.x,HOME.building.y,HOME.building.width,HOME.building.height,'#547982');
+    c.strokeStyle='#b8aa78';c.lineWidth=32;c.beginPath();c.moveTo(150,275);c.lineTo(150,350);c.lineTo(210,450);c.stroke();
+    for(const h of VILLAGE_HOUSES) {
+      c.strokeStyle='#b6aa78';c.lineWidth=25;c.beginPath();c.moveTo(h.x+h.width/2,h.y+h.height+5);c.lineTo(h.x+h.width/2,h.y<300?220:790);c.stroke();
+      this.house(c,h.x,h.y,h.width,h.height,h.roof);
+    }
+    c.textAlign='center';c.font='bold 11px sans-serif';c.fillStyle='#183640';c.fillText('NHÀ CỦA BẠN',150,286);c.fillStyle='#f2e4bc';c.fillText('NHÀ CỦA BẠN',150,285);
     this.house(c, 215, 267, 170, 135, '#965b49');
     this.house(c, 455, 240, 145, 125, '#5d7884');
     this.house(c, 190, 677, 130, 103, '#87704b');
@@ -699,6 +707,7 @@ export class Renderer {
     c.imageSmoothingQuality = 'high';
     this.player = game.p;
     const p = game.p;
+    if(p.scene==='home') return this.renderHome(c,game,w,h);
     if (p.scene === 'arena') return this.renderArena(c, game, w, h);
     this.cam.x = Math.max(0, Math.min(WORLD.width - w, p.x - w * .48));
     this.cam.y = Math.max(0, Math.min(WORLD.height - h, p.y - h * .56));
@@ -723,7 +732,7 @@ export class Renderer {
     const entities = [...TREES.filter(t => vis(t.x, t.y)).map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
-    })), ...NPCS.filter(n => vis(n.x, n.y)).map(n => ({
+    })), ...NPCS.map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
       y: n.y,
       draw: () => {
         if(n.id==='healer') this.healer(c,n,0);
@@ -733,7 +742,7 @@ export class Renderer {
         else if(n.id==='sakura_shrine') {
           c.save();c.strokeStyle='#ff9ac888';c.lineWidth=2;c.beginPath();c.ellipse(n.x,n.y-12,18+Math.sin(game.time*3)*3,7,0,0,Math.PI*2);c.stroke();c.restore();
         }
-        else if(n.id==='pham_duc') { this.person(c,n.x,n.y,n.color,0,1,false); drawWeapon(c,'spear',n.x,n.y-12,1,1); }
+        else if(n.id==='pham_duc') { this.person(c,n.x,n.y,n.color,game.time,n.facing,false); drawWeapon(c,'spear',n.x,n.y-12,n.facing,1); }
         else {
           if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
           if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
@@ -985,6 +994,17 @@ export class Renderer {
       c.fillStyle=glow;c.fillRect(x-rgbRadius,y-rgbRadius,rgbRadius*2,rgbRadius*2);
     }
     c.restore();
+  }
+  renderHome(c,game,w,h) {
+    if(!this.homeTerrain) {this.homeTerrain=document.createElement('canvas');this.homeTerrain.width=HOME.width;this.homeTerrain.height=HOME.height;paintHome(this.homeTerrain.getContext('2d'));}
+    const p=game.p;
+    this.cam.x=HOME.width>w?Math.max(0,Math.min(HOME.width-w,p.x-w/2)):(HOME.width-w)/2;
+    this.cam.y=HOME.height>h?Math.max(0,Math.min(HOME.height-h,p.y-h/2)):(HOME.height-h)/2;
+    c.fillStyle='#0c1520';c.fillRect(0,0,w,h);c.save();c.translate(-this.cam.x,-this.cam.y);c.drawImage(this.homeTerrain,0,0);
+    this.person(c,p.x,p.y,'#518ca3',game.walking?game.time:0,p.facing,true,weaponId(p),p);
+    c.textAlign='center';c.font='bold 12px sans-serif';c.strokeStyle='#142532';c.lineWidth=3;c.strokeText(p.name,p.x,p.y-85);c.fillStyle='#fff0ca';c.fillText(p.name,p.x,p.y-85);c.restore();
+    const mini=this.mini.getContext('2d'),mw=this.mini.width,mh=this.mini.height;
+    mini.drawImage(this.homeTerrain,0,0,mw,mh);mini.fillStyle='#fff3ac';mini.beginPath();mini.arc(p.x/HOME.width*mw,p.y/HOME.height*mh,3,0,Math.PI*2);mini.fill();
   }
   drawMini(game) {
     const c = this.mini.getContext('2d'),

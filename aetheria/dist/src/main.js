@@ -1,4 +1,5 @@
-import { drawGearIcon } from './hero-art.js';
+import { HOME } from './home.js';
+import { drawGearIcon, drawHudPortrait } from './hero-art.js';
 import { GEAR, GEAR_SLOTS, gearDefense } from './equipment.js';
 import { inventoryView, drawPortrait, statIcon } from './profile-ui.js';
 import { ATTRIBUTES, attributeBonus } from './attributes.js';
@@ -17,12 +18,14 @@ const $ = id => document.getElementById(id),
   modal = $('modal'),
   modalContent = $('modal-content');
 let content = modalContent;
+let portraitKey='';
 let npcDrawer=false, renderingShop=false, activeShopId=null;
 const SHOP_NPCS={merchant:{name:"Orin",intro:"Vũ khí cho mọi phong cách chiến đấu."},smith:{name:"Gorn",intro:"Mũ, giáp, áo choàng và giày cho hành trình của bạn."},alchemist:{name:"Mira",intro:"Chuẩn bị bình máu và mana trước khi lên đường."},petkeeper:{name:"An",intro:"Tìm một người bạn nhỏ cùng khám phá thế giới."},stable:{name:"Dũng",intro:"Thuê ngựa và chuẩn bị cho những chuyến đi xa."}};
 let activeScreen = 'lobby', profileTab = 'character', embeddedProfile = false;
 function showScreen(name) {
   resetStick();
   document.body.classList.toggle('playing',name==='world');
+  document.body.classList.toggle('in-lobby',name==='lobby');
   $('utility-menu').hidden=true;$('utility-toggle').setAttribute('aria-expanded','false');
   $('chat-drawer').hidden=true;
   activeScreen = name; heldAttack = false; game.keys.clear(); game.analog = null; game.target = null;
@@ -198,7 +201,8 @@ game.action = type => {
 };
 game.acceptQuest = () => network.managed ? network.send('quest') : localQuest();
 game.save = store => network.managed ? true : localSave(store);
-network.connect();
+let checkingSession=true;
+network.connect().finally(()=>{checkingSession=false;updateLobbySession();});
 function accountPanel(mode='login') {
   if (network.account) {
     open(`<div class="eyebrow">TÀI KHOẢN ONLINE</div><h2>Hiệp sĩ của bạn</h2><p id="account-name"></p><p>Nhân vật được lưu trên database online. Đăng nhập cùng tài khoản để tiếp tục; mỗi tài khoản điều khiển một nhân vật tại một thời điểm.</p><p id="account-save"></p><div class="auth-actions"><button class="primary" id="open-room">Xem phòng online</button><button class="primary" id="logout-account">Lưu và đăng xuất</button></div><details class="password-settings"><summary>Đổi mật khẩu</summary><form id="password-form"><label for="current-password">Mật khẩu hiện tại</label><input id="current-password" type="password" autocomplete="current-password" minlength="10" maxlength="128" required><label for="new-password">Mật khẩu mới</label><input id="new-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><label for="confirm-password">Nhập lại mật khẩu mới</label><input id="confirm-password" type="password" autocomplete="new-password" minlength="10" maxlength="128" required><button class="primary" id="change-password">Lưu mật khẩu mới</button><p id="password-message" role="status"></p></form></details><p id="auth-message" role="status"></p>`);
@@ -434,6 +438,11 @@ function decorateNpcDrawer(id) {
   content.append(stage);
 }
 function npcPanel(id) {
+  if(id==='home-entry' || id==='home-exit') {
+    game.keys.clear();game.target=null;game.analog=null;
+    if(network.managed) network.send(id==='home-entry'?'enter-home':'exit-home');else {game.changeHome(id==='home-entry');game.save(storage);}
+    sync();return;
+  }
   if(activeScreen==='shop' && activeShopId===id) {shopPage(id);return;}
   npcDrawer=true;
   try {
@@ -488,7 +497,7 @@ function renderNpcPanel(id) {
       npcPanel(id); sync();
     };
   } else if (id === 'pham_duc') {
-    open(`<div class="eyebrow">THƯƠNG THỦ · PHẠM ĐỨC</div><h2>Chiến binh luyện thương</h2><p>Phạm Đức đang luyện tập thương pháp tại làng. Bạn có muốn mời anh ấy đi theo hỗ trợ đánh quái (30 sát thương mỗi 0,65 giây, miễn phí)?</p><button class="primary" id="toggle-spear">${p.spearAlly ? 'Cho Phạm Đức ở lại làng' : 'Mời Phạm Đức đồng hành'}</button>`);
+    open(`<div class="eyebrow">THƯƠNG THỦ · PHẠM ĐỨC THI</div><h2>Chiến binh luyện thương</h2><p>Phạm Đức Thi đang tuần tra ở đồng sói. Bạn có muốn mời anh ấy đi theo hỗ trợ đánh quái (30 sát thương mỗi 0,65 giây, miễn phí)?</p><button class="primary" id="toggle-spear">${p.spearAlly ? 'Cho Phạm Đức Thi ở lại đồng sói' : 'Mời Phạm Đức đồng hành'}</button>`);
     $('toggle-spear').onclick = async () => {
       const follow = !p.spearAlly;
       if (network.managed) await network.send('toggle-spear', { follow });
@@ -510,7 +519,7 @@ function renderNpcPanel(id) {
       npcPanel(id);sync();
     };
   } else if(id==='smith') {
-    open(`<div class="eyebrow">LÒ RÈN · GORN</div><h2>Trang bị cho hành trình</h2><p>Mua từng món rồi trang bị trong hành trang. Mũ, giáp, áo choàng và giày có ô riêng.</p><p class="gold">◈ ${goldLabel()} vàng</p><div class="forge-grid">${Object.entries(GEAR).map(([key,item])=>`<article class="forge-item"><canvas class="forge-icon" width="64" height="64" data-gear-art="${key}" aria-label="${item.name}"></canvas><div><small>${GEAR_SLOTS[item.slot]}</small><h3>${item.name}</h3><p>${item.description}</p></div><button class="primary" data-gear-buy="${key}" ${p.gear.includes(key)||!game.canSpendGold(item.price)?'disabled':''}>${p.gear.includes(key)?'Đã sở hữu':`Mua · ${item.price} vàng`}</button></article>`).join('')}</div>`);
+    open(`<div class="eyebrow">LÒ RÈN · GORN</div><h2>Trang bị cho hành trình</h2><p>Mua từng món rồi trang bị trong hành trang. Mũ, giáp, áo choàng, giày và khiên có ô riêng.</p><p class="gold">◈ ${goldLabel()} vàng</p><div class="forge-grid">${Object.entries(GEAR).map(([key,item])=>`<article class="forge-item"><canvas class="forge-icon" width="64" height="64" data-gear-art="${key}" aria-label="${item.name}"></canvas><div><small>${GEAR_SLOTS[item.slot]}</small><h3>${item.name}</h3><p>${item.description}</p></div><button class="primary" data-gear-buy="${key}" ${p.gear.includes(key)||!game.canSpendGold(item.price)?'disabled':''}>${p.gear.includes(key)?'Đã sở hữu':`Mua · ${item.price} vàng`}</button></article>`).join('')}</div>`);
     content.querySelectorAll('[data-gear-art]').forEach(canvas=>drawGearIcon(canvas,canvas.dataset.gearArt));
     content.querySelectorAll('[data-gear-buy]').forEach(button=>button.onclick=async()=>{
       button.disabled=true;
@@ -744,7 +753,15 @@ function panel(type) {
   } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>Khóa mục tiêu:</b> Nhấp vào quái hoặc nhấn Tab để đổi mục tiêu; Esc để bỏ khóa. Chọn mục tiêu trước khi dùng kỹ năng tấn công. Riêng phím 8 — Vòng cưa hộ thể tự kích hoạt quanh người, không cần mục tiêu. Hỏa long và Thiên lôi nhắm vào quái đã khóa; các chiêu vòng tròn vẫn đánh quanh nhân vật, cần mục tiêu nằm trong tầm.</p><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: đánh bằng vũ khí đang cầm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p><b>7 — Hào quang đỏ vàng</b>: chiêu riêng của cặp búa liềm. Phát sáng đỏ–vàng, đánh mọi quái trong bán kính 10m (200 đơn vị), 30 MP / 12s. Chỉ hiện khi trang bị cặp búa liềm.</p><p><b>8 — Vòng cưa hộ thể</b>: 3 lưỡi cưa quay quanh người trong 6 giây, 28 MP / hồi 14 giây. Chỉ gây sát thương khi lưỡi cưa chạm quái, mỗi quái tối đa một lần/0,45 giây. Không cần khóa mục tiêu.</p><p>Các kỹ năng bùng nổ gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán đủ 10 loại vũ khí và kiếm sắt nâng cấp. Nhấn B để xem điểm mạnh, mua tại Orin rồi trang bị trong túi. Chỉ cầm 1 vũ khí cùng lúc; cặp búa liềm là 1 bộ. Giữ Space hoặc nút đánh để dùng máy cưa/AK liên tục. Cung và AK tự ngắm quái có đường bắn thông thoáng; thương đâm theo hướng mặt. Orin cũng bán bình máu và cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
   if ($('guide-close')) $('guide-close').onclick = close;
 }
+function updateLobbySession() {
+  const button=$('lobby-login');
+  button.disabled=checkingSession;
+  const signedIn=network.account && network.phase!=='signed-out';
+  button.textContent=checkingSession?'Đang kiểm tra đăng nhập…':signedIn?'Tiếp tục vào chơi →':'Vào chơi →';
+  $('lobby-session').textContent=checkingSession?'Đang xác minh phiên đăng nhập…':signedIn?`Đã đăng nhập · ${network.account.username || game.p.name}`:network.phase==='signed-out'?'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.':network.managed && !network.sessionChecked?'Chưa kiểm tra được phiên đăng nhập. Nhấn Vào chơi để thử lại.':'';
+}
 function sync() {
+  updateLobbySession();
   const locked=game.combatTarget();
   $('target-card').hidden=!locked;
   if(locked) {
@@ -765,6 +782,10 @@ function sync() {
   const attackButton=document.querySelector('[data-action="attack"]');
   attackButton.querySelector('small').textContent=weapon.auto?'Giữ để đánh':'Tấn công';
   attackButton.title=`${weapon.name} · ${weapon.strength}`;
+  const appearanceKey=JSON.stringify([p.armor,p.equippedGear]);
+  if(appearanceKey!==portraitKey) {drawHudPortrait($('hero-portrait'),p);portraitKey=appearanceKey;}
+  document.querySelector('.map-card span').textContent=p.scene==='home'?'NHÀ CỦA BẠN':'THUNG LŨNG ÁNH DƯƠNG';
+  document.querySelector('.quest-float').hidden=p.scene==='home';
   $('hero-name').textContent = p.name;
   $('level').textContent = $('level-bottom').textContent = p.level;
   $('hp-fill').style.width = `${Math.min(100, Math.max(0, p.hp / maxHp(p) * 100))}%`;
@@ -798,11 +819,13 @@ function sync() {
   const interacting=!!npc && !game.combatTarget();
   primaryAttack.querySelector('.action-icon').textContent=interacting?'?':'⚔';
   primaryAttack.querySelector('small').textContent=interacting?'Tương tác':equippedWeapon(p).auto?'Giữ để đánh':'Tấn công';
-  primaryAttack.setAttribute('aria-label',interacting?`Nói chuyện với ${npc.name}`:'Tấn công');
+  primaryAttack.setAttribute('aria-label',interacting?(npc.portal?npc.name:`Nói chuyện với ${npc.name}`):'Tấn công');
   $('interact-hint').style.display = npc ? 'block' : 'none';
-  $('interact-hint').textContent = npc ? `[E] Nói chuyện với ${npc.name}` : '';
+  $('interact-hint').textContent = npc ? `[E] ${npc.portal?npc.name:`Nói chuyện với ${npc.name}`}` : '';
 }
+$('go-home').onclick=()=>{const point=game.p.scene==='home'?HOME.exit:HOME.outside;navigate(point.x,point.y,game.p.scene==='home'?'Đến cửa và nhấn E để ra làng.':'Đang về nhà. Đến cửa và nhấn E để vào.');};
 function navigate(x, y, message) {
+  if(game.p.scene==='home' && (x!==HOME.exit.x || y!==HOME.exit.y)) {toast('Ra khỏi nhà trước khi đi đến địa điểm khác.');return;}
   if(activeScreen !== 'world') showScreen('world');
   closeIfOpen();
   game.target = {
@@ -961,7 +984,17 @@ window.addEventListener('pagehide', () => game.save(storage));
 
 document.querySelectorAll('[data-screen]').forEach(b => b.onclick = () => showScreen(b.dataset.screen));
 document.querySelectorAll('[data-profile]').forEach(b => b.onclick = () => panel(b.dataset.profile));
-$('lobby-login').onclick = () => accountPanel();
+$('lobby-login').onclick = async () => {
+  if(checkingSession) return;
+  if(network.managed && !network.sessionChecked && network.phase!=='signed-out') {
+    checkingSession=true;updateLobbySession();
+    try {await network.join();} catch {toast('Chưa xác minh được phiên đăng nhập. Hãy kiểm tra kết nối rồi thử lại.');return;}
+    finally {checkingSession=false;updateLobbySession();}
+  }
+  if(network.account && network.phase!=='signed-out') showScreen('world');
+  else accountPanel();
+};
 $('lobby-room').onclick = roomPanel;
+document.querySelector('.quest-dropdown-body').append(document.querySelector('.quest-card'));
 $('lobby-info').append(document.querySelector('aside'));
 showScreen('lobby');
