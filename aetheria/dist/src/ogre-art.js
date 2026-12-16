@@ -1,17 +1,18 @@
 import { OGRE_CAMP as CAMP,hash } from './world.js';
 export function paintOgreCamp(c,r) {
   // Mossy eastern highlands, with a broad dirt arena and a road back to the forest.
-  c.fillStyle='#4f714d';c.fillRect(1425,60,550,940);
-  for(let i=0;i<2800;i++) {
+  const highlands=c.createLinearGradient(1390,0,1980,0);highlands.addColorStop(0,'#66894e');highlands.addColorStop(.35,'#4f714d');highlands.addColorStop(1,'#3e5b51');
+  c.fillStyle=highlands;c.fillRect(1390,0,610,1040);
+  for(let i=0;i<1000;i++) {
     const x=1430+hash(i+81)*540,y=70+hash(i+127)*920;
-    r(x,y,3+hash(i)*5,2,i%3?'#638358':'#385d47');
+    r(x,y,3+hash(i)*5,2,i%3?'#63835844':'#385d4744');
   }
   c.lineCap='round';c.strokeStyle='#41523e';c.lineWidth=92;c.beginPath();c.moveTo(1290,570);c.bezierCurveTo(1410,540,1450,620,1590,600);c.stroke();
   c.strokeStyle='#b0a071';c.lineWidth=62;c.stroke();
   const soil=c.createRadialGradient(CAMP.x,CAMP.y,40,CAMP.x,CAMP.y,280);
   soil.addColorStop(0,'#a49263');soil.addColorStop(.7,'#8a8258');soil.addColorStop(1,'#4f714d');
   c.fillStyle=soil;c.beginPath();c.ellipse(CAMP.x,CAMP.y,263,240,0,0,Math.PI*2);c.fill();
-  for(let i=0;i<1300;i++) {
+  for(let i=0;i<350;i++) {
     const x=1450+hash(i*3+41)*510,y=330+hash(i*7+67)*490;
     if(Math.hypot((x-CAMP.x)/1.05,y-CAMP.y)>218) continue;
     r(x,y,3+hash(i)*6,2,['#c3b57d','#7e7650','#9b8d60'][i%3]);

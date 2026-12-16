@@ -16,7 +16,7 @@ test('quest can only award once after five kills', () => {
   assert.equal(g.p.gold, 1080);
 });
 test('combat awards one kill and observes cooldown', () => {
-  const g = new Game();
+  const g = new Game();g.equipWeapon('sword');
   g.acceptQuest();
   const e = g.enemies[0];
   g.p.x = e.x;

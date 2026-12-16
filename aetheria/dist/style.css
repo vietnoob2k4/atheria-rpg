@@ -1219,3 +1219,38 @@ body.playing .quest-float {top:125px;left:12px;font-size:10px;max-width:calc(100
 
 .game-crest img {width:72px;height:72px;}
 @media(max-width:650px) {.game-crest img {width:48px;height:48px;}.bag-grid {grid-template-columns:repeat(5,minmax(0,1fr));}}
+.gear-accessories {display:flex;justify-content:center;gap:8px;margin-top:14px;}.accessory-slot {position:relative;left:auto;right:auto;top:auto;bottom:auto;}
+#modal.npc-drawer {position:fixed;inset:auto 0 0;margin:0 auto;width:min(1080px,100%);max-width:100%;max-height:65dvh;border:1px solid #ad9b6b88;border-bottom:0;border-radius:22px 22px 0 0;background:linear-gradient(145deg,#223b43f5,#10202bf8);padding:30px 30px max(20px,env(safe-area-inset-bottom));box-shadow:0 -12px 45px #0005;animation:npc-slide-up .24s ease-out;z-index:40;overflow:auto;}
+#modal.npc-drawer::before {content:'';position:absolute;width:44px;height:4px;background:#adc3b655;border-radius:5px;top:9px;left:calc(50% - 22px);}
+#modal.npc-drawer #close-modal {position:sticky;float:right;top:0;right:0;z-index:2;}
+#modal.npc-drawer p {font-size:12px;line-height:1.8;}
+@keyframes npc-slide-up {from {transform:translateY(100%);opacity:.3;}to {transform:translateY(0);opacity:1;}}
+.forge-grid {display:grid;grid-template-columns:1fr 1fr;gap:12px;}.forge-item {display:grid;grid-template-columns:45px 1fr;gap:10px;padding:15px;background:#10232b99;border:1px solid #8e9b7b55;border-radius:9px;}.forge-icon {font-size:32px;color:#dac18a;align-self:center;}.forge-item h3 {font-size:15px;margin:4px 0;}.forge-item small {font-size:9px;color:#a7c2ba;}.forge-item p {font-size:10px!important;}.forge-item button {grid-column:1 / -1;padding:10px;font-size:11px;}
+@media(max-width:600px) {#modal.npc-drawer {max-height:70dvh;padding:26px 16px 20px;}.forge-grid {grid-template-columns:1fr;}}
+@media(prefers-reduced-motion:reduce) {#modal.npc-drawer {animation:none;}}
+canvas.forge-icon {width:54px;height:54px;image-rendering:pixelated;}
+
+/* NPC conversations occupy one quarter of the viewport; stores have their own page. */
+#modal.npc-drawer {width:100%;max-width:100%;height:25dvh;max-height:25dvh;min-height:0;border-radius:16px 16px 0 0;padding:20px clamp(16px,4vw,60px) 12px;}
+#modal.npc-drawer #close-modal {position:absolute;right:16px;top:10px;}
+#modal.npc-drawer h2 {font-size:22px;margin:5px 0;}
+#modal.npc-drawer p {font-size:11px;line-height:1.5;margin:6px 0;}
+.shop-greeting {min-height:calc(25dvh - 34px);display:grid;grid-template-columns:64px 1fr auto;align-items:center;gap:20px;padding-right:22px;}
+.npc-seal {display:grid;place-items:center;width:60px;height:60px;border:1px solid #b9a77877;border-radius:50%;font-size:29px;color:#e0c68d;background:#233e48;}
+.shop-greeting > .primary {padding:13px 25px;white-space:nowrap;}
+#shop-screen {max-width:1200px;margin:25px auto;padding:26px;background:radial-gradient(ellipse at top left,#29434b77,transparent 70%),#101e28;border:1px solid #b6a06b55;border-radius:12px;}
+.shop-page-bar {display:flex;align-items:center;justify-content:space-between;gap:16px;padding-bottom:22px;margin-bottom:22px;border-bottom:1px solid #b6a06b44;}
+.shop-page-bar h1 {font-size:25px;margin:7px 0 0;}.shop-page-bar > button {padding:12px 18px;}
+#shop-content .forge-grid {grid-template-columns:repeat(3,minmax(0,1fr));}
+#shop-content .weapon-grid,#shop-content .pet-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;}
+@media(max-width:800px) {#shop-screen {margin:12px;padding:18px;}#shop-content .forge-grid,#shop-content .weapon-grid,#shop-content .pet-grid {grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:520px) {
+ #modal.npc-drawer {height:25dvh;max-height:25dvh;padding:18px 16px 10px;}
+ .shop-greeting {grid-template-columns:40px 1fr auto;gap:10px;padding-right:10px;}
+ .npc-seal {width:38px;height:38px;font-size:21px;}.shop-greeting .eyebrow {font-size:7px;}
+ .shop-greeting > .primary {padding:11px;font-size:11px;}
+ .shop-page-bar h1 {font-size:19px;}.shop-page-bar > button {font-size:10px;padding:10px;}
+ #shop-content .forge-grid,#shop-content .weapon-grid,#shop-content .pet-grid {grid-template-columns:1fr;}
+}
+
+.shop-page-bar > div {flex:1;min-width:0;}.shop-page-bar > button {width:auto;flex:0 0 auto;}

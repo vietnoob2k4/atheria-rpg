@@ -1,3 +1,5 @@
+import { drawGearIcon } from './hero-art.js';
+import { GEAR, GEAR_SLOTS, gearDefense } from './equipment.js';
 import { inventoryView, drawPortrait, statIcon } from './profile-ui.js';
 import { ATTRIBUTES, attributeBonus } from './attributes.js';
 import { PETS } from './pets.js';
@@ -14,6 +16,8 @@ const $ = id => document.getElementById(id),
   modal = $('modal'),
   modalContent = $('modal-content');
 let content = modalContent;
+let npcDrawer=false, renderingShop=false, activeShopId=null;
+const SHOP_NPCS={merchant:{name:"Orin",intro:"Vũ khí cho mọi phong cách chiến đấu."},smith:{name:"Gorn",intro:"Mũ, giáp, áo choàng và giày cho hành trình của bạn."},alchemist:{name:"Mira",intro:"Chuẩn bị bình máu và mana trước khi lên đường."},petkeeper:{name:"An",intro:"Tìm một người bạn nhỏ cùng khám phá thế giới."},stable:{name:"Dũng",intro:"Thuê ngựa và chuẩn bị cho những chuyến đi xa."}};
 let activeScreen = 'lobby', profileTab = 'character', embeddedProfile = false;
 function showScreen(name) {
   resetStick();
@@ -22,8 +26,9 @@ function showScreen(name) {
   $('chat-drawer').hidden=true;
   activeScreen = name; heldAttack = false; game.keys.clear(); game.analog = null; game.target = null;
   game.paused = name !== 'world' || modal.open;
-  for (const id of ['lobby','world','status']) $(id+'-screen').hidden = id !== name;
+  for (const id of ['lobby','world','status','shop']) $(id+'-screen').hidden = id !== name;
   document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('selected',b.dataset.screen === name));
+  if(name !== 'shop') {$('shop-content').replaceChildren();activeShopId=null;}
   if(name === 'status') panel(profileTab);
   if(name !== 'status') $('profile-content').replaceChildren();
   if(network.online) network.tick();
@@ -277,18 +282,22 @@ async function friendsPanel() {
 }
 $('friends-button').onclick = friendsPanel;
 function open(html) {
+  if(renderingShop) {content=$('shop-content');content.innerHTML=html;return;}
   if(embeddedProfile) { embeddedProfile = false; content = $('profile-content'); content.innerHTML = html; return; }
   resetStick();
   content = modalContent;
-  modal.classList.remove('arsenal-modal','auth-modal');
+  if(modal.open && modal.classList.contains('npc-drawer')!==npcDrawer) modal.close();
+  modal.classList.remove('arsenal-modal','auth-modal','npc-drawer');
+  modal.classList.toggle('npc-drawer',npcDrawer);
   heldAttack=false;
   game.paused = true;
   game.keys.clear(); game.analog = null;
   content.innerHTML = html;
-  if (!modal.open) modal.showModal();
+  if (!modal.open) {if(npcDrawer) modal.show();else modal.showModal();}
 }
 function close() {
   modal.close();
+  if(activeScreen==='shop') showScreen('world');
   game.paused = activeScreen !== 'world';
   game.keys.clear();
   game.save(storage);
@@ -370,7 +379,27 @@ function bindPets(refresh) {
  if($('find-pet-shop')) $('find-pet-shop').onclick=()=>navigate(680,740,'Đến gặp An để mua thú cưng.');
 }
 
+function shopPage(id) {
+  if(!Object.hasOwn(SHOP_NPCS,id)) return;
+  if(modal.open) modal.close();
+  activeShopId=id;showScreen('shop');
+  $('shop-page-name').textContent=`Cửa hàng của ${SHOP_NPCS[id].name}`;
+  renderingShop=true;
+  try {renderNpcPanel(id);} finally {renderingShop=false;}
+}
+$('leave-shop').onclick=()=>showScreen('world');
 function npcPanel(id) {
+  if(activeScreen==='shop' && activeShopId===id) {shopPage(id);return;}
+  npcDrawer=true;
+  try {
+    if(Object.hasOwn(SHOP_NPCS,id)) {
+      const npc=SHOP_NPCS[id];
+      open(`<div class="shop-greeting"><div class="npc-seal">${{merchant:'⚔',smith:'⚒',alchemist:'⚗',petkeeper:'✿',stable:'♞'}[id]}</div><div><div class="eyebrow">NGƯỜI DÂN ÁNH DƯƠNG</div><h2>${npc.name}</h2><p>${npc.intro}</p></div><button class="primary" id="open-npc-shop">Mua đồ →</button></div>`);
+      $('open-npc-shop').onclick=()=>shopPage(id);
+    } else renderNpcPanel(id);
+  } finally {npcDrawer=false;}
+}
+function renderNpcPanel(id) {
   const p = game.p;
   if(id==='petkeeper') {
     open(`<div class="eyebrow">CỬA HÀNG THÚ CƯNG · AN</div><p>Bạn có ${goldLabel()} vàng. Mua rồi mở túi đồ B để trang bị.</p>${petSection(true)}`);
@@ -404,7 +433,16 @@ function npcPanel(id) {
       else {game.hireCompanion();game.save(storage);}
       npcPanel(id);sync();
     };
-  } else if (id === 'alchemist' || id === 'smith') {
+  } else if(id==='smith') {
+    open(`<div class="eyebrow">LÒ RÈN · GORN</div><h2>Trang bị cho hành trình</h2><p>Mua từng món rồi trang bị trong hành trang. Mũ, giáp, áo choàng và giày có ô riêng.</p><p class="gold">◈ ${goldLabel()} vàng</p><div class="forge-grid">${Object.entries(GEAR).map(([key,item])=>`<article class="forge-item"><canvas class="forge-icon" width="64" height="64" data-gear-art="${key}" aria-label="${item.name}"></canvas><div><small>${GEAR_SLOTS[item.slot]}</small><h3>${item.name}</h3><p>${item.description}</p></div><button class="primary" data-gear-buy="${key}" ${p.gear.includes(key)||!game.canSpendGold(item.price)?'disabled':''}>${p.gear.includes(key)?'Đã sở hữu':`Mua · ${item.price} vàng`}</button></article>`).join('')}</div>`);
+    content.querySelectorAll('[data-gear-art]').forEach(canvas=>drawGearIcon(canvas,canvas.dataset.gearArt));
+    content.querySelectorAll('[data-gear-buy]').forEach(button=>button.onclick=async()=>{
+      button.disabled=true;
+      if(network.managed) await network.send('buy-gear',{gear:button.dataset.gearBuy});
+      else {game.buyGear(button.dataset.gearBuy);game.save(storage);}
+      npcPanel(id);sync();
+    });
+  } else if (id === 'alchemist') {
     const items = Object.entries(SHOP).filter(([, it]) => it.npc === id);
     const next = (p.armor || 0) + 1;
     const title = id === 'alchemist' ? ['NHÀ GIẢ KIM · MIRA', 'Bình thuốc của Mira', 'Bình máu hồi 80 HP, bình mana hồi 60 MP (phím R). Mua theo gói để rẻ hơn.'] : ['THỢ RÈN · GORN', 'Giáp của Gorn', `Mỗi cấp giáp giảm 2 sát thương từ quái. Giáp hiện tại: cấp ${p.armor || 0}/3. Mua theo thứ tự da → xích → thép.`];
@@ -442,7 +480,7 @@ function npcPanel(id) {
       close();
     };
   } else {
-    open(`<div class="eyebrow">NHÀ BUÔN · ORIN</div><h2>Kho vũ khí của Orin</h2><p>Bạn có <b class="gold">${goldLabel()} vàng</b>. Mua để sở hữu; chọn Trang bị trong túi đồ để đổi vũ khí. Mỗi nhân vật chỉ cầm một món.</p><div class="items weapon-grid">${Object.keys(WEAPONS).map(id=>weaponCard(id,true)).join('')}</div><div class="items"><div class="item">♥ Bình máu · Hồi 80 HP<button class="primary" id="buy-potion">Mua · 15 vàng</button></div><div class="item">Nghỉ tại làng<button class="primary" id="rest">Hồi HP/MP · Miễn phí</button></div></div>`);
+    open(`<div class="eyebrow">NHÀ BUÔN · ORIN</div><h2>Kho vũ khí của Orin</h2><p>Bạn có <b class="gold">${goldLabel()} vàng</b>. Mua để sở hữu; chọn Trang bị trong túi đồ để đổi vũ khí. Mỗi nhân vật chỉ cầm một món.</p><div class="items weapon-grid">${Object.keys(WEAPONS).filter(id=>id!=='unarmed').map(id=>weaponCard(id,true)).join('')}</div><div class="items"><div class="item">♥ Bình máu · Hồi 80 HP<button class="primary" id="buy-potion">Mua · 15 vàng</button></div><div class="item">Nghỉ tại làng<button class="primary" id="rest">Hồi HP/MP · Miễn phí</button></div></div>`);
     bindWeapons(()=>npcPanel('merchant'));
     $('buy-potion').onclick = async () => {
       if (network.managed) {
@@ -482,15 +520,18 @@ function panel(type) {
       gold:goldLabel(),portrait:canvas=>drawPortrait(canvas,renderer,p),
       act:async item=>{
         if(['potion','mana'].includes(item.id)) {showScreen('world');game.action(item.id);sync();return;}
-        const action=item.art?'equip-weapon':item.pet?'equip-pet':'mount';
+        const action=item.gear?'equip-gear':item.art?'equip-weapon':item.pet?'equip-pet':'mount';
         const value=item.art || (item.equipped?null:item.pet);
-        if(network.managed) await network.send(action,action==='equip-weapon'?{weapon:value}:action==='equip-pet'?{pet:value}:{});
+        if(item.gear) {
+          if(network.managed) await network.send(action,{gear:item.equipped?null:item.gear,slot:item.slot});
+          else {game.equipGear(item.equipped?null:item.gear,item.slot);game.save(storage);}
+        } else if(network.managed) await network.send(action,action==='equip-weapon'?{weapon:value}:action==='equip-pet'?{pet:value}:{});
         else {if(item.art) game.equipWeapon(value);else if(item.pet) game.equipPet(value);else game.toggleMount();game.save(storage);}
         panel('inventory');sync();
       }
     });
   } else if (type === 'character') {
-    open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ · CẤP ${p.level}</div><h2 id="profile-name"></h2><div class="character-sheet"><section class="hero-showcase"><div class="hero-halo"></div><canvas id="status-portrait" width="240" height="300" aria-label="Hình nhân vật với vũ khí đang trang bị"></canvas><span class="class-seal">✦ KIẾM SĨ ✦</span><h3>${equippedWeapon(p).name}</h3><p>◈ ${goldLabel()} vàng · ${p.xp} / ${nextXp(p)} EXP</p></section><section><div class="vital-stats">${[['health','Sinh lực',`${Math.ceil(p.hp)} / ${maxHp(p)}`],['attack','Tấn công',attackDamage(p)],['defense','Phòng thủ',(p.armor || 0)*2+attributeBonus(p,'defense')],['mana','Năng lượng',`${Math.floor(p.mp)} / ${maxMp(p)}`]].map(([key,name,value])=>`<div class="vital-card">${statIcon(key)}<div><small>${name}</small><b>${value}</b></div></div>`).join('')}</div><div id="allocation-slot"></div><details class="identity-settings"><summary>Đổi tên hiệp sĩ</summary><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button></details></section></div>`);
+    open(`<div class="eyebrow">HỒ SƠ HIỆP SĨ · CẤP ${p.level}</div><h2 id="profile-name"></h2><div class="character-sheet"><section class="hero-showcase"><div class="hero-halo"></div><canvas id="status-portrait" width="240" height="300" aria-label="Hình nhân vật với vũ khí đang trang bị"></canvas><span class="class-seal">✦ KIẾM SĨ ✦</span><h3>${equippedWeapon(p).name}</h3><p>◈ ${goldLabel()} vàng · ${p.xp} / ${nextXp(p)} EXP</p></section><section><div class="vital-stats">${[['health','Sinh lực',`${Math.ceil(p.hp)} / ${maxHp(p)}`],['attack','Tấn công',attackDamage(p)],['defense','Phòng thủ',gearDefense(p)+attributeBonus(p,'defense')],['mana','Năng lượng',`${Math.floor(p.mp)} / ${maxMp(p)}`]].map(([key,name,value])=>`<div class="vital-card">${statIcon(key)}<div><small>${name}</small><b>${value}</b></div></div>`).join('')}</div><div id="allocation-slot"></div><details class="identity-settings"><summary>Đổi tên hiệp sĩ</summary><label for="rename">Tên hiệp sĩ</label><input id="rename" maxlength="20"><button class="primary" id="rename-button">Lưu tên</button></details></section></div>`);
     drawPortrait($('status-portrait'),renderer,p);
     const allocation=document.createElement('div');
     allocation.className='attribute-panel';
@@ -636,6 +677,7 @@ $('game').addEventListener('pointerdown', e => {
   game.target=point;
 });
 window.addEventListener('keydown', e => {
+  if(e.key==='Escape' && modal.open && modal.classList.contains('npc-drawer')) {close();return;}
   if(e.key==='Escape' && (!$('utility-menu').hidden || !$('chat-drawer').hidden)) {
     $('utility-menu').hidden=true;$('chat-drawer').hidden=true;
     $('utility-toggle').setAttribute('aria-expanded','false');$('chat-input').blur();return;

@@ -4,7 +4,8 @@ export function drawWeapon(c,id,x,y,scale=1,facing=1) {
   c.save();c.translate(x,y);c.scale(scale*facing,scale);
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};
   const steel='#d5e8e8',shade='#688a9a',wood='#956b45',gold='#e7bf72';
-  if(kind==='sword' || kind==='dagger') {
+  if(kind==='unarmed') {r(12,-20,16,14,'#e7b891');r(10,-17,5,8,'#ba8b6c');r(13,-22,3,5,'#f0cba5');r(17,-22,3,5,'#f0cba5');r(21,-22,3,5,'#f0cba5');}
+  else if(kind==='sword' || kind==='dagger') {
     const length=kind==='dagger'?15:32;
     r(17,-length,4,length,shade);r(18,-length,2,length-3,steel);
     r(18,-length-3,2,3,'#f1ffff');r(13,0,12,3,gold);r(17,3,4,9,wood);

@@ -32,7 +32,7 @@ test('gift is one time and daily reward keeps a streak', () => {
 });
 
 test('new fields survive saving and are sanitized', () => {
-  const g = new Game(freshPlayer()); Object.assign(g.p, { armor: 2, mpPotions: 3, gift: true, daily: { day: 5, streak: 3 } });
+  const g = new Game(freshPlayer()); Object.assign(g.p, { armor: 2, gear:['chain'],equippedGear:{armor:'chain',helmet:null,cape:null,boots:null},mpPotions: 3, gift: true, daily: { day: 5, streak: 3 } });
   const store = new Map(); g.save({ setItem: (k, v) => store.set(k, v) });
   const p = readSave({ getItem: k => store.get(k) });
   assert.deepEqual([p.armor, p.mpPotions, p.gift, p.daily], [2, 3, true, { day: 5, streak: 3 }]);

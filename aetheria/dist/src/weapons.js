@@ -2,6 +2,7 @@ import { attributeBonus } from './attributes.js';
 export const WORLD_UNITS_PER_METRE = 20;
 // Shared by client and authoritative server. One equipped id, separate ownership list.
 export const WEAPONS = Object.freeze({
+  unarmed:{name:'Tay không',kind:'unarmed',icon:'✊',damage:5,scaling:2,cooldown:.5,range:42,targets:1,skillBonus:0,price:0,color:'#e7bb92',strength:'Đấm mục tiêu ở sát bên. Trang bị vũ khí trong hành trang để chiến đấu hiệu quả hơn.',style:'duel'},
   shotgun:{name:'Shotgun tán xạ',kind:'shotgun',icon:'⌐',damage:38,scaling:4,cooldown:1.05,range:190,targets:5,skillBonus:5,price:300,color:'#ffc58a',strength:'Bắn tỏa hình quạt 55 độ, tối đa 5 quái. Càng gần càng mạnh; sát thương giảm còn 50% ở cuối tầm.',style:'shotgun',spread:.48},
   sword: { name:'Kiếm tập sự', kind:'sword', icon:'⚔', damage:19, scaling:4, cooldown:.42, range:75, targets:3, skillBonus:0, price:0, color:'#e7dfad', strength:'Cân bằng tốc độ và sát thương; chém tối đa 3 quái gần.', style:'sweep' },
   ironSword: { name:'Kiếm sắt', kind:'sword', icon:'⚔', damage:31, scaling:4, cooldown:.42, range:75, targets:3, skillBonus:12, price:100, color:'#dceeff', strength:'Bản nâng cấp của kiếm: +12 sát thương đòn thường và skill.', style:'sweep' },
@@ -28,6 +29,6 @@ export function ownedWeapons(player) {
 export function normalizeEquipment(data) {
   const weapons=ownedWeapons(data);
   const id=weaponId(data);
-  return {weapons,weapon:weapons.includes(id)?id:'sword'};
+  return {weapons,weapon:id==='unarmed'||weapons.includes(id)?id:'sword'};
 }
 export const attackDamage = player => equippedWeapon(player).damage + equippedWeapon(player).scaling * player.level + attributeBonus(player,'attack');

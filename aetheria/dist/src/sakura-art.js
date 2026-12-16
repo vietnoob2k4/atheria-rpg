@@ -1,77 +1,98 @@
-import { hash } from './world.js';
+import { hash, SAMURAI_ARENA } from './world.js';
 
-export function paintSakuraLand(c, r, WORLD) {
-  const x0 = 2000;
-  // Base Japanese sakura petal-covered pink ground.
-  r(x0, 0, WORLD.width - x0, WORLD.height, '#d98fa8');
-  for (let i = 0; i < 4800; i++) {
-    const x = x0 + hash(i * 7 + 11) * (WORLD.width - x0);
-    const y = hash(i * 11 + 3) * 1040;
-    const c1 = i % 4 === 0 ? '#f4c2d3' : i % 3 === 0 ? '#c47491' : '#e6a3ba';
-    r(x, y, 4, 2, c1);
+export function paintSakuraLand(c,r,WORLD) {
+  const x0=1980,w=WORLD.width-x0;
+  // Rose-colored earth and pale petals distinguish the eastern garden.
+  const turf=c.createLinearGradient(x0,0,WORLD.width,950);
+  turf.addColorStop(0,'#bf879b');turf.addColorStop(.55,'#dca6b8');turf.addColorStop(1,'#b57d98');
+  c.fillStyle=turf;c.fillRect(x0,0,w,WORLD.height);
+  for(let i=0;i<1500;i++) {
+    const x=x0+hash(i*13+4)*w,y=hash(i*17+9)*WORLD.height;
+    r(x,y,2,2,['#ffe0e855','#935f7c22','#eec3d344'][i%3]);
   }
-  // Stone path from Ogre camp into Sakura Land and Samurai arena.
-  c.strokeStyle = '#9e977d';
-  c.lineWidth = 54;
-  c.lineCap = 'round';
-  c.beginPath();
-  c.moveTo(1920, 520);
-  c.bezierCurveTo(2120, 520, 2320, 500, 2580, 520);
-  c.stroke();
-  for (let x = 1960; x < 2580; x += 26) {
-    const y = 512 + Math.sin(x / 120) * 8;
-    r(x, y - 10, 18, 10, '#b9b196');
-    r(x + 6, y + 4, 16, 9, '#a79f84');
+  // Curving edges soften the transition from the western highlands.
+  const edge=c.createLinearGradient(1960,0,2050,0);edge.addColorStop(0,'#3e5b51');edge.addColorStop(1,'#3e5b5100');c.fillStyle=edge;c.fillRect(1960,0,90,WORLD.height);
+  const road=()=>{c.beginPath();c.moveTo(1910,530);c.bezierCurveTo(2100,530,2190,555,2310,520);c.bezierCurveTo(2490,490,2730,550,2910,520);c.bezierCurveTo(3060,500,3180,520,SAMURAI_ARENA.x,520);};
+  c.lineCap='round';road();c.strokeStyle='#9c7888';c.lineWidth=91;c.stroke();
+  c.strokeStyle='#8f9b80';c.lineWidth=79;c.stroke();c.strokeStyle='#c0baa0';c.lineWidth=64;c.stroke();
+  // Individual limestone pavers follow the walk rather than cover the whole floor.
+  for(let x=1940;x<SAMURAI_ARENA.x-120;x+=26) {
+    const y=528+Math.sin((x-1920)/130)*10;
+    r(x,y-23,23,20,'#d4cfb2');r(x+3,y+1,23,22,'#b1b49a');r(x,y-23,23,2,'#e5dfc2');
   }
-
-  // Red Torii gate at entrance (x: 2045, y: 475..555).
-  r(2035, 445, 10, 52, '#b8322b');
-  r(2085, 445, 10, 52, '#b8322b');
-  r(2025, 440, 80, 8, '#c93c34');
-  r(2020, 432, 90, 7, '#2d2427');
-  r(2032, 456, 66, 6, '#b8322b');
-
-  // Zen raked gravel garden (karesansui) north of path.
-  r(2180, 230, 220, 130, '#d8d2be');
-  for (let y = 238; y < 355; y += 8) r(2186, y, 208, 2, '#bfb8a2');
-  for (const [rx, ry] of [[2240, 285], [2330, 310]]) {
-    r(rx - 14, ry - 8, 28, 18, '#5f636b');
-    r(rx - 10, ry - 14, 20, 12, '#7b808a');
+  c.save();c.translate(SAMURAI_ARENA.x-2600,SAMURAI_ARENA.y-520);
+  // Boss court: a broad open circle with a readable perimeter and restrained runes.
+  c.fillStyle='#2a4244';c.beginPath();c.ellipse(2600,520,173,153,0,0,Math.PI*2);c.fill();
+  c.fillStyle='#84958d';c.beginPath();c.ellipse(2600,520,161,141,0,0,Math.PI*2);c.fill();
+  c.fillStyle='#6c807b';c.beginPath();c.ellipse(2600,520,148,128,0,0,Math.PI*2);c.fill();
+  c.save();c.beginPath();c.ellipse(2600,520,148,128,0,0,Math.PI*2);c.clip();
+  for(let row=0;row<11;row++) for(let col=0;col<10;col++) {
+    const x=2430+col*36+(row%2?18:0),y=375+row*29;
+    r(x,y,34,27,(row+col)%3?'#7c8c82':'#89978a');r(x,y,34,1,'#a8b29b66');
+  }c.restore();
+  c.strokeStyle='#b5c6b0';c.lineWidth=2;c.beginPath();c.ellipse(2600,520,121,101,0,0,Math.PI*2);c.stroke();
+  for(let i=0;i<12;i++) {const a=i*Math.PI/6;const x=2600+Math.cos(a)*137,y=520+Math.sin(a)*117;r(x-3,y-3,6,6,'#c8dbbd');r(x-1,y-1,2,2,'#8dd8d3');}
+  c.restore();
+  // Raked gravel sanctuary north of the main route.
+  c.fillStyle='#344e48';c.fillRect(2178,204,236,159);c.fillStyle='#b9bca4';c.fillRect(2185,211,222,145);
+  for(let y=218;y<350;y+=9) {c.strokeStyle='#929e8c';c.lineWidth=1;c.beginPath();c.moveTo(2192,y);c.bezierCurveTo(2240,y-10,2330,y+12,2400,y);c.stroke();}
+  function stone(x,y,size) {
+    c.fillStyle='#19343244';c.beginPath();c.ellipse(x+5,y+5,size*1.2,size*.42,0,0,Math.PI*2);c.fill();
+    c.beginPath();c.moveTo(x-size,y);c.lineTo(x-size*.7,y-size*.8);c.lineTo(x+size*.4,y-size);c.lineTo(x+size,y-size*.25);c.lineTo(x+size*.8,y+4);c.closePath();c.fillStyle='#526661';c.fill();
+    c.beginPath();c.moveTo(x-size*.7,y-size*.8);c.lineTo(x+size*.4,y-size);c.lineTo(x+size*.15,y-size*.32);c.lineTo(x-size*.6,y-size*.2);c.closePath();c.fillStyle='#a0ac94';c.fill();
+    r(x-size*.6,y-3,size*.7,4,'#729268');
   }
-
-  // Stone lanterns (toro).
-  for (const [lx, ly] of [[2120, 465], [2120, 565], [2420, 465], [2420, 565], [2510, 420], [2510, 620]]) {
-    r(lx - 6, ly + 10, 12, 4, '#23332944');
-    r(lx - 3, ly - 16, 6, 26, '#8f938d');
-    r(lx - 7, ly - 24, 14, 10, '#6c706a');
-    r(lx - 4, ly - 22, 8, 6, '#ffe09a');
-    r(lx - 9, ly - 28, 18, 5, '#7a7e77');
-  }
-
-  // Sakura trees (pink blossoms).
-  const sakuraTree = (tx, ty, s = 1) => {
-    r(tx - 16 * s, ty - 2, 32 * s, 8 * s, '#25392a44');
-    r(tx - 5 * s, ty - 42 * s, 10 * s, 44 * s, '#5c3f36');
-    r(tx - 12 * s, ty - 52 * s, 24 * s, 14 * s, '#5c3f36');
-    const blobs = [[-22, -58, 24], [18, -56, 22], [0, -76, 28], [-14, -74, 18], [14, -74, 18]];
-    for (const [dx, dy, rad] of blobs) {
-      r(tx + (dx - rad) * s, ty + (dy - rad * .6) * s, rad * 2 * s, rad * 1.2 * s, '#e27b9b');
-      r(tx + (dx - rad * .75) * s, ty + (dy - rad * .45) * s, rad * 1.5 * s, rad * .9 * s, '#f6a8bf');
-      r(tx + (dx - rad * .4) * s, ty + (dy - rad * .3) * s, rad * .8 * s, rad * .5 * s, '#ffd7e4');
+  stone(2245,274,22);stone(2342,318,30);
+  // Gate uprights sit clear of the western arrival and of Ayaka.
+  for(const x of [2030,2110]) {r(x+3,490,14,12,'#29423f');r(x,414,12,86,'#743b35');r(x+2,414,5,82,'#c66a4e');r(x-2,493,16,8,'#a6aa8e');}
+  r(2017,410,121,10,'#b85e48');r(2023,431,109,6,'#a34d3d');r(2010,401,133,8,'#283d40');r(2025,397,102,5,'#465353');r(2068,416,17,22,'#dfc58e');
+  // Faceted blossom crowns, layered branches, scattered petals only near trees.
+  const blossomTrees=[];
+  function tree(...args) {blossomTrees.push(args);}
+  function paintTree(tx,ty,s,seed) {
+    c.save();c.translate(tx,ty);c.scale(s,s);
+    c.fillStyle='#172f3540';c.beginPath();c.ellipse(7,1,52,15,0,0,Math.PI*2);c.fill();
+    c.strokeStyle='#382d35';c.lineWidth=12;c.lineCap='round';c.beginPath();c.moveTo(0,0);c.lineTo(-3,-48);c.lineTo(-27,-79);c.moveTo(-3,-38);c.lineTo(27,-75);c.moveTo(-2,-53);c.lineTo(4,-94);c.stroke();
+    c.strokeStyle='#8d685d';c.lineWidth=4;c.beginPath();c.moveTo(-3,-1);c.lineTo(-7,-49);c.lineTo(-26,-76);c.stroke();
+    for(const [lobe,[baseX,baseY,baseR]] of [[-28,-78,32],[28,-77,32],[0,-100,38],[-6,-68,26]].entries()) {
+      const cx=baseX+(hash(seed+lobe*17)-.5)*16,cy=baseY+(hash(seed+lobe*23)-.5)*15,rad=baseR*(.8+hash(seed+lobe*7)*.45);
+      c.fillStyle='#814c63';c.beginPath();c.ellipse(cx,cy,rad,rad*.72,0,0,Math.PI*2);c.fill();
+      for(let i=0;i<26;i++) {
+        const a=hash(i*7+seed+cx)*Math.PI*2,d=Math.sqrt(hash(i*13+seed))*rad*.85;
+        const x=cx+Math.cos(a)*d,y=cy+Math.sin(a)*d*.65;
+        c.fillStyle=['#c97c99','#e8a4b6','#f5c4cc','#b76487'][i%4];c.beginPath();c.arc(x,y,7+hash(i+seed)*6,0,Math.PI*2);c.fill();
+      }
     }
-  };
-  for (const [tx, ty, s] of [
-    [2090, 320, 1.1], [2210, 180, 1.2], [2380, 190, 1.0], [2500, 260, 1.25],
-    [2110, 720, 1.15], [2280, 780, 1.2], [2440, 740, 1.05], [2680, 300, 1.2], [2690, 720, 1.2]
-  ]) sakuraTree(tx, ty, s);
-
-  // Maguu Kenki Samurai boss arena circle at (2600, 520).
-  const bx = 2600, by = 520;
-  for (let a = 0; a < 72; a++) {
-    const t = a / 72 * Math.PI * 2;
-    r(bx + Math.cos(t) * 135 - 2, by + 10 + Math.sin(t) * 65 - 1, 5, 3, a % 3 ? '#4bc8d8' : '#a970ff');
+    c.restore();
+    for(let i=0;i<45;i++) {const x=tx+(hash(i+seed)-.5)*100*s,y=ty+(hash(i*3+seed)-.5)*40*s;r(x,y,3,1,'#dfb2b666');}
   }
-  r(bx - 40, by + 4, 80, 14, '#363b4e');
+  for(const [i,t] of [[2060,300,.85],[2200,140,1],[2420,170,1.05],[2650,275,1],[2100,730,.95],[2290,790,1.1],[2490,760,.9],[2740,780,1],[2860,275,1],[3010,760,1.1],[3190,240,1.1],[3470,770,1],[3500,290,.9]].entries()) tree(...t,100+i*31);
+  // Seeded variation stays identical on every client and between visits.
+  for(let i=0;i<48;i++) {
+    const seed=4100+i*43;
+    const x=2020+hash(seed)*(WORLD.width-2080),y=130+hash(seed+13)*820;
+    if(Math.abs(y-525)<115 || Math.hypot(x-SAMURAI_ARENA.x,y-SAMURAI_ARENA.y)<225) continue;
+    if(x>2150 && x<2430 && y>175 && y<375) continue;
+    tree(x,y,.62+hash(seed+9)*.83,seed);
+  }
+  for(let i=0;i<700;i++) {
+    const x=2010+hash(i*29+188)*(WORLD.width-2040),y=80+hash(i*37+281)*890;
+    if(Math.abs(y-525)<65 || Math.hypot(x-SAMURAI_ARENA.x,y-SAMURAI_ARENA.y)<180) continue;
+    const size=1+Math.floor(hash(i+72)*3);
+    r(x,y,size+1,size,['#ffe0e8aa','#f8c8d7aa','#9f607b55'][i%3]);
+  }
+  for(const [x,y] of [[2140,470],[2160,610],[2410,450],[2440,620],[2520,335],[2700,700],[2850,465],[2940,600],[3130,390],[3470,670]]) {
+    r(x-10,y+3,24,8,'#213c3b55');r(x-6,y-13,12,23,'#829486');r(x-11,y-32,22,20,'#4a615d');r(x-6,y-28,12,10,'#f6db9f');r(x-17,y-35,34,5,'#abb49b');r(x-10,y-41,20,6,'#63796c');r(x-12,y+7,27,5,'#a3ae95');
+  }
+  // Border stones, shrubs and reeds frame the route but leave combat space empty.
+  for(const [x,y,s] of [[2000,180,25],[2140,820,22],[2480,245,30],[2750,300,20],[2580,850,32],[2290,930,24],[3020,210,30],[3450,830,28]]) stone(x,y,s);
+  for(let i=0;i<90;i++) {
+    const x=2005+hash(i*7+880)*(w-35),y=hash(i*17+40)*1000;
+    if(y>350 && y<700) continue;
+    r(x,y,2,11,'#254c46');r(x+3,y+3,2,8,'#71906d');
+  }
+  blossomTrees.sort((a,b)=>a[1]-b[1]).forEach(args=>paintTree(...args));
+  c.textAlign='center';c.font='12px Georgia';c.fillStyle='#d6dfc5';c.fillText('VƯỜN ANH ĐÀO · LỐI VÀO VÕ ĐÀI',2310,430);
 }
 
 export function drawYokai(c, e, t, r) {

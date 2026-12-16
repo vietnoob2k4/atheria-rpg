@@ -1,11 +1,13 @@
+import { HOME } from './home.js';
 export const WORLD = {
-  width: 2800,
+  width: 3600,
   height: 1560,
   spawn: {
     x: 520,
     y: 530
   }
 };
+export const SAMURAI_ARENA=Object.freeze({x:3300,y:520,radius:320});
 export const OGRE_CAMP=Object.freeze({x:1710,y:580,radius:270,boss:{x:1740,y:570},fires:[{x:1560,y:430},{x:1870,y:700}],rocks:[{x:1470,y:320,r:24},{x:1690,y:290,r:30},{x:1910,y:410,r:26},{x:1930,y:790,r:30},{x:1620,y:850,r:25},{x:1460,y:770,r:21}]});
 export const NPCS = [{id:'petkeeper',name:'An',role:'Thú cưng · Mua và đồng hành',x:680,y:740,color:'#a99ec7'}, {id:'stable',name:'Dũng',role:'Giữ ngựa · Thuê 200 vàng',x:170,y:480,color:'#bda070'}, {id:'healer', name:'Linh', role:'Nữ pháp sư hồi máu · 100 vàng', x:520, y:710, color:'#b69acf'}, {id:'mercenary', name:'Bình', role:'Lính thuê AK · 100 vàng', x:640, y:610, color:'#798b4e'}, {id:'sakura_samurai', name:'Ayaka', role:'Nữ Samurai · Đồng hành miễn phí', x:2075, y:545, color:'#e8a2c8'}, {
   id: 'alchemist',
@@ -56,7 +58,7 @@ export const TREES = Array.from({
   x: 35 + hash(i * 13) * 1370,
   y: 35 + hash(i * 17 + 5) * 960,
   size: 0.8 + hash(i + 14) * .6
-})).filter(t => !(t.x > 150 && t.x < 710 && t.y > 230 && t.y < 770) && !(t.x > 880 && t.x < 1120 && t.y > 260 && t.y < 790) && !(t.y > 760 && t.x > 470 && t.x < 730));
+})).filter(t => !(t.x>50 && t.x<245 && t.y>90 && t.y<300) && !(t.x > 150 && t.x < 710 && t.y > 230 && t.y < 770) && !(t.x > 880 && t.x < 1120 && t.y > 260 && t.y < 790) && !(t.y > 760 && t.x > 470 && t.x < 730));
 // The original forest stays in place; eastern trees frame the new arena.
 TREES.push(...Array.from({length:35},(_,i)=>({x:1440+hash(i+501)*510,y:70+hash(i+603)*900,size:.9+hash(i+707)*.55}))
   .filter(t=>Math.hypot(t.x-OGRE_CAMP.x,t.y-OGRE_CAMP.y)>310 && !(t.y>470 && t.y<650)));
@@ -78,6 +80,7 @@ export function inCave(x, y) {
   return x >= 570 && x <= 650 && y >= 1040 && y <= 1200 || inEllipse(x, y, 650, 1265, 320, 90) || inEllipse(x, y, 720, 1415, 470, 105);
 }
 export function blocked(x, y) {
+  const home=HOME.building;if(x>home.x && x<home.x+home.width && y>home.y+30 && y<home.y+home.height) return true;
   if (y >= CAVE.top && (!inCave(x, y) || CAVE.pools.some(p => inEllipse(x, y, p.x, p.y, p.rx, p.ry)))) return true;
   if (x < 25 || x > WORLD.width - 25 || y < 40 || y > WORLD.height - 25) return true;
   if (y < 1040 && Math.abs(x - riverX(y)) < 40 && !(y > 465 && y < 555)) return true;
@@ -116,7 +119,7 @@ export function makeEnemies() {
   });
   enemies.push({
     id: 17, type: 'samurai', boss: true, name: 'Maguu Kenki · Rối Samurai',
-    x: 2600, y: 520, homeX: 2600, homeY: 520,
+    x: SAMURAI_ARENA.x, y: SAMURAI_ARENA.y, homeX: SAMURAI_ARENA.x, homeY: SAMURAI_ARENA.y,
     hp: 5500, maxHp: 5500, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 75, face: -1,
     slashCd: 5, slashWind: 0, slashBurst: 0, dashCd: 4
   });

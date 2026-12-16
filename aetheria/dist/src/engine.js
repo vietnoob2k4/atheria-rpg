@@ -1,9 +1,11 @@
+import { HOME, homeBlocked, homePortal } from './home.js';
+import { GEAR, normalizeGear, gearDefense } from './equipment.js';
 import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js';
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { updateCompanion, updateHealer, updateSamuraiAlly } from './companion.js';
-import { WORLD, NPCS, OGRE_CAMP, blocked, makeEnemies } from './world.js';
+import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -27,10 +29,12 @@ export const SAVE_KEY = 'aetheria-save-v1';
 export function freshPlayer() {
   return {
     name: 'Lữ khách',
+    scene:'world',
     attributes:{attack:0,defense:0,mana:0,health:0},
     statPoints:0,
     x: WORLD.spawn.x,
     y: WORLD.spawn.y,
+    map: 'world',
     level: 1,
     xp: 0,
     gold: 1000,
@@ -44,7 +48,8 @@ export function freshPlayer() {
     kills: 0,
     quest: 0,
     facing: 1,
-    weapon: 'sword',
+    weapon: 'unarmed',
+    gear:[],equippedGear:{armor:null,helmet:null,cape:null,boots:null},
     companion: false,
     healer: false,
     samuraiAlly: false,
@@ -83,9 +88,11 @@ export function readSave(storage) {
     p.samuraiAlly = s.player.samuraiAlly === true;
     p.horse = s.player.horse === true;
     p.mounted = p.horse && s.player.mounted === true;
-    Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player));
+    Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player),normalizeGear(s.player));
+    p.scene=s.player.scene==='home'?'home':'world';
+    if(p.scene==='home') Object.assign(p,HOME.spawn);
     p.name = String(s.player.name || p.name).slice(0, 20);
-    if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !blocked(s.player.x, s.player.y)) {
+    if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !(p.scene==='home'?homeBlocked(s.player.x,s.player.y):blocked(s.player.x,s.player.y))) {
       p.x = s.player.x;
       p.y = s.player.y;
     }
@@ -99,7 +106,7 @@ export function readSave(storage) {
 export class Game {
   constructor(player = freshPlayer(), events = () => {}) {
     this.p = player;
-    Object.assign(player,normalizeAttributes(player));
+    Object.assign(player,normalizeAttributes(player),normalizeGear(player));
     this.events = events;
     this.enemies = makeEnemies();
     this.effects = [];
@@ -188,6 +195,7 @@ export class Game {
     }
   }
   combatTarget() {
+    if(this.p.scene==='home') return null;
     return this.enemies.find(e=>e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
   }
   selectTarget(id) {
@@ -206,6 +214,7 @@ export class Game {
   action(type, options={}) {
     if (this.paused) return;
     const p = this.p;
+    if(p.scene==='home' && !['potion','mana'].includes(type)) return;
     if (type === 'potion') {
       if (this.cool.potion > 0) return;
       if (p.potions <= 0) return this.emit('toast', 'Hết bình máu. Hãy ghé nhà buôn Orin.');
@@ -239,7 +248,7 @@ export class Game {
       for (let i = 0; i < 20; i++) {
         const x = p.x + dx / n * 6,
           y = p.y + dy / n * 6;
-        if (!blocked(x, y)) {
+        if (!this.isBlocked(x, y)) {
           p.x = x;
           p.y = y;
         }
@@ -282,6 +291,7 @@ export class Game {
     if(locked && ['flame','thunder'].includes(type)) {center.x=locked.x;center.y=locked.y;}
     if (skill) {
       if(!this.devCheats) p.mp -= skill.mp;
+      this.cool[type]=skill.cooldown;
       if(type==='orbitSaw') {
         this.orbitSaws={x:p.x,y:p.y,elapsed:0,damage:skill.damage+p.level*2+weapon.skillBonus+attributeBonus(p,'attack'),hits:new Map()};
         this.emit('sound','attack');return;
@@ -416,6 +426,17 @@ export class Game {
     this.emit('toast', `Đến gần ${label} trước.`);
     return false;
   }
+  buyGear(id) {
+    if(!Object.hasOwn(GEAR,id) || !this.nearNpc('smith','Gorn')) return false;
+    if(this.p.gear.includes(id)) {this.emit('toast','Bạn đã sở hữu món này.');return false;}
+    if(!this.spendGold(GEAR[id].price)) {this.emit('toast',`Cần ${GEAR[id].price} vàng.`);return false;}
+    this.p.gear.push(id);this.emit('toast',`Đã mua ${GEAR[id].name}. Trang bị trong kho đồ.`);return true;
+  }
+  equipGear(id,slot) {
+    if(id===null) {if(!Object.hasOwn(this.p.equippedGear,slot)) return false;this.p.equippedGear[slot]=null;}
+    else {if(!Object.hasOwn(GEAR,id) || !this.p.gear.includes(id)) return false;slot=GEAR[id].slot;this.p.equippedGear[slot]=id;}
+    this.p.armor=GEAR[this.p.equippedGear.armor]?.tier || 0;return true;
+  }
   buyItem(id) {
     if (typeof id !== 'string' || !Object.hasOwn(SHOP, id)) return false;
     const item = SHOP[id], p = this.p;
@@ -428,7 +449,7 @@ export class Game {
     if (id === 'potion5') p.potions += 5;
     else if (id === 'mana') p.mpPotions++;
     else if (id === 'mana5') p.mpPotions += 5;
-    else p.armor = item.armor;
+    else {p.armor=item.armor;const id=['leather','chain','plate'][item.armor-1];if(!p.gear.includes(id))p.gear.push(id);p.equippedGear.armor=id;}
     this.emit('toast', `Đã mua ${item.name}.`);
     return true;
   }
@@ -469,7 +490,7 @@ export class Game {
     return true;
   }
   equipWeapon(id) {
-    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id) || !ownedWeapons(this.p).includes(id)) return false;
+    if (typeof id!=='string' || !Object.hasOwn(WEAPONS,id) || (id!=='unarmed' && !ownedWeapons(this.p).includes(id))) return false;
     if (this.cool.attack>0 || this.attackAnim>0) {this.emit('toast','Chờ kết thúc đòn đánh trước khi đổi vũ khí.');return false;}
     const owned=ownedWeapons(this.p);
     this.p.weapon=id;
@@ -481,11 +502,23 @@ export class Game {
   clearShot(from, to) {
     const distance=Math.hypot(to.x-from.x,to.y-from.y);
     for(let step=8;step<distance;step+=6) {
-      if(blocked(from.x+(to.x-from.x)*step/distance,from.y+(to.y-from.y)*step/distance)) return false;
+      if(this.isBlocked(from.x+(to.x-from.x)*step/distance,from.y+(to.y-from.y)*step/distance)) return false;
     }
     return true;
   }
+  isBlocked(x,y) {return this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
+  changeHome(enter) {
+    if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?'home-entry':'home-exit')) return false;
+    if(enter && this.p.mounted) this.toggleMount();
+    this.p.scene=enter?'home':'world';Object.assign(this.p,enter?HOME.spawn:HOME.outside);
+    this.keys.clear();this.analog=null;this.target=null;this.combatTargetId=null;
+    this.orbitSaws=null;this.vfx=[];this.effects=[];this.attackAnim=0;
+    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
+    this.emit('toast',enter?'Chào mừng về nhà!':'Bạn đã trở lại làng Ánh Dương.');return true;
+  }
   nearestNPC() {
+    const portal=homePortal(this.p);if(portal) return portal;
+    if(this.p.scene==='home') return null;
     let best = null, bestD = 80;
     for (const n of NPCS) {
       const d = Math.hypot(n.x - this.p.x, n.y - this.p.y);
@@ -539,9 +572,10 @@ export class Game {
       if (dx) p.facing = dx > 0 ? 1 : -1;
       const x = p.x + dx / n * step,
         y = p.y + dy / n * step;
-      if (!blocked(x, p.y)) p.x = x;
-      if (!blocked(p.x, y)) p.y = y;
+      if (!this.isBlocked(x, p.y)) p.x = x;
+      if (!this.isBlocked(p.x, y)) p.y = y;
     }
+    if(p.scene==='home') {this.effects=[];return;}
     updateSawOrbit(this,dt);
     updateCompanion(this,dt);
     updateHealer(this,dt,maxHp(p));
@@ -574,7 +608,7 @@ export class Game {
         const dx = p.x - e.x, dy = p.y - (e.y - 40);
         const diff = Math.abs(Math.atan2(dy, dx) - e.aim);
         if (Math.hypot(dx, dy) <= 340 && Math.min(diff, Math.PI * 2 - diff) < .32 && this.invulnerable <= 0) {
-          const damage = Math.max(1, 38 - (p.armor || 0) * 2 - attributeBonus(p,'defense'));
+          const damage = Math.max(1, 38 - gearDefense(p) - attributeBonus(p,'defense'));
           p.hp -= damage;
           this.invulnerable = .45;
           this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#ffb36b', life: .9 });
@@ -594,7 +628,7 @@ export class Game {
   }
   ogreImpact(e) {
     if(this.invulnerable>0 || Math.hypot(this.p.x-e.slamX,this.p.y-e.slamY)>125) return;
-    const damage=Math.max(1,42-(this.p.armor || 0)*2-attributeBonus(this.p,'defense'));
+    const damage=Math.max(1,42-gearDefense(this.p)-attributeBonus(this.p,'defense'));
     this.p.hp-=damage;this.invulnerable=.45;
     this.effects.push({x:this.p.x,y:this.p.y-35,text:`−${damage}`,color:'#ffb36b',life:.9});
     if(this.p.hp<=0) this.defeatPlayer();
@@ -632,9 +666,9 @@ export class Game {
     e.slashCd = Math.max(0, (e.slashCd || 0) - dt);
     e.slashBurst = Math.max(0, (e.slashBurst || 0) - dt);
     e.dashCd = Math.max(0, (e.dashCd || 0) - dt);
-    const engaged = p.x > 2020 && distance < 540 && p.hp > 0;
+    const engaged = Math.hypot(p.x-SAMURAI_ARENA.x,p.y-SAMURAI_ARENA.y)<SAMURAI_ARENA.radius && Math.hypot(e.x-e.homeX,e.y-e.homeY)<420 && distance<480 && p.hp>0;
     if (!engaged) {
-      e.slashWind = 0;
+      e.slashWind = 0;e.slashBurst=0;e.dashCd=Math.max(e.dashCd,1);
       e.hp = Math.min(e.maxHp, e.hp + 60 * dt);
       return { tx: e.homeX, ty: e.homeY };
     }
@@ -644,7 +678,7 @@ export class Game {
       if (e.slashWind <= 0) {
         e.slashBurst = .6;
         if (distance <= 180 && this.invulnerable <= 0) {
-          const damage = Math.max(1, 50 - (p.armor || 0) * 2 - attributeBonus(p, 'defense'));
+          const damage = Math.max(1, 50 - gearDefense(p) - attributeBonus(p, 'defense'));
           p.hp -= damage;
           this.invulnerable = .45;
           this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#58f0e6', life: .9 });
@@ -667,6 +701,7 @@ export class Game {
     return distance > 55 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
   }
   updateCombatAI(dt, enemies = this.enemies) {
+    if(this.p.scene==='home') return;
     const p = this.p;
     for (const e of enemies) {
       e.hit = Math.max(0, e.hit - dt);
@@ -716,7 +751,7 @@ export class Game {
       e.attackTimer -= dt;
       if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2 - attributeBonus(p,'defense'));
+        const damage = Math.max(1, (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8) - gearDefense(p) - attributeBonus(p,'defense'));
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;

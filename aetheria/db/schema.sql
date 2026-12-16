@@ -22,6 +22,7 @@ INSERT INTO aetheria.account_inventory (account_id, items)
 SELECT id, jsonb_build_object('weapons', character->'weapons', 'weapon', character->'weapon',
   'pets', character->'pets', 'pet', character->'pet', 'potions', character->'potions',
   'mpPotions', character->'mpPotions', 'armor', character->'armor',
+  'gear', character->'gear', 'equippedGear', character->'equippedGear',
   'horse', character->'horse', 'mounted', character->'mounted',
   'companion', character->'companion', 'healer', character->'healer')
 FROM aetheria.accounts ON CONFLICT (account_id) DO NOTHING;

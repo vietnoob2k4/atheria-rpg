@@ -84,13 +84,13 @@ test('WebSocket pushes states, shares spells/chat, rejects forgery and expires s
     await sleep(90);
     replacement.send({type:'action',action:'equip-weapon',weapon:'ak',id:20});
     const unowned=await replacement.next(m=>m.type==='ack' && m.id===20);
-    assert.equal(unowned.state.player.weapon,'sword');
+    assert.equal(unowned.state.player.weapon,'unarmed');
     await sleep(90);
     replacement.send({type:'action',action:'buy-weapon',weapon:'ak',price:0,gold:999999,id:21});
     const purchased=await replacement.next(m=>m.type==='ack' && m.id===21);
     assert.equal(purchased.state.player.gold,280);
     assert.ok(purchased.state.player.weapons.includes('ak'));
-    assert.equal(purchased.state.player.weapon,'sword');
+    assert.equal(purchased.state.player.weapon,'unarmed');
     await sleep(90);
     replacement.send({type:'action',action:'equip-weapon',weapon:'ak',id:22});
     const equipped=await replacement.next(m=>m.type==='ack' && m.id===22);

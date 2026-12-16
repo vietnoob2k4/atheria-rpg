@@ -13,13 +13,16 @@ test('inventories are isolated, restored, and unchanged on stale saves', async (
     const a = await store.register('inventory_a', 'password-test-123');
     const b = await store.register('inventory_b', 'password-test-123');
     await store.issueSession(a.id, 'inventory-token');
-    await store.saveCharacter(a.id, {...a.character, potions: 17, weapons: ['sword', 'ak'], weapon: 'ak'}, 0);
+    await store.saveCharacter(a.id, {...a.character, potions: 17, weapons: ['sword', 'ak'], weapon: 'ak', gear:['plate','ironHelm'],equippedGear:{armor:'plate',helmet:'ironHelm',cape:null,boots:null},armor:3}, 0);
     await assert.rejects(store.saveCharacter(a.id, {...a.character, potions: 999}, 0), {status: 409});
     const restored = await store.getSession('inventory-token');
     assert.equal(restored.character.potions, 17);
     assert.equal(restored.character.weapon, 'ak');
+    assert.deepEqual(restored.character.gear,['plate','ironHelm']);
+    assert.equal(restored.character.equippedGear.helmet,'ironHelm');
     const rows = (await db.query('SELECT account_id,items FROM aetheria.account_inventory')).rows;
     assert.equal(rows.find(r => r.account_id === a.id).items.potions, 17);
+    assert.equal(rows.find(r=>r.account_id===a.id).items.equippedGear.armor,'plate');
     assert.equal(rows.find(r => r.account_id === b.id).items.potions, 5);
     await store.init();
     assert.equal((await store.getSession('inventory-token')).character.potions, 17);

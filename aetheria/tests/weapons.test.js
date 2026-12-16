@@ -10,8 +10,8 @@ function arena(id,points) {
   return g;
 }
 function recover(g) {g.cool.attack=0;g.attackAnim=0;}
-test('all ten weapon classes have finite distinct combat properties',()=>{
-  assert.equal(new Set(Object.values(WEAPONS).map(w=>w.kind)).size,10);
+test('weapon classes and unarmed combat have finite distinct combat properties',()=>{
+  assert.equal(new Set(Object.values(WEAPONS).map(w=>w.kind)).size,11);
   for(const [id,w] of Object.entries(WEAPONS)) {
     const g=arena(id,[[10,0]]);g.action('attack');
     assert.ok(g.enemies[0].hp<2000,id);
@@ -28,7 +28,7 @@ test('buying requires Orin and enough gold, duplicate/unknown purchases never sp
   g.p.gold=500;
   assert.equal(g.buyWeapon('bow'),true);
   assert.equal(g.p.gold,500-WEAPONS.bow.price);
-  assert.equal(g.p.weapon,'sword','purchase does not equip automatically');
+  assert.equal(g.p.weapon,'unarmed','purchase does not equip automatically');
   assert.equal(g.buyWeapon('bow'),false);
   assert.equal(g.buyWeapon('__proto__'),false);
   assert.equal(g.p.gold,500-WEAPONS.bow.price);

@@ -1,3 +1,4 @@
+import { drawKnight } from './hero-art.js';
 import { drawSawOrbits } from './saw-orbit.js';
 import { drawPet } from './pet-art.js';
 import { PETS } from './pets.js';
@@ -480,7 +481,8 @@ export class Renderer {
     c.fill();
     c.drawImage(this.treeSprites.get(variant), Math.round(x - 50 * s), Math.round(y - 112 * s), Math.round(100 * s), Math.round(124 * s));
   }
-  person(c, x, y, color, time = 0, facing = 1, hero = false, weapon = 'sword') {
+  person(c, x, y, color, time = 0, facing = 1, hero = false, weapon = 'sword', appearance = {}) {
+    if(hero) return drawKnight(c,x,y,time,facing,weapon,color,appearance);
     const walk = Math.sin(time * 12) * 3;
     const bob = time ? Math.abs(Math.sin(time * 12)) * -1.5 : 0;
     c.save();
@@ -605,7 +607,7 @@ export class Renderer {
   }
   rider(c,p,color,time) {
     if(p.horse && p.mounted) this.horse(c,p.x,p.y,time,p.facing);
-    this.person(c,p.x,p.y-(p.horse && p.mounted?24:0),color,time,p.facing,true,weaponId(p));
+    this.person(c,p.x,p.y-(p.horse && p.mounted?24:0),color,time,p.facing,true,weaponId(p),p);
   }
   soldier(c, ally, time) {
     const {x,y}=ally;
@@ -773,7 +775,7 @@ export class Renderer {
     const box = this.canvas.getBoundingClientRect();
     const w = Math.round(box.width),
       h = Math.round(box.height),
-      dpr = Math.min(2, window.devicePixelRatio || 1);
+      dpr = Math.min(2, globalThis.window?.devicePixelRatio || 1);
     this.viewW = w;
     this.viewH = h;
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
@@ -782,7 +784,7 @@ export class Renderer {
     }
     const c = this.ctx;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.imageSmoothingEnabled = true;
+    c.imageSmoothingEnabled = false;
     c.imageSmoothingQuality = 'high';
     this.player = game.p;
     const p = game.p;
@@ -850,14 +852,18 @@ export class Renderer {
           c.stroke();
           c.restore();
         }
-        this.rider(c,p,'#81b5bc',game.walking?game.time:0);
-        c.font = '9px sans-serif';
+        c.save();c.strokeStyle='#d5ead0cc';c.lineWidth=1.5;c.fillStyle='#122b3c55';
+        c.beginPath();c.ellipse(p.x,p.y+3,p.mounted?28:23,9,0,0,Math.PI*2);c.fill();c.stroke();c.restore();
+        this.rider(c,{...p,attackAnim:game.attackAnim},'#518ca3',game.walking?game.time:0);
+        c.font = 'bold 11px sans-serif';
         c.textAlign = 'center';
-        c.fillStyle = '#ffffd6';
-        c.fillText(p.name, p.x, p.y - (p.mounted?83:59));
+        c.lineWidth=3;c.strokeStyle='#10232d';
+        c.strokeText(p.name,p.x,p.y-(p.mounted?98:88));
+        c.fillStyle = '#fff5d1';
+        c.fillText(p.name, p.x, p.y - (p.mounted?98:88));
         c.fillStyle = '#b6cc8b';
         c.font = '7px sans-serif';
-        c.fillText(`KIẾM SĨ · ${p.level}${p.mounted?' · CƯỠI NGỰA':''}`,p.x,p.y-(p.mounted?73:49));
+        c.fillText(`KIẾM SĨ · ${p.level}${p.mounted?' · CƯỠI NGỰA':''}`,p.x,p.y-(p.mounted?86:77));
       }
     }];
     for (const other of game.others || []) entities.push({
@@ -948,13 +954,6 @@ export class Renderer {
     c.fillStyle = vignette;
     c.fillRect(0, 0, w, h);
     this.drawCaveAmbience(c, game, w, h);
-    if (this.cam.x + w > 1950) {
-      const sak = c.createLinearGradient(0, 0, w, h);
-      sak.addColorStop(0, '#ffb7d518');
-      sak.addColorStop(1, '#7c4dff18');
-      c.fillStyle = sak;
-      c.fillRect(0, 0, w, h);
-    }
     this.drawDaylight(c,game,w,h);
     // Global rain & falling sakura petals in the eastern cherry blossom region.
     if (!this.reducedMotion) {

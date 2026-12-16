@@ -24,7 +24,7 @@ export function restoreCharacter(data) {
   return p;
 }
 export function inventoryOf(player) {
-  return Object.fromEntries(['weapons','weapon','pets','pet','potions','mpPotions','armor','horse','mounted','companion','healer'].filter(key => Object.hasOwn(player,key)).map(key => [key,player[key]]));
+  return Object.fromEntries(['weapons','weapon','pets','pet','potions','mpPotions','armor','gear','equippedGear','horse','mounted','companion','healer'].filter(key => Object.hasOwn(player,key)).map(key => [key,player[key]]));
 }
 export class PostgresStore {
   constructor(pool) { this.pool = pool; this.persistent = true; }
