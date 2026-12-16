@@ -6,8 +6,8 @@ export const WORLD = {
     y: 530
   }
 };
-export const OGRE_CAMP=Object.freeze({x:1710,y:580,radius:270,boss:{x:1740,y:570},fires:[{x:1560,y:430},{x:1870,y:700}],rocks:[{x:1470,y:320,r:24},{x:1690,y:290,r:30},{x:1910,y:410,r:26},{x:1930,y:790,r:30},{x:1620,y:850,r:25},{x:1460,y:770,r:21}]});
-export const NPCS = [{id:'petkeeper',name:'An',role:'Thú cưng · Mua và đồng hành',x:680,y:740,color:'#a99ec7'}, {id:'stable',name:'Dũng',role:'Giữ ngựa · Thuê 200 vàng',x:170,y:480,color:'#bda070'}, {id:'healer', name:'Linh', role:'Nữ pháp sư hồi máu · 100 vàng', x:520, y:710, color:'#b69acf'}, {id:'mercenary', name:'Bình', role:'Lính thuê AK · 100 vàng', x:640, y:610, color:'#798b4e'}, {
+export const OGRE_CAMP = Object.freeze({ x: 1710, y: 580, radius: 270, boss: { x: 1740, y: 570 }, fires: [{ x: 1560, y: 430 }, { x: 1870, y: 700 }], rocks: [{ x: 1470, y: 320, r: 24 }, { x: 1690, y: 290, r: 30 }, { x: 1910, y: 410, r: 26 }, { x: 1930, y: 790, r: 30 }, { x: 1620, y: 850, r: 25 }, { x: 1460, y: 770, r: 21 }] });
+export const NPCS = [{ id: 'petkeeper', name: 'An', role: 'Thú cưng · Mua và đồng hành', x: 680, y: 740, color: '#a99ec7' }, { id: 'stable', name: 'Dũng', role: 'Giữ ngựa · Thuê 200 vàng', x: 170, y: 480, color: '#bda070' }, { id: 'healer', name: 'Linh', role: 'Nữ pháp sư hồi máu · 100 vàng', x: 520, y: 710, color: '#b69acf' }, { id: 'mercenary', name: 'Bình', role: 'Lính thuê AK · 100 vàng', x: 640, y: 610, color: '#798b4e' }, { id: 'sakura_samurai', name: 'Ayaka', role: 'Nữ Samurai · Đồng hành miễn phí', x: 2075, y: 545, color: '#e8a2c8' }, {
   id: 'alchemist',
   name: 'Mira',
   role: 'Nhà giả kim · Bình máu/mana',
@@ -58,8 +58,8 @@ export const TREES = Array.from({
   size: 0.8 + hash(i + 14) * .6
 })).filter(t => !(t.x > 150 && t.x < 710 && t.y > 230 && t.y < 770) && !(t.x > 880 && t.x < 1120 && t.y > 260 && t.y < 790) && !(t.y > 760 && t.x > 470 && t.x < 730));
 // The original forest stays in place; eastern trees frame the new arena.
-TREES.push(...Array.from({length:35},(_,i)=>({x:1440+hash(i+501)*510,y:70+hash(i+603)*900,size:.9+hash(i+707)*.55}))
-  .filter(t=>Math.hypot(t.x-OGRE_CAMP.x,t.y-OGRE_CAMP.y)>310 && !(t.y>470 && t.y<650)));
+TREES.push(...Array.from({ length: 35 }, (_, i) => ({ x: 1440 + hash(i + 501) * 510, y: 70 + hash(i + 603) * 900, size: .9 + hash(i + 707) * .55 }))
+  .filter(t => Math.hypot(t.x - OGRE_CAMP.x, t.y - OGRE_CAMP.y) > 310 && !(t.y > 470 && t.y < 650)));
 export function hash(n) {
   const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
   return x - Math.floor(x);
@@ -83,7 +83,7 @@ export function blocked(x, y) {
   if (y < 1040 && Math.abs(x - riverX(y)) < 40 && !(y > 465 && y < 555)) return true;
   if (x > 220 && x < 378 && y > 280 && y < 400) return true;
   if (x > 455 && x < 596 && y > 265 && y < 365) return true;
-  if(OGRE_CAMP.rocks.some(r=>Math.hypot(x-r.x,y-r.y)<r.r)) return true;
+  if (OGRE_CAMP.rocks.some(r => Math.hypot(x - r.x, y - r.y) < r.r)) return true;
   return TREES.some(t => Math.hypot(t.x - x, t.y - y) < 14 * t.size);
 }
 export function makeEnemies() {
@@ -103,8 +103,10 @@ export function makeEnemies() {
     attackTimer: 0,
     phase: hash(i) * 6.28
   }));
-  enemies.push({id:14,type:'ogre',boss:true,name:'Grom · Chúa Nanh Đá',x:OGRE_CAMP.boss.x,y:OGRE_CAMP.boss.y,homeX:OGRE_CAMP.boss.x,homeY:OGRE_CAMP.boss.y,
-    hp:1800,maxHp:1800,dead:0,hit:0,attackTimer:0,phase:0,reach:58,face:-1,slamCd:3,slamWind:0,slamBurst:0,slamPulse:false,slamX:OGRE_CAMP.boss.x,slamY:OGRE_CAMP.boss.y});
+  enemies.push({
+    id: 14, type: 'ogre', boss: true, name: 'Grom · Chúa Nanh Đá', x: OGRE_CAMP.boss.x, y: OGRE_CAMP.boss.y, homeX: OGRE_CAMP.boss.x, homeY: OGRE_CAMP.boss.y,
+    hp: 1800, maxHp: 1800, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 58, face: -1, slamCd: 3, slamWind: 0, slamBurst: 0, slamPulse: false, slamX: OGRE_CAMP.boss.x, slamY: OGRE_CAMP.boss.y
+  });
   // Sakura Land yokai & strongest boss: Maguu Kenki Samurai
   for (let i = 0; i < 4; i++) enemies.push({
     id: 18 + i, type: 'oni', x: 2140 + i * 95, y: 390 + (i % 2) * 230, homeX: 2140 + i * 95, homeY: 390 + (i % 2) * 230,

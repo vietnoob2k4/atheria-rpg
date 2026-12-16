@@ -75,3 +75,20 @@ export function updateHealer(game,dt,maxHealth) {
   game.vfx.push({type:'heal',x:ally.x,y:ally.y,tx:p.x,ty:p.y,start:game.time,duration:.9});
   game.effects.push({x:p.x,y:p.y-38,text:`+${amount} HP`,color:'#a8ffbc',life:1});
 }
+
+export function updateSamuraiAlly(game, dt) {
+  const ally = game.samuraiAlly;
+  if (!game.p.samuraiAlly || !ally) return;
+  const distance = followOwner(game, ally, dt, 56);
+  if (ally.cooldown > 0 || distance > 340) return;
+  const target = game.enemies.filter(e => !e.dead && e.hp > 0 && Math.hypot(e.x - ally.x, e.y - ally.y) <= 200 && game.clearShot(ally, e))
+    .sort((a, b) => Math.hypot(a.x - ally.x, a.y - ally.y) - Math.hypot(b.x - ally.x, b.y - ally.y))[0];
+  if (!target) return;
+  ally.facing = target.x >= ally.x ? 1 : -1;
+  ally.cooldown = .55;
+  target.hp -= 28;
+  target.hit = .2;
+  game.vfx.push({ type: 'weapon', weapon: 'sword', x: ally.x, y: ally.y, tx: target.x, ty: target.y, facing: ally.facing, start: game.time, duration: .2, radius: 200 });
+  game.effects.push({ x: target.x, y: target.y - 30, text: '28', color: '#ffb8d2', life: .65 });
+  if (target.hp <= 0) game.rewardKill(target);
+}

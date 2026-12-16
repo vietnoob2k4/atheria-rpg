@@ -2,7 +2,7 @@ import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { updateCompanion, updateHealer } from './companion.js';
+import { updateCompanion, updateHealer, updateSamuraiAlly } from './companion.js';
 import { WORLD, NPCS, OGRE_CAMP, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
@@ -47,6 +47,7 @@ export function freshPlayer() {
     weapon: 'sword',
     companion: false,
     healer: false,
+    samuraiAlly: false,
     pets: [],
     pet: null,
     horse: false,
@@ -79,6 +80,7 @@ export function readSave(storage) {
     if (d && Number.isFinite(d.day) && Number.isFinite(d.streak)) p.daily = { day: Math.max(0, Math.floor(d.day)), streak: Math.min(7, Math.max(0, Math.floor(d.streak))) };
     p.companion = s.player.companion === true;
     p.healer = s.player.healer === true;
+    p.samuraiAlly = s.player.samuraiAlly === true;
     p.horse = s.player.horse === true;
     p.mounted = p.horse && s.player.mounted === true;
     Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player));
@@ -129,6 +131,7 @@ export class Game {
     this.guards = makeGuards();
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.samuraiAlly = player.samuraiAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
   allocateStat(key) {
     if(!Object.hasOwn(ATTRIBUTES,key) || this.p.statPoints<1) return false;
@@ -399,6 +402,15 @@ export class Game {
     this.emit('toast','Đã thuê Linh! Cô ấy sẽ đi theo và tự hồi máu cho bạn.');
     return true;
   }
+  hireSamurai() {
+    const npc=NPCS.find(n=>n.id==='sakura_samurai');
+    if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần Ayaka để nhận đồng hành.');return false;}
+    if(this.p.samuraiAlly) {this.emit('toast','Ayaka đã là đồng đội của bạn.');return false;}
+    this.p.samuraiAlly=true;
+    this.samuraiAlly={x:npc.x,y:npc.y,facing:1,cooldown:0};
+    this.emit('toast','Ayaka đã đồng hành cùng bạn! Cô ấy sẽ theo sau và chém quái.');
+    return true;
+  }
   nearNpc(id, label) {
     if (this.nearestNPC()?.id === id) return true;
     this.emit('toast', `Đến gần ${label} trước.`);
@@ -533,6 +545,7 @@ export class Game {
     updateSawOrbit(this,dt);
     updateCompanion(this,dt);
     updateHealer(this,dt,maxHp(p));
+    updateSamuraiAlly(this,dt);
     updatePet(this,dt,maxHp(p),maxMp(p));
     if (simulateEnemies) {
       this.updateCombatAI(dt);

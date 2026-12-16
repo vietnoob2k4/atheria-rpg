@@ -390,6 +390,13 @@ function npcPanel(id) {
       else {game.hireHealer();game.save(storage);}
       npcPanel(id);sync();
     };
+  } else if (id === 'sakura_samurai') {
+    open(`<div class="eyebrow">NỮ SAMURAI · AYAKA</div><h2>Đồng hành vùng Hoa Anh Đào</h2><p>Ayaka đề nghị đi theo giúp đỡ bạn tiêu diệt quái vật và Rối Samurai Maguu Kenki (gây 28 sát thương mỗi 0,55 giây, miễn phí).</p><button class="primary" id="hire-samurai" ${p.samuraiAlly?'disabled':''}>${p.samuraiAlly?'Ayaka đang đồng hành':'Đồng hành cùng Ayaka (Miễn phí)'}</button>`);
+    $('hire-samurai').onclick=async()=>{
+      if(network.managed) await network.send('hire-samurai');
+      else {game.hireSamurai();game.save(storage);}
+      npcPanel(id);sync();
+    };
   } else if (id === 'mercenary') {
     open(`<div class="eyebrow">ĐỒNG ĐỘI THUÊ · BÌNH</div><h2>Lính AK đội mũ cối</h2><p>Bình sẽ đi theo bạn, tự bắn quái trong tầm 13 m. Mỗi loạt gây 12 sát thương, cách nhau 0,45 giây. Quái bị hạ vẫn cho bạn vàng, EXP và tiến độ nhiệm vụ.</p><p>Đồng hành đến khi bạn chết hoặc đăng xuất; sau đó cần thuê lại. Mỗi nhân vật có một lính thuê.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá thuê: 100 vàng</p><button class="primary" id="hire-companion" ${p.companion?'disabled':''}>${p.companion?'Bình đang đồng hành':'Thuê Bình · 100 vàng'}</button>`);
     $('hire-companion').onclick=async()=>{

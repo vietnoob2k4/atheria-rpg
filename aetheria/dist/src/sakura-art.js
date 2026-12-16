@@ -163,3 +163,26 @@ export function drawSamurai(c, e, t, r) {
   r(bx, by, Math.max(0, 124 * e.hp / e.maxHp), 6, '#7a5af8');
   r(bx, by, Math.max(0, 124 * e.hp / e.maxHp), 2, '#58f0e6');
 }
+
+export function drawFemaleSamurai(c, ally, time, r) {
+  const { x, y } = ally;
+  const s = ally.facing === -1 ? -1 : 1;
+  const step = time ? Math.round(Math.sin(time * 10) * 2) : 0;
+  r(x - 10, y - 2, 20, 5, '#1d2b2255');
+  r(x - 8, y - 16 + step, 6, 14, '#362e47');
+  r(x + 2, y - 16 - step, 6, 14, '#362e47');
+  // Sakura hakama & kimono
+  r(x - 11, y - 34, 22, 20, '#d46a8e');
+  r(x - 9, y - 34, 18, 6, '#f6b8cc');
+  r(x - 10, y - 20, 20, 4, '#f2d98d');
+  // Head & silver hair with sakura hairpin
+  r(x - 8, y - 48, 16, 15, '#f6d8c3');
+  r(x - 10, y - 51, 20, 7, '#e6ecf5');
+  r(x - 11, y - 46, 4, 16, '#dce4f0');
+  r(x + 7, y - 46, 4, 16, '#dce4f0');
+  r(x + 6, y - 52, 5, 5, '#ff85b3');
+  r(x + (s > 0 ? 2 : -5), y - 43, 2, 3, '#2d2438');
+  // Katana
+  r(x + s * 11, y - 36, 3, 28, '#9ff7ff');
+  r(x + s * 10, y - 20, 5, 3, '#f2d98d');
+}
