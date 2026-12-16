@@ -6,7 +6,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { Game, freshPlayer, maxHp, maxMp, SKILLS } from './dist/src/engine.js';
 import { createClientArchive, publicGameUrl } from './lib/client-download.mjs';
 import { lanUrls } from './lib/lan.mjs';
-import { makeEnemies, WORLD } from './dist/src/world.js';
+import { makeEnemies, WORLD, ARENA } from './dist/src/world.js';
 import { makeGuards, updateGuards } from './dist/src/guards.js';
 import { createStore, PublicError, newToken, restoreCharacter } from './lib/store.mjs';
 
@@ -72,8 +72,12 @@ export function createGameServer({store, env=process.env}) {
   }
   function persist(s) {
     if(!s.accountId) return Promise.resolve();
+    const serialized = JSON.stringify(s.game.p);
+    if(!s.saveError && serialized === s.lastSavedJson) return s.saving;
     s.saving=s.saving.catch(()=>{}).then(async()=>{
-      s.revision=await store.saveCharacter(s.accountId, {...s.game.p}, s.revision);
+      const snap = JSON.parse(serialized);
+      s.revision=await store.saveCharacter(s.accountId, snap, s.revision);
+      s.lastSavedJson = serialized;
       s.savedAt=new Date().toISOString(); s.saveError=false;
     }).catch(error=>{
       if(!s.saveError && s.events.length<100) s.events.push({type:'toast',text:'Chưa lưu được lên DB. Máy chủ sẽ thử lại; đừng đóng game lúc này.'});
@@ -83,18 +87,39 @@ export function createGameServer({store, env=process.env}) {
     });
     return s.saving;
   }
+  function finishDuel(winner, loser, reason) {
+    if (!winner?.duel && !loser?.duel) return;
+    for (const side of [winner, loser]) {
+      if (!side) continue;
+      side.duel = null;
+      const ret = side.duelReturn || { x: WORLD.spawn.x, y: WORLD.spawn.y, scene: 'world' };
+      side.duelReturn = null;
+      Object.assign(side.game.p, { scene: ret.scene === 'home' ? 'home' : 'world', x: ret.x, y: ret.y, hp: maxHp(side.game.p), mp: maxMp(side.game.p) });
+      side.game.target = null;
+    }
+    if (winner && !reason) {
+      winner.game.p.gold += 100;
+      if (winner.events.length < 100) winner.events.push({ type: 'toast', text: `🏆 Bạn đã chiến thắng ${loser?.game.p.name || 'đối thủ'} trong Đấu trường! +100 vàng` });
+      if (loser && loser.events.length < 100) loser.events.push({ type: 'toast', text: `Bạn đã thất bại trước ${winner.game.p.name} trong Đấu trường.` });
+    } else if (reason) {
+      for (const side of [winner, loser]) if (side && side.events.length < 100) side.events.push({ type: 'toast', text: reason });
+    }
+  }
   async function dropSession(s) {
+    if (s.duel) finishDuel(s.duel.vs, s, 'Đối thủ rời trận, trận đấu kết thúc.');
     s.game.dismissCompanions();
     await persist(s);
     s.socket?.close(4001,'Session ended');
     sessions.delete(s.token);
     if(s.accountId && accounts.get(s.accountId)===s) accounts.delete(s.accountId);
   }
-  function snapshot(s) {
+  const lightGuards = () => guards.map(({ id, name, x, y, facing, walking, attacking }) => ({ id, name, x, y, facing, walking, attacking }));
+  function snapshot(s, precomputed = null) {
     const g=s.game;
-    const active=[...sessions.values()].filter(p=>Date.now()-p.seen<30000);
-    return {player:g.p, enemies, guards, cool:g.cool, time:g.time, worldTime:(performance.now()-worldStarted)/1000, devCheats:g.devCheats,
-      players:active.filter(p=>p!==s).map(p=>({...p.game.p, id:p.accountId || p.publicId})),
+    const active=precomputed?.active || [...sessions.values()].filter(p=>Date.now()-p.seen<30000);
+    const guardList=precomputed?.guards || lightGuards();
+    return {player:g.p, enemies, guards:guardList, cool:g.cool, time:g.time, worldTime:precomputed?.worldTime ?? (performance.now()-worldStarted)/1000, devCheats:g.devCheats,
+      players:active.filter(p=>p!==s && (p.game.p.scene||'world')===(g.p.scene||'world')).map(p=>({...p.game.p, id:p.accountId || p.publicId, username:p.username || null})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling, invulnerable:g.invulnerable,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
       companions:active.flatMap(p=>[['soldier',p.game.companion],['healer',p.game.healer],['samurai',p.game.samuraiAlly],['spear',p.game.spearAlly]].filter(([,ally])=>ally).map(([kind,ally])=>({kind,x:ally.x,y:ally.y,facing:ally.facing,walking:ally.walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
@@ -145,7 +170,46 @@ export function createGameServer({store, env=process.env}) {
       if(action==='rest') {p.hp=maxHp(p);p.mp=maxMp(p);}
       return;
     }
-    if(['attack','dash','potion','mana'].includes(action) || Object.hasOwn(SKILLS,action)) g.action(action,Object.hasOwn(data,'targetId')?{targetId:data.targetId}:{});
+    if(action==='duel-invite') {
+      const target=sessions.values().find(x=>x!==s && (x.accountId || x.publicId)===data.targetId && Date.now()-x.seen<30000);
+      if(!target) {g.emit('toast','Người chơi không còn trực tuyến.');return;}
+      if(s.duel || target.duel) {g.emit('toast','Một trong hai người đang trong trận đấu.');return;}
+      target.duelPending={from:s, at:Date.now()};
+      if(target.events.length<100) target.events.push({type:'duel-invite',text:JSON.stringify({fromId:s.accountId||s.publicId, fromName:p.name})});
+      g.emit('toast',`Đã gửi lời mời thách đấu tới ${target.game.p.name}.`);
+      return;
+    }
+    if(action==='duel-respond') {
+      const pend=s.duelPending;
+      s.duelPending=null;
+      if(!pend || (pend.from.accountId || pend.from.publicId)!==data.fromId || sessions.get(pend.from.token)!==pend.from) return;
+      const from=pend.from;
+      if(!data.accept) {
+        if(from.events.length<100) from.events.push({type:'toast',text:`${p.name} đã từ chối lời mời thách đấu.`});
+        return;
+      }
+      if(s.duel || from.duel) return;
+      from.duelReturn={x:from.game.p.x, y:from.game.p.y, scene:from.game.p.scene||'world'};
+      s.duelReturn={x:p.x, y:p.y, scene:p.scene||'world'};
+      Object.assign(from.game.p, {scene:'arena', x:ARENA.spawnA.x, y:ARENA.spawnA.y, facing:1, hp:maxHp(from.game.p), mp:maxMp(from.game.p)});
+      Object.assign(p, {scene:'arena', x:ARENA.spawnB.x, y:ARENA.spawnB.y, facing:-1, hp:maxHp(p), mp:maxMp(p)});
+      from.game.target=null; g.target=null;
+      from.duel={vs:s}; s.duel={vs:from};
+      if(from.events.length<100) from.events.push({type:'toast',text:`⚔ Trận đấu với ${p.name} bắt đầu!`});
+      g.emit('toast',`⚔ Trận đấu với ${from.game.p.name} bắt đầu!`);
+      return;
+    }
+    if(action==='duel-leave') {
+      if(s.duel) finishDuel(s.duel.vs, s);
+      return;
+    }
+    if(['attack','dash','potion','mana'].includes(action) || Object.hasOwn(SKILLS,action)) {
+      g.action(action,Object.hasOwn(data,'targetId')?{targetId:data.targetId}:{});
+      if(s.duel && (action==='attack' || Object.hasOwn(SKILLS,action))) {
+        g.pvpStrike(action, s.duel.vs.game);
+        if(s.duel.vs.game.p.hp<=0) finishDuel(s, s.duel.vs);
+      }
+    }
     else throw new PublicError(400,'Kỹ năng không hợp lệ.');
   }
   async function command(s,type,data) {
@@ -162,6 +226,7 @@ export function createGameServer({store, env=process.env}) {
       if(text.trim()) for(const p of sessions.values()) if(p.events.length<100) p.events.push({type:'log',text:`${s.game.p.name}: ${text}`});
       return;
     } else throw new PublicError(404,'Không có thao tác này.');
+    if (type==='action' && (data.action==='attack' || data.action==='dash' || Object.hasOwn(SKILLS, data.action))) { persist(s).catch(()=>{}); return; }
     await persist(s);
   }
   function throttleAuth(req,username) {
@@ -340,9 +405,12 @@ export function createGameServer({store, env=process.env}) {
   let last=performance.now();
   const tick=setInterval(()=>{
     const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
-    const active=[...sessions.values()].filter(s=>Date.now()-s.seen<30000 && s.expires>Date.now());
+    if(!sessions.size) return;
+    const nowMs=Date.now();
+    const active=[...sessions.values()].filter(s=>nowMs-s.seen<30000 && s.expires>nowMs);
+    if(!active.length) return;
     for(const s of active) {
-      if(Date.now()-s.inputAt>400) {s.game.keys.clear();s.game.analog=null;s.game.target=null;}
+      if(nowMs-s.inputAt>400) {s.game.keys.clear();s.game.analog=null;s.game.target=null;}
       s.game.update(dt,false);
     }
     for(const enemy of enemies) {
@@ -353,8 +421,9 @@ export function createGameServer({store, env=process.env}) {
         enemy.slamPulse=false;
       }
     }
-    if(active.length) updateGuards(guards,enemies,dt);
-    for(const s of active) if(s.socket?.readyState===WebSocket.OPEN) send(s.socket,{type:'state',state:snapshot(s)});
+    updateGuards(guards,enemies,dt);
+    const shared={active, guards:lightGuards(), worldTime:(performance.now()-worldStarted)/1000};
+    for(const s of active) if(s.socket?.readyState===WebSocket.OPEN) send(s.socket,{type:'state',state:snapshot(s,shared)});
   },50);
   const autosave=setInterval(()=>{
     for(const s of sessions.values()) {

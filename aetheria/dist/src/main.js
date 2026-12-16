@@ -4,7 +4,7 @@ import { inventoryView, drawPortrait, statIcon } from './profile-ui.js';
 import { ATTRIBUTES, attributeBonus } from './attributes.js';
 import { PETS } from './pets.js';
 import { drawPet } from './pet-art.js';
-import { WORLD, OGRE_CAMP } from './world.js';
+import { WORLD, OGRE_CAMP, NPCS } from './world.js';
 import { controlKey, pressControl, MOVEMENT_KEYS } from './controls.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, attackDamage } from './weapons.js';
 import { drawWeapon } from './weapon-art.js';
@@ -84,7 +84,28 @@ function tone() {
     o.stop(audio.currentTime + .13);
   } catch {}
 }
+let duelTimer;
+function showDuelBanner(raw) {
+  let info;
+  try { info = JSON.parse(raw); } catch { return; }
+  const box = $('duel-banner');
+  $('duel-text').textContent = `⚔ ${info.fromName} muốn thách đấu với bạn!`;
+  box.hidden = false;
+  clearTimeout(duelTimer);
+  duelTimer = setTimeout(() => { box.hidden = true; }, 15000);
+  $('duel-accept').onclick = () => {
+    clearTimeout(duelTimer);
+    box.hidden = true;
+    network.send('duel-respond', { fromId: info.fromId, accept: true });
+  };
+  $('duel-decline').onclick = () => {
+    clearTimeout(duelTimer);
+    box.hidden = true;
+    network.send('duel-respond', { fromId: info.fromId, accept: false });
+  };
+}
 const game = new Game(readSave(storage), (type, text) => {
+  if (type === 'duel-invite') showDuelBanner(text);
   if (type === 'toast') {
     toast(text);
     log(text);
@@ -587,13 +608,68 @@ function panel(type) {
       toast('Đã cập nhật tên hiệp sĩ.');
     };
   } else if (type === 'map') {
-    open(`<div class="eyebrow">BẢN ĐỒ THẾ GIỚI</div><h2>Thung lũng Ánh Dương</h2><canvas id="large-map" width="720" height="780" style="width:100%;image-rendering:pixelated;border:1px solid #65765b"></canvas><p>Chấm vàng: vị trí của bạn. Làng ở bờ tây, Slime và Sói ở bờ đông. Cầu gỗ ở giữa bản đồ. Hang Rồng nằm ở cực nam, theo con đường mòn từ làng đi xuống.</p>`);
-    const c = $('large-map').getContext('2d');
-    c.drawImage(renderer.terrain, 0, 0, 720, 780);
-    c.fillStyle = '#fff3a1';
-    c.beginPath();
-    c.arc(p.x/WORLD.width*720,p.y/WORLD.height*520,6,0,7);
-    c.fill();
+    const mw = 840, mh = Math.round(840 * WORLD.height / WORLD.width);
+    open(`<div class="eyebrow">BẢN ĐỒ THẾ GIỚI</div><h2>Thung lũng Ánh Dương</h2><div class="map-toolbar"><button class="primary" id="map-zoom-out" type="button">Thu nhỏ (−)</button><button class="primary" id="map-zoom-reset" type="button">100%</button><button class="primary" id="map-zoom-in" type="button">Phóng to (+)</button><span id="map-zoom-label">100%</span></div><div class="map-viewport"><canvas id="large-map" width="${mw}" height="${mh}"></canvas></div><p>Kéo để di chuyển khi phóng to, hoặc cuộn chuột để phóng to/thu nhỏ. Chấm vàng: bạn · Cam/Đỏ/Tím: Boss · Vàng nhạt: NPC.</p>`);
+    const canvas = $('large-map'), c = canvas.getContext('2d');
+    let zoom = 1, ox = 0, oy = 0, drag = null;
+    const clamp = () => {
+      const maxX = Math.max(0, mw - mw / zoom), maxY = Math.max(0, mh - mh / zoom);
+      ox = Math.max(0, Math.min(maxX, ox));
+      oy = Math.max(0, Math.min(maxY, oy));
+    };
+    const draw = () => {
+      clamp();
+      $('map-zoom-label').textContent = `${Math.round(zoom * 100)}%`;
+      c.save();
+      c.clearRect(0, 0, mw, mh);
+      c.scale(zoom, zoom);
+      c.translate(-ox, -oy);
+      c.drawImage(renderer.terrain, 0, 0, mw, mh);
+      for (const n of NPCS) {
+        c.fillStyle = '#f4d58c';
+        c.fillRect(n.x / WORLD.width * mw - 2, n.y / WORLD.height * mh - 2, 4, 4);
+      }
+      for (const b of game.enemies.filter(e => e.boss && !e.dead)) {
+        c.fillStyle = b.type === 'samurai' ? '#b388ff' : b.type === 'ogre' ? '#ffc36d' : '#ff7666';
+        c.beginPath();
+        c.arc(b.x / WORLD.width * mw, b.y / WORLD.height * mh, 5, 0, 7);
+        c.fill();
+      }
+      c.fillStyle = '#fff3a1';
+      c.strokeStyle = '#1b2b26';
+      c.lineWidth = 2 / zoom;
+      c.beginPath();
+      c.arc(p.x / WORLD.width * mw, p.y / WORLD.height * mh, 5.5 / Math.sqrt(zoom), 0, 7);
+      c.fill();
+      c.stroke();
+      c.restore();
+    };
+    const setZoom = (next, anchorX = mw / 2, anchorY = mh / 2) => {
+      const prev = zoom;
+      zoom = Math.max(1, Math.min(4, next));
+      const wx = ox + anchorX / prev, wy = oy + anchorY / prev;
+      ox = wx - anchorX / zoom;
+      oy = wy - anchorY / zoom;
+      draw();
+    };
+    $('map-zoom-in').onclick = () => setZoom(zoom * 1.35);
+    $('map-zoom-out').onclick = () => setZoom(zoom / 1.35);
+    $('map-zoom-reset').onclick = () => { zoom = 1; ox = 0; oy = 0; draw(); };
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const box = canvas.getBoundingClientRect();
+      setZoom(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), (e.clientX - box.left) * mw / box.width, (e.clientY - box.top) * mh / box.height);
+    }, { passive: false });
+    canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ox, oy }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const box = canvas.getBoundingClientRect();
+      ox = drag.ox - (e.clientX - drag.x) * (mw / box.width) / zoom;
+      oy = drag.oy - (e.clientY - drag.y) * (mh / box.height) / zoom;
+      draw();
+    });
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, () => { drag = null; });
+    draw();
   } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>Khóa mục tiêu:</b> Nhấp vào quái hoặc nhấn Tab để đổi mục tiêu; Esc để bỏ khóa. Chọn mục tiêu trước khi dùng kỹ năng tấn công. Riêng phím 8 — Vòng cưa hộ thể tự kích hoạt quanh người, không cần mục tiêu. Hỏa long và Thiên lôi nhắm vào quái đã khóa; các chiêu vòng tròn vẫn đánh quanh nhân vật, cần mục tiêu nằm trong tầm.</p><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: đánh bằng vũ khí đang cầm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p><b>7 — Hào quang đỏ vàng</b>: chiêu riêng của cặp búa liềm. Phát sáng đỏ–vàng, đánh mọi quái trong bán kính 10m (200 đơn vị), 30 MP / 12s. Chỉ hiện khi trang bị cặp búa liềm.</p><p><b>8 — Vòng cưa hộ thể</b>: 3 lưỡi cưa quay quanh người trong 6 giây, 28 MP / hồi 14 giây. Chỉ gây sát thương khi lưỡi cưa chạm quái, mỗi quái tối đa một lần/0,45 giây. Không cần khóa mục tiêu.</p><p>Các kỹ năng bùng nổ gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán đủ 10 loại vũ khí và kiếm sắt nâng cấp. Nhấn B để xem điểm mạnh, mua tại Orin rồi trang bị trong túi. Chỉ cầm 1 vũ khí cùng lúc; cặp búa liềm là 1 bộ. Giữ Space hoặc nút đánh để dùng máy cưa/AK liên tục. Cung và AK tự ngắm quái có đường bắn thông thoáng; thương đâm theo hướng mặt. Orin cũng bán bình máu và cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
   if ($('guide-close')) $('guide-close').onclick = close;
 }
@@ -680,6 +756,7 @@ $('village').onclick = () => navigate(460, 510, 'Đang hướng về làng Ánh 
 $('ogre-camp').onclick=()=>navigate(OGRE_CAMP.x-210,OGRE_CAMP.y,'Trại Nanh Đá ở phía đông. Qua cầu rồi tiếp tục đi về hướng đông.');
 $('forest').onclick = () => navigate(1020, 520, 'Khu rừng nằm bên kia cầu gỗ.');
 $('map-button').onclick = () => panel('map');
+document.querySelector('.map-card').onclick = () => panel('map');
 $('sound').onclick = () => {
   sound = !sound;
   $('sound').textContent = sound ? '♫' : '♪';
@@ -687,9 +764,29 @@ $('sound').onclick = () => {
   toast(sound ? 'Đã bật âm thanh chiến đấu.' : 'Đã tắt âm thanh.');
   tone();
 };
+function playerPanel(other) {
+  open(`<div class="eyebrow">NGƯỜI CHƠI TRỰC TUYẾN</div><h2 id="other-name"></h2><p>Cấp ${other.level || 1} · Vũ khí: ${WEAPONS[other.weapon]?.name || 'Kiếm'}</p><p id="player-action-msg" role="status"></p><div class="auth-actions"><button class="primary" id="btn-add-friend">${other.username ? 'Kết bạn' : 'Kết bạn (Cần tài khoản)'}</button><button class="primary" id="btn-duel">⚔ Thách đấu</button></div>`);
+  $('other-name').textContent = other.name;
+  const friendBtn = $('btn-add-friend');
+  if (!other.username || !network.account) friendBtn.disabled = !other.username;
+  friendBtn.onclick = async () => {
+    if (!network.account) return ($('player-action-msg').textContent = 'Hãy đăng nhập tài khoản để kết bạn.');
+    try {
+      const res = await network.http('friends/request', { username: other.username });
+      $('player-action-msg').textContent = res.status === 'accepted' ? `Đã trở thành bạn bè với ${res.username}.` : `Đã gửi lời mời kết bạn tới ${res.username}.`;
+    } catch (err) { $('player-action-msg').textContent = err.message; }
+  };
+  $('btn-duel').onclick = async () => {
+    await network.send('duel-invite', { targetId: other.id });
+    close();
+  };
+}
 $('game').addEventListener('pointerdown', e => {
   if(game.paused) return;
   const point=renderer.screenToWorld(e.clientX,e.clientY);
+  const other=(game.others||[]).filter(o=>(o.scene||'world')===(game.p.scene||'world') && Math.hypot(o.x-point.x,o.y-20-point.y)<30)
+    .sort((a,b)=>Math.hypot(a.x-point.x,a.y-20-point.y)-Math.hypot(b.x-point.x,b.y-20-point.y))[0];
+  if(other && network.online) {playerPanel(other);return;}
   const enemy=game.enemies.filter(enemy=>!enemy.dead && enemy.hp>0 && Math.hypot(enemy.x-point.x,enemy.y-18-point.y)<(enemy.boss?65:32))
     .sort((a,b)=>Math.hypot(a.x-point.x,a.y-18-point.y)-Math.hypot(b.x-point.x,b.y-18-point.y))[0];
   if(enemy) {game.selectTarget(enemy.id);sync();return;}

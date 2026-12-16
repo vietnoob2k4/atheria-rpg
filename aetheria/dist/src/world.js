@@ -79,6 +79,15 @@ export const CAVE = Object.freeze({
 export function inCave(x, y) {
   return x >= 570 && x <= 650 && y >= 1040 && y <= 1200 || inEllipse(x, y, 650, 1265, 320, 90) || inEllipse(x, y, 720, 1415, 470, 105);
 }
+export const ARENA = Object.freeze({
+  width: 760,
+  height: 520,
+  spawnA: { x: 170, y: 270 },
+  spawnB: { x: 590, y: 270 }
+});
+export function arenaBlocked(x, y) {
+  return x < 65 || x > 695 || y < 95 || y > 445;
+}
 export function blocked(x, y) {
   const home=HOME.building;if(x>home.x && x<home.x+home.width && y>home.y+30 && y<home.y+home.height) return true;
   if (y >= CAVE.top && (!inCave(x, y) || CAVE.pools.some(p => inEllipse(x, y, p.x, p.y, p.rx, p.ry)))) return true;

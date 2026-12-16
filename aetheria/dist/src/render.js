@@ -8,7 +8,7 @@ import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
 import { weaponId, WEAPONS } from './weapons.js';
 import { daylight, worldSeconds } from './daylight.js';
 import { SKILLS, dayKey } from './engine.js';
-import { WORLD, TREES, NPCS, OGRE_CAMP, hash, riverX, CAVE, inCave } from './world.js';
+import { WORLD, TREES, NPCS, OGRE_CAMP, ARENA, hash, riverX, CAVE, inCave } from './world.js';
 const CAVE_CRYSTALS = [[330, 1380, 1.2, 1], [300, 1440, 1, 0], [510, 1320, 1.1, 0], [560, 1490, 1.3, 1], [880, 1330, 1, 1], [960, 1480, 1.3, 0], [1100, 1380, 1.2, 1], [1130, 1450, 1, 0], [800, 1495, .9, 1], [400, 1240, 1, 1], [900, 1250, 1.1, 0], [840, 1290, .8, 1], [500, 1210, .8, 0], [615, 1160, .8, 1], [720, 1330, .7, 0]];
 const C = {
   grass: '#66894e',
@@ -775,7 +775,7 @@ export class Renderer {
     const box = this.canvas.getBoundingClientRect();
     const w = Math.round(box.width),
       h = Math.round(box.height),
-      dpr = Math.min(2, globalThis.window?.devicePixelRatio || 1);
+      dpr = Math.min(1.5, globalThis.window?.devicePixelRatio || 1);
     this.viewW = w;
     this.viewH = h;
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
@@ -788,12 +788,15 @@ export class Renderer {
     c.imageSmoothingQuality = 'high';
     this.player = game.p;
     const p = game.p;
+    if (p.scene === 'arena') return this.renderArena(c, game, w, h);
     this.cam.x = Math.max(0, Math.min(WORLD.width - w, p.x - w * .48));
     this.cam.y = Math.max(0, Math.min(WORLD.height - h, p.y - h * .56));
+    const cx = Math.floor(this.cam.x), cy = Math.floor(this.cam.y);
     c.clearRect(0, 0, w, h);
     c.save();
-    c.translate(-Math.floor(this.cam.x), -Math.floor(this.cam.y));
-    c.drawImage(this.terrain, 0, 0);
+    c.translate(-cx, -cy);
+    const sw = Math.min(w, WORLD.width - cx), sh = Math.min(h, WORLD.height - cy);
+    if (sw > 0 && sh > 0) c.drawImage(this.terrain, cx, cy, sw, sh, cx, cy, sw, sh);
     // Animated water sparkles.
     for (let i = 0; i < 35; i++) {
       let y = (i * 33 + game.time * 10) % 1040,
@@ -802,16 +805,17 @@ export class Renderer {
       this.rect(c, x, y, 8, 1, '#bce5cb80');
     }
     campAmbience(c,game.time,(...args)=>this.rect(c,...args));
-    const entities = [...TREES.map(t => ({
+    const vis = (x, y) => x >= cx - 90 && x <= cx + w + 90 && y >= cy - 40 && y <= cy + h + 140;
+    const entities = [...TREES.filter(t => vis(t.x, t.y)).map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
-    })), ...NPCS.map(n => ({
+    })), ...NPCS.filter(n => vis(n.x, n.y)).map(n => ({
       y: n.y,
       draw: () => {
         if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else if(n.id==='sakura_samurai') drawFemaleSamurai(c,n,0,(...args)=>this.rect(c,...args));
-        else if(n.id==='pham_duc') this.person(c,n.x,n.y,n.color,0,1,true,'spear');
+        else if(n.id==='pham_duc') { this.person(c,n.x,n.y,n.color,0,1,false); drawWeapon(c,'spear',n.x,n.y-12,1,1); }
         else {
           if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
           if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
@@ -837,7 +841,7 @@ export class Renderer {
           c.fillText(p.quest === 0 ? '!' : p.kills >= 5 ? '?' : '!', n.x, n.y - 77);
         }
       }
-    })), ...game.enemies.filter(e => !e.dead).map(e => ({
+    })), ...game.enemies.filter(e => !e.dead && (e.boss || vis(e.x, e.y))).map(e => ({
       y: e.y,
       draw: () => this.enemy(c, e, game.time)
     })), {
@@ -867,7 +871,7 @@ export class Renderer {
         c.fillText(`KIẾM SĨ · ${p.level}${p.mounted?' · CƯỠI NGỰA':''}`,p.x,p.y-(p.mounted?86:77));
       }
     }];
-    for (const other of game.others || []) entities.push({
+    for (const other of (game.others || []).filter(o => (o.scene || 'world') === (p.scene || 'world'))) entities.push({
       y: other.y,
       draw: () => {
         this.rider(c,other,'#c69aab',game.time);
@@ -886,7 +890,7 @@ export class Renderer {
     for(const ally of companions) entities.push({y:ally.y,draw:()=>{
       if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
       else if(ally.kind==='samurai') drawFemaleSamurai(c,ally,ally.walking?game.time:0,(...args)=>this.rect(c,...args));
-      else if(ally.kind==='spear') this.person(c,ally.x,ally.y,'#3a6896',ally.walking?game.time:0,ally.facing,true,'spear');
+      else if(ally.kind==='spear') { this.person(c,ally.x,ally.y,'#3a6896',ally.walking?game.time:0,ally.facing,false); drawWeapon(c,'spear',ally.x,ally.y-12,1,ally.facing||1); }
       else this.soldier(c,ally,ally.walking?game.time:0);
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
       const name=ally.kind==='healer'?'Linh':ally.kind==='samurai'?'Ayaka':ally.kind==='spear'?'Phạm Đức':'Bình';
@@ -944,16 +948,19 @@ export class Renderer {
     }
     c.restore();
     // Soft morning light and edge shading, independent of camera position.
-    const light = c.createLinearGradient(0, 0, w, h);
-    light.addColorStop(0, '#ffe5a219');
-    light.addColorStop(.5, '#ffe5a200');
-    light.addColorStop(1, '#143c4920');
-    c.fillStyle = light;
+    if (!this.screenGrads || this.screenGrads.w !== w || this.screenGrads.h !== h) {
+      const light = c.createLinearGradient(0, 0, w, h);
+      light.addColorStop(0, '#ffe5a219');
+      light.addColorStop(.5, '#ffe5a200');
+      light.addColorStop(1, '#143c4920');
+      const vignette = c.createRadialGradient(w / 2, h / 2, h * .25, w / 2, h / 2, Math.max(w, h) * .7);
+      vignette.addColorStop(0, '#071e2200');
+      vignette.addColorStop(1, '#071e2255');
+      this.screenGrads = { w, h, light, vignette };
+    }
+    c.fillStyle = this.screenGrads.light;
     c.fillRect(0, 0, w, h);
-    const vignette = c.createRadialGradient(w / 2, h / 2, h * .25, w / 2, h / 2, Math.max(w, h) * .7);
-    vignette.addColorStop(0, '#071e2200');
-    vignette.addColorStop(1, '#071e2255');
-    c.fillStyle = vignette;
+    c.fillStyle = this.screenGrads.vignette;
     c.fillRect(0, 0, w, h);
     this.drawCaveAmbience(c, game, w, h);
     this.drawDaylight(c,game,w,h);
@@ -981,6 +988,67 @@ export class Renderer {
       }
       c.restore();
     }
+    this.drawMini(game);
+  }
+  renderArena(c, game, w, h) {
+    const p = game.p;
+    this.cam.x = Math.max(0, Math.min(ARENA.width - w, p.x - w * .5));
+    this.cam.y = Math.max(0, Math.min(ARENA.height - h, p.y - h * .55));
+    const cx = Math.floor(this.cam.x), cy = Math.floor(this.cam.y);
+    c.fillStyle = '#18141e';
+    c.fillRect(0, 0, w, h);
+    c.save();
+    c.translate(-cx, -cy);
+    // Colosseum stone walls & floor
+    c.fillStyle = '#2b2433';
+    c.fillRect(30, 50, 700, 420);
+    const fg = c.createRadialGradient(380, 270, 40, 380, 270, 340);
+    fg.addColorStop(0, '#5a4a42');
+    fg.addColorStop(1, '#362c32');
+    c.fillStyle = fg;
+    c.fillRect(60, 90, 640, 360);
+    c.strokeStyle = '#d4af37';
+    c.lineWidth = 4;
+    c.strokeRect(60, 90, 640, 360);
+    // Battle ring
+    c.strokeStyle = 'rgba(218, 78, 72, 0.55)';
+    c.lineWidth = 5;
+    c.beginPath();
+    c.ellipse(380, 270, 220, 120, 0, 0, Math.PI * 2);
+    c.stroke();
+    // Corner torches
+    for (const [tx, ty] of [[75, 105], [685, 105], [75, 435], [685, 435]]) {
+      c.fillStyle = '#4e3f35';
+      c.fillRect(tx - 6, ty - 16, 12, 20);
+      c.fillStyle = '#ff9838';
+      c.beginPath();
+      c.arc(tx, ty - 20, 7 + Math.sin(game.time * 12 + tx) * 1.5, 0, Math.PI * 2);
+      c.fill();
+    }
+    const fighters = [{ ...p, self: true }, ...(game.others || []).filter(o => o.scene === 'arena')];
+    fighters.sort((a, b) => a.y - b.y);
+    for (const f of fighters) {
+      this.person(c, f.x, f.y, f.self ? '#81b5bc' : '#d66b78', f.self ? (game.walking ? game.time : 0) : game.time, f.facing || 1, true, weaponId(f));
+      c.textAlign = 'center';
+      c.font = 'bold 10px sans-serif';
+      c.fillStyle = f.self ? '#ffffd6' : '#ffb4bc';
+      c.fillText(f.name, f.x, f.y - 62);
+      const max = 100 + (f.level || 1) * 20;
+      c.fillStyle = '#150c14';
+      c.fillRect(f.x - 24, f.y - 56, 48, 5);
+      c.fillStyle = f.self ? '#77d98b' : '#e05858';
+      c.fillRect(f.x - 24, f.y - 56, Math.max(0, 48 * Math.min(1, f.hp / max)), 5);
+    }
+    this.drawSkillEffects(c, game);
+    for (const f of game.effects) {
+      c.globalAlpha = Math.min(1, f.life * 2);
+      c.font = 'bold 14px Georgia';
+      c.textAlign = 'center';
+      c.fillStyle = f.color;
+      c.fillText(f.text, f.x, f.y);
+    }
+    c.globalAlpha = 1;
+    c.restore();
     this.drawMini(game);
   }
   drawDaylight(c,game,w,h) {
@@ -1193,14 +1261,20 @@ export class Renderer {
     const c = this.mini.getContext('2d'),
       w = this.mini.width,
       h = this.mini.height;
-    c.imageSmoothingEnabled = false;
-    c.drawImage(this.terrain, 0, 0, w, h);
-    c.fillStyle = '#264d35';
-    for (const t of TREES) c.fillRect(t.x / WORLD.width * w - 2, t.y / WORLD.height * h - 2, 4, 4);
-    for (const n of NPCS) {
-      c.fillStyle = '#f4d58c';
-      c.fillRect(n.x / WORLD.width * w - 1, n.y / WORLD.height * h - 1, 3, 3);
+    if (!this.miniBase || this.miniBase.width !== w || this.miniBase.height !== h) {
+      this.miniBase = document.createElement('canvas');
+      this.miniBase.width = w;
+      this.miniBase.height = h;
+      const mc = this.miniBase.getContext('2d');
+      mc.imageSmoothingEnabled = false;
+      mc.drawImage(this.terrain, 0, 0, w, h);
+      mc.fillStyle = '#264d35';
+      for (const t of TREES) mc.fillRect(t.x / WORLD.width * w - 2, t.y / WORLD.height * h - 2, 4, 4);
+      mc.fillStyle = '#f4d58c';
+      for (const n of NPCS) mc.fillRect(n.x / WORLD.width * w - 1, n.y / WORLD.height * h - 1, 3, 3);
     }
+    c.imageSmoothingEnabled = false;
+    c.drawImage(this.miniBase, 0, 0);
     c.fillStyle = '#7fb0ff';
     for (const g of game.guards || []) c.fillRect(g.x / WORLD.width * w - 1, g.y / WORLD.height * h - 1, 3, 3);
     for(const boss of game.enemies.filter(e=>e.boss && !e.dead)) {c.fillStyle=boss.type==='ogre'?'#ffc36d':'#ff7666';c.fillRect(boss.x/WORLD.width*w-2,boss.y/WORLD.height*h-2,5,5);}

@@ -5,7 +5,7 @@ import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly } from './companion.js';
-import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, blocked, makeEnemies } from './world.js';
+import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -517,7 +517,25 @@ export class Game {
     }
     return true;
   }
-  isBlocked(x,y) {return this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
+  isBlocked(x,y) {return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
+  pvpStrike(type, opponentGame) {
+    if (this.p.scene !== 'arena' || opponentGame?.p.scene !== 'arena') return false;
+    const p = this.p, op = opponentGame.p;
+    const skill = Object.hasOwn(SKILLS, type) ? SKILLS[type] : null;
+    if (type !== 'attack' && !skill) return false;
+    const weapon = equippedWeapon(p);
+    const range = skill ? skill.radius : weapon.range;
+    const cx = type === 'flame' ? p.x + p.facing * 90 : p.x;
+    const dist = Math.hypot(op.x - cx, op.y - p.y);
+    if (dist > range + 16) return false;
+    const raw = skill ? skill.damage + p.level * 4 + weapon.skillBonus + attributeBonus(p, 'attack') : attackDamage(p);
+    const dmg = Math.max(2, Math.round(raw - (op.armor || 0) * 2 - attributeBonus(op, 'defense')));
+    op.hp = Math.max(0, op.hp - dmg);
+    const fx = { x: op.x, y: op.y - 32, text: `−${dmg}`, color: skill ? skill.color : '#ff9a85', life: .85 };
+    this.effects.push(fx);
+    opponentGame.effects.push({ ...fx });
+    return true;
+  }
   changeHome(enter) {
     if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?'home-entry':'home-exit')) return false;
     if(enter && this.p.mounted) this.toggleMount();
