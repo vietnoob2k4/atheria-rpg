@@ -1,5 +1,13 @@
 import { blocked, WORLD } from './world.js';
 
+export const ALLIES = Object.freeze([
+  ['soldier', 'companion', 'Bình'],
+  ['healer', 'healer', 'Linh'],
+  ['samurai', 'samuraiAlly', 'Ayaka'],
+  ['spear', 'spearAlly', 'Phạm Đức'],
+  ['demon', 'demonAlly', 'Kassy']
+]);
+
 // Four-way navigation keeps the follower on land and routes across the bridge.
 export function companionPath(game, from, to) {
   const cell=20, cols=Math.ceil(WORLD.width/cell), rows=Math.ceil(WORLD.height/cell);

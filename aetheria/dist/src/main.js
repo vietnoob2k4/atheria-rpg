@@ -164,7 +164,7 @@ document.querySelectorAll('[data-utility]').forEach(button=>button.onclick=()=>{
 
 const primaryAttack=document.querySelector('[data-action="attack"]');
 primaryAttack.innerHTML='<kbd>SPACE / E</kbd><span class="action-icon">⚔</span><small>Tấn công</small>';
-const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1],[3,3],[4,3],[4,4]];
+const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1],[3,3],[4,3],[4,4],[3,4]];
 [...skillsBar.children].filter(b=>b!==primaryAttack).forEach((b,i)=>{
   const [row,col]=ringPositions[i];b.style.gridRow=row;b.style.gridColumn=col;
 });
@@ -467,7 +467,7 @@ function renderNpcPanel(id) {
     };
   } else if (id === 'demon_queen') {
     const owned = ownedWeapons(p).includes('infernoBlade');
-    open(`<div class="eyebrow">NỮ QUỶ HỎA NGỤC · KASSY</div><h2>Điện Hỏa Ngục</h2><p>Chào mừng kẻ lữ hành đã vượt qua Hang Rồng. Ta có thể trao cho ngươi <b>Hỏa Ngục Thần Kiếm</b> (phím <b>0 — Hỏa Ngục Liên Trảm</b> &amp; phím <b>F — Thiên Hỏa Giáng Thế</b>), hoặc đi cùng để <b>tăng ×10 MP tối đa và bỏ hồi chiêu toàn bộ kỹ năng</b>.</p><div class="auth-actions"><button class="primary" id="claim-demon-sword" ${owned ? 'disabled' : ''}>${owned ? 'Đã nhận Hỏa Ngục Thần Kiếm' : 'Nhận Hỏa Ngục Thần Kiếm'}</button><button class="primary" id="toggle-demon">${p.demonAlly ? 'Cho Kassy ở lại điện' : 'Mời Kassy đồng hành'}</button></div>`);
+    open(`<div class="eyebrow">NỮ QUỶ HỎA NGỤC · KASSY</div><h2>Điện Hỏa Ngục</h2><p>Chào mừng kẻ lữ hành đã vượt qua Hang Rồng. Ta có thể trao cho ngươi <b>Rìu Hai Đầu Hỏa Ngục</b> với <b>3 kỹ năng lửa</b> (<b>0 — Liên Trảm</b>, <b>F — Thiên Hỏa Giáng Thế</b>, <b>G — Địa Ngục Bộc Phát</b>), hoặc đi cùng để <b>tăng ×10 MP tối đa và bỏ hồi chiêu</b>.</p><div class="auth-actions"><button class="primary" id="claim-demon-sword" ${owned ? 'disabled' : ''}>${owned ? 'Đã nhận Rìu Hai Đầu Hỏa Ngục' : 'Nhận Rìu Hai Đầu Hỏa Ngục'}</button><button class="primary" id="toggle-demon">${p.demonAlly ? 'Cho Kassy ở lại điện' : 'Mời Kassy đồng hành'}</button></div>`);
     $('claim-demon-sword').onclick = async () => {
       if (network.managed) await network.send('claim-demon-sword');
       else { game.claimDemonSword(); game.save(storage); }

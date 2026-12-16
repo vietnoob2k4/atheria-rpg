@@ -4,7 +4,8 @@ import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
+import { ALLIES, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
+import { bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
 import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
@@ -26,6 +27,7 @@ export const SKILLS = Object.freeze({
   tramKich: { name: 'Trảm kích', key: '9', icon: '⚡', mp: 22, cooldown: 3, damage: 68, radius: 340, color: '#ff8cc8', duration: .45, weapon: 'sakuraKatana', selfCast: true },
   hellSlash: { name: 'Hỏa Ngục Liên Trảm', key: '0', icon: '🔥', mp: 24, cooldown: 3.5, damage: 95, radius: 220, color: '#ff5a1f', duration: .75, weapon: 'infernoBlade', selfCast: true },
   meteorRain: { name: 'Thiên Hỏa Giáng Thế', key: 'f', icon: '☄', mp: 35, cooldown: 6, damage: 145, radius: 260, color: '#ff9d2e', duration: 1.15, weapon: 'infernoBlade', selfCast: true },
+  infernoNova: { name: 'Địa Ngục Bộc Phát', key: 'g', icon: '💥', mp: 45, cooldown: 8, damage: 185, radius: 300, color: '#ff3b1f', duration: 1.25, weapon: 'infernoBlade', selfCast: true },
   orbitSaw:{name:'Vòng cưa hộ thể',key:'8',icon:'⚙',mp:28,cooldown:14,damage:18,radius:85,color:'#cce7e3',duration:6,selfCast:true},
 });
 export const SAVE_KEY = 'aetheria-save-v1';
@@ -160,9 +162,8 @@ export class Game {
     return true;
   }
   dismissCompanions() {
-    this.p.companion=false;this.p.healer=false;this.p.samuraiAlly=false;this.p.spearAlly=false;this.p.demonAlly=false;
+    for (const [, key] of ALLIES) { this.p[key] = false; this[key] = null; }
     this.p.mp=Math.min(maxMp(this.p),this.p.mp);
-    this.companion=null;this.healer=null;this.samuraiAlly=null;this.spearAlly=null;this.demonAlly=null;
     if(this.companions) this.companions=this.companions.filter(ally=>!ally.own);
   }
   setDevCheats(enabled) {
@@ -537,10 +538,10 @@ export class Game {
   claimDemonSword() {
     if (!this.nearNpc('demon_queen', 'Kassy')) return false;
     const owned = ownedWeapons(this.p);
-    if (owned.includes('infernoBlade')) { this.emit('toast', 'Bạn đã nhận Hỏa Ngục Thần Kiếm rồi.'); return false; }
+    if (owned.includes('infernoBlade')) { this.emit('toast', 'Bạn đã nhận Rìu Hai Đầu Hỏa Ngục rồi.'); return false; }
     this.p.weapons = [...owned, 'infernoBlade'];
     this.p.weapon = 'infernoBlade';
-    this.emit('toast', 'Kassy trao tặng Hỏa Ngục Thần Kiếm! Mở khóa phím 0 (Hỏa Ngục Liên Trảm) & phím F (Thiên Hỏa Giáng Thế).');
+    this.emit('toast', 'Kassy trao tặng Rìu Hai Đầu Hỏa Ngục! Mở khóa 3 skill: phím 0, F & G.');
     return true;
   }
   toggleDemonAlly(follow = !this.p.demonAlly) {
@@ -691,66 +692,10 @@ export class Game {
     }
     this.effects = this.effects.filter(f => f.life > 0);
   }
-  // The dragon only fights inside its cave, telegraphs a fire cone, then resets when nobody is near.
-  bossPlan(e, dt, p, distance) {
-    e.breathCd = Math.max(0, (e.breathCd || 0) - dt);
-    e.fire = Math.max(0, (e.fire || 0) - dt);
-    const engaged = p.y > 1200 && distance < 520 && p.hp > 0;
-    if (!engaged) {
-      e.breathWind = 0;
-      e.hp = Math.min(e.maxHp, e.hp + 40 * dt);
-      return { tx: e.homeX, ty: e.homeY };
-    }
-    if (e.breathWind > 0) {
-      e.breathWind -= dt;
-      if (e.breathWind <= 0) {
-        e.fire = .7;
-        const dx = p.x - e.x, dy = p.y - (e.y - 40);
-        const diff = Math.abs(Math.atan2(dy, dx) - e.aim);
-        if (Math.hypot(dx, dy) <= 340 && Math.min(diff, Math.PI * 2 - diff) < .32 && this.invulnerable <= 0) {
-          const damage = Math.max(1, 38 - gearDefense(p) - attributeBonus(p,'defense'));
-          p.hp -= damage;
-          this.invulnerable = .45;
-          this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#ffb36b', life: .9 });
-          if (p.hp <= 0) this.defeatPlayer();
-        }
-      }
-      return { tx: e.x, ty: e.y };
-    }
-    e.face = p.x >= e.x ? 1 : -1;
-    if (e.breathCd <= 0 && distance < 340) {
-      e.breathWind = 1.1;
-      e.breathCd = 6.5;
-      e.aim = Math.atan2(p.y - (e.y - 40), p.x - e.x);
-      return { tx: e.x, ty: e.y };
-    }
-    return distance > 60 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
-  }
-  ogreImpact(e) {
-    if(this.invulnerable>0 || Math.hypot(this.p.x-e.slamX,this.p.y-e.slamY)>125) return;
-    const damage=Math.max(1,42-gearDefense(this.p)-attributeBonus(this.p,'defense'));
-    this.p.hp-=damage;this.invulnerable=.45;
-    this.effects.push({x:this.p.x,y:this.p.y-35,text:`−${damage}`,color:'#ffb36b',life:.9});
-    if(this.p.hp<=0) this.defeatPlayer();
-  }
-  ogrePlan(e,dt,p,distance) {
-    e.slamPulse=false;e.slamBurst=Math.max(0,(e.slamBurst || 0)-dt);e.slamCd=Math.max(0,(e.slamCd || 0)-dt);
-    if(Math.hypot(p.x-OGRE_CAMP.x,p.y-OGRE_CAMP.y)>380 || distance>440) {
-      e.returning=true;e.slamWind=0;e.slamCd=Math.max(e.slamCd,2);e.hp=Math.min(e.maxHp,e.hp+30*dt);
-      return {tx:e.homeX,ty:e.homeY};
-    }
-    e.returning=false;e.face=p.x>=e.x?1:-1;
-    if(e.slamWind>0) {
-      e.slamWind=Math.max(0,e.slamWind-dt);
-      if(e.slamWind===0) {e.slamBurst=.65;e.slamPulse=true;this.ogreImpact(e);}
-      return {tx:e.x,ty:e.y};
-    }
-    if(e.slamCd<=0 && distance<190) {
-      e.slamWind=1.2;e.slamCd=7;e.slamX=e.x;e.slamY=e.y;
-      return {tx:e.x,ty:e.y};
-    }
-    return distance>50?{tx:p.x,ty:p.y}:{tx:e.x,ty:e.y};
-  }
+  bossPlan(e, dt, p, distance) { return bossPlan(this, e, dt, p, distance); }
+  ogrePlan(e, dt, p, distance) { return ogrePlan(this, e, dt, p, distance); }
+  samuraiPlan(e, dt, p, distance) { return samuraiPlan(this, e, dt, p, distance); }
+  ogreImpact(e) { applyOgreImpact(this, e); }
   defeatPlayer() {
     this.dismissCompanions();
     const p = this.p;
@@ -761,44 +706,6 @@ export class Game {
     this.target = null;
     this.orbitSaws=null;
     this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
-  }
-  samuraiPlan(e, dt, p, distance) {
-    e.slashCd = Math.max(0, (e.slashCd || 0) - dt);
-    e.slashBurst = Math.max(0, (e.slashBurst || 0) - dt);
-    e.dashCd = Math.max(0, (e.dashCd || 0) - dt);
-    const engaged = Math.hypot(p.x-SAMURAI_ARENA.x,p.y-SAMURAI_ARENA.y)<SAMURAI_ARENA.radius && Math.hypot(e.x-e.homeX,e.y-e.homeY)<420 && distance<480 && p.hp>0;
-    if (!engaged) {
-      e.slashWind = 0;e.slashBurst=0;e.dashCd=Math.max(e.dashCd,1);
-      e.hp = Math.min(e.maxHp, e.hp + 60 * dt);
-      return { tx: e.homeX, ty: e.homeY };
-    }
-    e.face = p.x >= e.x ? 1 : -1;
-    if (e.slashWind > 0) {
-      e.slashWind -= dt;
-      if (e.slashWind <= 0) {
-        e.slashBurst = .6;
-        if (distance <= 180 && this.invulnerable <= 0) {
-          const damage = Math.max(1, 50 - gearDefense(p) - attributeBonus(p, 'defense'));
-          p.hp -= damage;
-          this.invulnerable = .45;
-          this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#58f0e6', life: .9 });
-          if (p.hp <= 0) this.defeatPlayer();
-        }
-      }
-      return { tx: e.x, ty: e.y };
-    }
-    if (e.slashCd <= 0 && distance < 175) {
-      e.slashWind = 1.0;
-      e.slashCd = 5.0;
-      return { tx: e.x, ty: e.y };
-    }
-    if (e.dashCd <= 0 && distance > 120 && distance < 340) {
-      e.dashCd = 4.2;
-      const k = 110 / distance;
-      const nx = e.x + (p.x - e.x) * k, ny = e.y + (p.y - e.y) * k;
-      if (!blocked(nx, ny)) { e.x = nx; e.y = ny; }
-    }
-    return distance > 55 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
   }
   updateCombatAI(dt, enemies = this.enemies) {
     if(this.p.scene==='home') return;
@@ -837,7 +744,7 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({tx,ty}=e.type==='ogre'?this.ogrePlan(e,dt,p,distance):e.type==='samurai'?this.samuraiPlan(e,dt,p,distance):this.bossPlan(e,dt,p,distance));
+      if (e.boss) ({tx,ty}=e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
         const speed = (e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);

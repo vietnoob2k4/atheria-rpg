@@ -15,7 +15,7 @@ export const WEAPONS = Object.freeze({
   hammerSickle: { name:'Cặp búa liềm', kind:'hammerSickle', icon:'☭', damage:23, scaling:3, cooldown:.55, range:90, targets:3, skillBonus:7, price:160, color:'#ffd66b', strength:'Đánh lan, hút 15% máu. Phím 7: Hào quang đỏ vàng, sát thương bán kính 10m.', style:'drain' },
   ak: { name:'Súng AK', kind:'ak', icon:'⌐', damage:8, scaling:2, cooldown:.16, range:235, targets:1, skillBonus:3, price:220, color:'#ffe39b', strength:'Giữ Space/nút đánh để bắn liên tục; tự ngắm, tầm trung. Không cần đạn trong bản thử.', style:'ranged', auto:true },
   sakuraKatana: { name:'Anh Đào Thần Kiếm', kind:'sakuraKatana', icon:'⛩', damage:44, scaling:5, cooldown:.4, range:140, targets:4, skillBonus:14, price:0, color:'#ff96c5', strength:'Thần kiếm đền Hoa Anh Đào. Mở khóa phím 9 — Trảm kích chém kiếm khí từ xa.', style:'sweep' },
-  infernoBlade: { name:'Hỏa Ngục Thần Kiếm', kind:'infernoBlade', icon:'🔥', damage:54, scaling:6, cooldown:.38, range:135, targets:4, skillBonus:18, price:0, color:'#ff5e2b', strength:'Thần kiếm của Nữ Quỷ Kassy. Mở khóa bộ skill Hỏa Ngục: phím 0 (Liên Trảm) & phím F (Thiên Hỏa).', style:'sweep' }
+  infernoBlade: { name:'Rìu Hai Đầu Hỏa Ngục', kind:'infernoBlade', icon:'🪓', damage:58, scaling:6, cooldown:.42, range:135, targets:5, skillBonus:20, price:0, color:'#ff5e2b', strength:'Rìu 2 đầu của Nữ Quỷ Kassy. Mở khóa 3 skill lửa: phím 0 (Liên Trảm), phím F (Thiên Hỏa) & phím G (Địa Ngục Bộc Phát).', style:'sweep' }
 });
 export function weaponId(player) {
   if (player.weapon === 1) return 'ironSword';

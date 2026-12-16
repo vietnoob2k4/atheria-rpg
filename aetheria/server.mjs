@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Game, freshPlayer, maxHp, maxMp, SKILLS } from './dist/src/engine.js';
+import { ALLIES } from './dist/src/companion.js';
 import { createClientArchive, publicGameUrl } from './lib/client-download.mjs';
 import { lanUrls } from './lib/lan.mjs';
 import { makeEnemies, WORLD, ARENA } from './dist/src/world.js';
@@ -122,7 +123,7 @@ export function createGameServer({store, env=process.env}) {
       players:active.filter(p=>p!==s && (p.game.p.scene||'world')===(g.p.scene||'world')).map(p=>({...p.game.p, id:p.accountId || p.publicId, username:p.username || null})),
       events:s.events.splice(0), attackAnim:g.attackAnim, whirling:g.whirling, invulnerable:g.invulnerable,
       vfx:active.flatMap(p=>p.game.vfx.map(v=>({...v,start:g.time-(p.game.time-v.start)}))),
-      companions:active.flatMap(p=>[['soldier',p.game.companion],['healer',p.game.healer],['samurai',p.game.samuraiAlly],['spear',p.game.spearAlly],['demon',p.game.demonAlly]].filter(([,ally])=>ally).map(([kind,ally])=>({kind,x:ally.x,y:ally.y,facing:ally.facing,walking:ally.walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
+      companions:active.flatMap(p=>ALLIES.filter(([,key])=>p.game[key]).map(([kind,key])=>({kind,x:p.game[key].x,y:p.game[key].y,facing:p.game[key].facing,walking:p.game[key].walking,owner:p.accountId || p.publicId,own:p===s,name:p.game.p.name}))),
       petFollowers:active.filter(owner=>owner.game.petFollower).map(owner=>({kind:owner.game.p.pet,x:owner.game.petFollower.x,y:owner.game.petFollower.y,facing:owner.game.petFollower.facing,walking:owner.game.petFollower.walking,own:owner===s,owner:owner.accountId || owner.publicId,name:owner.game.p.name})),
       sawOrbits:active.filter(owner=>owner.game.orbitSaws).map(owner=>({x:owner.game.p.x,y:owner.game.p.y,elapsed:owner.game.orbitSaws.elapsed,own:owner===s})),
       effects:g.effects, walking:g.walking,
