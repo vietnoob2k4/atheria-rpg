@@ -2,12 +2,13 @@ import { hash } from './world.js';
 
 export function paintSakuraLand(c, r, WORLD) {
   const x0 = 2000;
-  // Base Japanese garden grass & moss.
-  r(x0, 0, WORLD.width - x0, WORLD.height, '#5e7e4d');
-  for (let i = 0; i < 4200; i++) {
+  // Base Japanese sakura petal-covered pink ground.
+  r(x0, 0, WORLD.width - x0, WORLD.height, '#d98fa8');
+  for (let i = 0; i < 4800; i++) {
     const x = x0 + hash(i * 7 + 11) * (WORLD.width - x0);
     const y = hash(i * 11 + 3) * 1040;
-    r(x, y, 3, 2, i % 3 === 0 ? '#4e6c41' : '#73945b');
+    const c1 = i % 4 === 0 ? '#f4c2d3' : i % 3 === 0 ? '#c47491' : '#e6a3ba';
+    r(x, y, 4, 2, c1);
   }
   // Stone path from Ogre camp into Sakura Land and Samurai arena.
   c.strokeStyle = '#9e977d';
