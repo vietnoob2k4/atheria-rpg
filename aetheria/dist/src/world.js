@@ -1,5 +1,5 @@
 export const WORLD = {
-  width: 2000,
+  width: 2800,
   height: 1560,
   spawn: {
     x: 520,
@@ -105,6 +105,21 @@ export function makeEnemies() {
   }));
   enemies.push({id:14,type:'ogre',boss:true,name:'Grom · Chúa Nanh Đá',x:OGRE_CAMP.boss.x,y:OGRE_CAMP.boss.y,homeX:OGRE_CAMP.boss.x,homeY:OGRE_CAMP.boss.y,
     hp:1800,maxHp:1800,dead:0,hit:0,attackTimer:0,phase:0,reach:58,face:-1,slamCd:3,slamWind:0,slamBurst:0,slamPulse:false,slamX:OGRE_CAMP.boss.x,slamY:OGRE_CAMP.boss.y});
+  // Sakura Land yokai & strongest boss: Maguu Kenki Samurai
+  for (let i = 0; i < 4; i++) enemies.push({
+    id: 18 + i, type: 'oni', x: 2140 + i * 95, y: 390 + (i % 2) * 230, homeX: 2140 + i * 95, homeY: 390 + (i % 2) * 230,
+    hp: 160, maxHp: 160, dead: 0, hit: 0, attackTimer: 0, phase: hash(i + 21) * 6.28
+  });
+  for (let i = 0; i < 3; i++) enemies.push({
+    id: 22 + i, type: 'kitsune', x: 2210 + i * 110, y: 520 + (i % 2 ? -110 : 120), homeX: 2210 + i * 110, homeY: 520 + (i % 2 ? -110 : 120),
+    hp: 120, maxHp: 120, dead: 0, hit: 0, attackTimer: 0, phase: hash(i + 31) * 6.28
+  });
+  enemies.push({
+    id: 17, type: 'samurai', boss: true, name: 'Maguu Kenki · Rối Samurai',
+    x: 2600, y: 520, homeX: 2600, homeY: 520,
+    hp: 5500, maxHp: 5500, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 75, face: -1,
+    slashCd: 5, slashWind: 0, slashBurst: 0, dashCd: 4
+  });
   // Raiders cross the bridge now and then; town guards intercept them.
   enemies.push({
     id: 13, type: 'dragon', boss: true, name: 'Hỏa Long Vorgath', x: CAVE.boss.x, y: CAVE.boss.y, homeX: CAVE.boss.x, homeY: CAVE.boss.y,

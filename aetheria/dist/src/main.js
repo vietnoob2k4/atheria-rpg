@@ -553,9 +553,9 @@ function sync() {
   attackButton.title=`${weapon.name} · ${weapon.strength}`;
   $('hero-name').textContent = p.name;
   $('level').textContent = $('level-bottom').textContent = p.level;
-  $('hp-fill').style.width = `${p.hp / maxHp(p) * 100}%`;
+  $('hp-fill').style.width = `${Math.min(100, Math.max(0, p.hp / maxHp(p) * 100))}%`;
   $('hp-label').textContent = `${Math.ceil(p.hp)} / ${maxHp(p)}`;
-  $('mp-fill').style.width = `${game.devCheats?100:p.mp / maxMp(p) * 100}%`;
+  $('mp-fill').style.width = `${game.devCheats?100:Math.min(100, Math.max(0, p.mp / maxMp(p) * 100))}%`;
   $('mp-label').textContent = game.devCheats?'∞ MANA':`${Math.floor(p.mp)} / ${maxMp(p)}`;
   $('gold').textContent = goldLabel();
   $('dev-status').hidden=!game.devCheats;

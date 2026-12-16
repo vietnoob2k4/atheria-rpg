@@ -334,13 +334,15 @@ export class Game {
   rewardKill(e) {
     if(e.dead) return;
     const p=this.p;
-    e.dead = e.boss ? 180 : e.raider ? 45 : 12;
-    const gold = e.boss ? 500 : e.type === 'slime' ? 8 : 18;
+    e.dead = e.type === 'samurai' ? 240 : e.boss ? 180 : e.raider ? 45 : 12;
+    const gold = e.type === 'samurai' ? 1200 : e.boss ? 500 : e.type === 'oni' ? 35 : e.type === 'kitsune' ? 28 : e.type === 'slime' ? 8 : 18;
+    const xp = e.type === 'samurai' ? 3000 : e.boss ? 1200 : e.type === 'oni' ? 90 : e.type === 'kitsune' ? 70 : e.type === 'slime' ? 24 : 45;
     p.gold += gold;
-    this.gainXp(e.boss ? 1200 : e.type === 'slime' ? 24 : 45);
+    this.gainXp(xp);
     if (e.type === 'slime' && p.quest === 1) p.kills++;
-    if (e.boss) this.emit('toast', `Bạn đã hạ ${e.name}! +${gold} vàng · +1200 EXP`);
-    else this.emit('log', `Hạ ${e.type === 'slime' ? 'Slime xanh' : 'Sói rừng'} · +${gold} vàng`);
+    const label = e.type === 'oni' ? 'Quỷ Oni' : e.type === 'kitsune' ? 'Hồ ly' : e.type === 'slime' ? 'Slime xanh' : 'Sói rừng';
+    if (e.boss) this.emit('toast', `Bạn đã hạ ${e.name}! +${gold} vàng · +${xp} EXP`);
+    else this.emit('log', `Hạ ${label} · +${gold} vàng`);
     if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
   }
   hireCompanion() {
@@ -613,6 +615,44 @@ export class Game {
     this.orbitSaws=null;
     this.emit('toast', 'Bạn đã được cứu về làng. Mất tối đa 10 vàng.');
   }
+  samuraiPlan(e, dt, p, distance) {
+    e.slashCd = Math.max(0, (e.slashCd || 0) - dt);
+    e.slashBurst = Math.max(0, (e.slashBurst || 0) - dt);
+    e.dashCd = Math.max(0, (e.dashCd || 0) - dt);
+    const engaged = p.x > 2020 && distance < 540 && p.hp > 0;
+    if (!engaged) {
+      e.slashWind = 0;
+      e.hp = Math.min(e.maxHp, e.hp + 60 * dt);
+      return { tx: e.homeX, ty: e.homeY };
+    }
+    e.face = p.x >= e.x ? 1 : -1;
+    if (e.slashWind > 0) {
+      e.slashWind -= dt;
+      if (e.slashWind <= 0) {
+        e.slashBurst = .6;
+        if (distance <= 180 && this.invulnerable <= 0) {
+          const damage = Math.max(1, 50 - (p.armor || 0) * 2 - attributeBonus(p, 'defense'));
+          p.hp -= damage;
+          this.invulnerable = .45;
+          this.effects.push({ x: p.x, y: p.y - 35, text: `−${damage}`, color: '#58f0e6', life: .9 });
+          if (p.hp <= 0) this.defeatPlayer();
+        }
+      }
+      return { tx: e.x, ty: e.y };
+    }
+    if (e.slashCd <= 0 && distance < 175) {
+      e.slashWind = 1.0;
+      e.slashCd = 5.0;
+      return { tx: e.x, ty: e.y };
+    }
+    if (e.dashCd <= 0 && distance > 120 && distance < 340) {
+      e.dashCd = 4.2;
+      const k = 110 / distance;
+      const nx = e.x + (p.x - e.x) * k, ny = e.y + (p.y - e.y) * k;
+      if (!blocked(nx, ny)) { e.x = nx; e.y = ny; }
+    }
+    return distance > 55 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
+  }
   updateCombatAI(dt, enemies = this.enemies) {
     const p = this.p;
     for (const e of enemies) {
@@ -649,10 +689,10 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({tx,ty}=e.type==='ogre'?this.ogrePlan(e,dt,p,distance):this.bossPlan(e,dt,p,distance));
+      if (e.boss) ({tx,ty}=e.type==='ogre'?this.ogrePlan(e,dt,p,distance):e.type==='samurai'?this.samuraiPlan(e,dt,p,distance):this.bossPlan(e,dt,p,distance));
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
-        const speed = (e.type === 'ogre'?58:e.type === 'dragon' ? 52 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
+        const speed = (e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
         const nx = e.x + (tx - e.x) / d * dt * speed,
           ny = e.y + (ty - e.y) / d * dt * speed;
         if (!blocked(nx, ny)) {
@@ -663,7 +703,7 @@ export class Game {
       e.attackTimer -= dt;
       if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type === 'ogre'?22:e.type === 'dragon' ? 30 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2 - attributeBonus(p,'defense'));
+        const damage = Math.max(1, (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8) - (p.armor || 0) * 2 - attributeBonus(p,'defense'));
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;

@@ -2,6 +2,7 @@ import { drawSawOrbits } from './saw-orbit.js';
 import { drawPet } from './pet-art.js';
 import { PETS } from './pets.js';
 import { paintOgreCamp, drawOgre, campAmbience } from './ogre-art.js';
+import { paintSakuraLand, drawYokai, drawSamurai } from './sakura-art.js';
 import { drawWeapon, drawCrossedHammerSickle } from './weapon-art.js';
 import { weaponId, WEAPONS } from './weapons.js';
 import { daylight, worldSeconds } from './daylight.js';
@@ -140,6 +141,7 @@ export class Renderer {
     }
     this.decorateVillage(c);
     paintOgreCamp(c,(...args)=>this.rect(c,...args));
+    paintSakuraLand(c,(...args)=>this.rect(c,...args),WORLD);
     this.buildCave(c, r);
     // Village well and garden.
     r(585, 622, 45, 25, '#425951');
@@ -614,8 +616,10 @@ export class Renderer {
   }
   enemy(c, e, t) {
     if(e.type==='ogre') return drawOgre(c,e,t,(...args)=>this.rect(c,...args));
+    if(e.type==='samurai') return drawSamurai(c,e,t,(...args)=>this.rect(c,...args));
     if (e.type === 'dragon') return this.dragon(c, e, t);
     const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
+    if (e.type === 'oni' || e.type === 'kitsune') { drawYokai(c, e, t, (...args) => this.rect(c, ...args)); } else {
     r(-17, -2, 35, 8, '#244a3655');
     if (e.type === 'slime') {
       let b = Math.round(Math.sin(t * 4 + e.phase) * 2);
@@ -640,6 +644,7 @@ export class Renderer {
       r(-21, -10, 6, 13, '#5c716e');
       r(4, -10, 6, 13, '#5c716e');
       r(-30, -30, 13, 8, '#a7b1a4');
+    }
     }
     if (e.slow > 0) {
       c.strokeStyle = '#99eeff';
@@ -834,6 +839,30 @@ export class Renderer {
     c.fillRect(0, 0, w, h);
     this.drawCaveAmbience(c, game, w, h);
     this.drawDaylight(c,game,w,h);
+    // Global rain & falling sakura petals in the eastern cherry blossom region.
+    if (!this.reducedMotion) {
+      c.save();
+      if ((worldSeconds(game) % 90) < 25) {
+        c.strokeStyle = '#a8d8f055';
+        c.lineWidth = 1;
+        c.beginPath();
+        for (let i = 0; i < 65; i++) {
+          const rx = ((hash(i * 13) * w + game.time * 90) % w + w) % w;
+          const ry = ((hash(i * 17) * h + game.time * 420) % h + h) % h;
+          c.moveTo(rx, ry);
+          c.lineTo(rx - 4, ry + 11);
+        }
+        c.stroke();
+      }
+      if (this.cam.x + w > 1950) {
+        for (let i = 0; i < 28; i++) {
+          const px = ((hash(i * 19 + 5) * w + Math.sin(game.time * 1.4 + i) * 28 - game.time * 24) % w + w) % w;
+          const py = ((hash(i * 23 + 9) * h + game.time * (28 + (i % 4) * 8)) % h + h) % h;
+          this.rect(c, px, py, 4, 3, i % 2 ? '#f8b4c8' : '#ffdbe6');
+        }
+      }
+      c.restore();
+    }
     this.drawMini(game);
   }
   drawDaylight(c,game,w,h) {
