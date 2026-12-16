@@ -13,7 +13,7 @@ const PORTRAITS = {
   stable: { bg: '#362b1c,#1b150e', skin: '#e6be98', hair: '#5e4328', hair2: '#8a643d', eyes: '#d9a45b', outfit: '#7d5c38', trim: '#d9c08c', prop: 'hat' }
 };
 
-const PNG_NPCS = new Set(['pham_duc', 'sakura_samurai', 'healer', 'mercenary', 'elara', 'merchant', 'alchemist', 'smith', 'gifter', 'stable', 'petkeeper', 'daily']);
+const PNG_NPCS = new Set(['pham_duc', 'sakura_samurai', 'healer', 'mercenary', 'elara', 'merchant', 'alchemist', 'smith', 'gifter', 'stable', 'petkeeper']);
 
 export function npcPortraitHtml(id) {
   if (PNG_NPCS.has(id)) {
