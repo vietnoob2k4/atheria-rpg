@@ -43,6 +43,16 @@ export function paintSakuraLand(c,r,WORLD) {
     r(x-size*.6,y-3,size*.7,4,'#729268');
   }
   stone(2245,274,22);stone(2342,318,30);
+  // Sakura Shrine (Đền Anh Đào) at (2320, 395)
+  const sx = 2320, sy = 395;
+  r(sx - 44, sy - 6, 88, 30, '#8d867e');
+  r(sx - 38, sy - 42, 76, 38, '#d9534f');
+  r(sx - 48, sy - 54, 96, 14, '#2d242c');
+  r(sx - 40, sy - 62, 80, 10, '#443742');
+  r(sx - 12, sy - 26, 24, 24, '#2a1d24');
+  r(sx - 6, sy + 12, 12, 10, '#d4af37');
+  r(sx - 2, sy - 14, 4, 26, '#ff9ac8');
+  r(sx - 1, sy - 14, 2, 24, '#ffffff');
   // Gate uprights sit clear of the western arrival and of Ayaka.
   for(const x of [2030,2110]) {r(x+3,490,14,12,'#29423f');r(x,414,12,86,'#743b35');r(x+2,414,5,82,'#c66a4e');r(x-2,493,16,8,'#a6aa8e');}
   r(2017,410,121,10,'#b85e48');r(2023,431,109,6,'#a34d3d');r(2010,401,133,8,'#283d40');r(2025,397,102,5,'#465353');r(2068,416,17,22,'#dfc58e');

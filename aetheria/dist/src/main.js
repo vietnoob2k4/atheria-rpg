@@ -164,7 +164,7 @@ document.querySelectorAll('[data-utility]').forEach(button=>button.onclick=()=>{
 
 const primaryAttack=document.querySelector('[data-action="attack"]');
 primaryAttack.innerHTML='<kbd>SPACE / E</kbd><span class="action-icon">⚔</span><small>Tấn công</small>';
-const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1]];
+const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1],[3,3]];
 [...skillsBar.children].filter(b=>b!==primaryAttack).forEach((b,i)=>{
   const [row,col]=ringPositions[i];b.style.gridRow=row;b.style.gridColumn=col;
 });
@@ -184,9 +184,15 @@ let nextAutoAttack=0, heldAttack=false;
 game.action = type => {
   if(type==='attack' && !game.paused && game.nearestNPC() && !game.combatTarget()) return game.interact();
   if(game.paused || (type==='attack' && performance.now()<nextAutoAttack)) return;
-  const target=game.combatTarget();
-  if(Object.hasOwn(SKILLS,type) && !SKILLS[type].selfCast && !target) return toast('Nhấp vào quái hoặc nhấn Tab để khóa mục tiêu trước.');
-  const data=((Object.hasOwn(SKILLS,type) && !SKILLS[type].selfCast) || (type==='attack' && target))?{targetId:target?.id ?? null}:{};
+  let target=game.combatTarget();
+  if((type==='attack' || type==='tramKich') && !target) {
+    const r = type==='tramKich' ? 340 : Math.max(equippedWeapon(game.p).range, 200);
+    const near=game.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-game.p.x,e.y-game.p.y)<=r)
+      .sort((a,b)=>Math.hypot(a.x-game.p.x,a.y-game.p.y)-Math.hypot(b.x-game.p.x,b.y-game.p.y))[0];
+    if(near) { game.selectTarget(near.id); target=near; }
+  }
+  if(Object.hasOwn(SKILLS,type) && !SKILLS[type].selfCast && type!=='tramKich' && !target) return toast('Nhấp vào quái hoặc nhấn Tab để khóa mục tiêu trước.');
+  const data=((Object.hasOwn(SKILLS,type) && !SKILLS[type].selfCast && target) || (type==='attack' && target))?{targetId:target.id}:{};
   if(type==='attack') nextAutoAttack=performance.now()+equippedWeapon(game.p).cooldown*1000;
   return network.managed?network.send(type,data):localAction(type,data);
 };
@@ -441,6 +447,14 @@ function renderNpcPanel(id) {
       else {game.hireHealer();game.save(storage);}
       npcPanel(id);sync();
     };
+  } else if (id === 'sakura_shrine') {
+    const owned = ownedWeapons(p).includes('sakuraKatana');
+    open(`<div class="eyebrow">ĐỀN ANH ĐÀO</div><h2>Anh Đào Thần Kiếm</h2><p>Thanh thần kiếm cổ xưa của vùng Hoa Anh Đào. Khi trang bị sẽ mở khóa kỹ năng <b>9 — Trảm kích</b> phóng kiếm khí chém quái từ xa.</p><button class="primary" id="claim-shrine" ${owned ? 'disabled' : ''}>${owned ? 'Đã nhận Anh Đào Thần Kiếm' : 'Nhận Anh Đào Thần Kiếm'}</button>`);
+    $('claim-shrine').onclick = async () => {
+      if (network.managed) await network.send('claim-shrine');
+      else { game.claimShrineSword(); game.save(storage); }
+      npcPanel(id); sync();
+    };
   } else if (id === 'pham_duc') {
     open(`<div class="eyebrow">THƯƠNG THỦ · PHẠM ĐỨC</div><h2>Chiến binh luyện thương</h2><p>Phạm Đức đang luyện tập thương pháp tại làng. Bạn có muốn mời anh ấy đi theo hỗ trợ đánh quái (30 sát thương mỗi 0,65 giây, miễn phí)?</p><button class="primary" id="toggle-spear">${p.spearAlly ? 'Cho Phạm Đức ở lại làng' : 'Mời Phạm Đức đồng hành'}</button>`);
     $('toggle-spear').onclick = async () => {
@@ -510,7 +524,7 @@ function renderNpcPanel(id) {
       close();
     };
   } else {
-    open(`<div class="eyebrow">NHÀ BUÔN · ORIN</div><h2>Kho vũ khí của Orin</h2><p>Bạn có <b class="gold">${goldLabel()} vàng</b>. Mua để sở hữu; chọn Trang bị trong túi đồ để đổi vũ khí. Mỗi nhân vật chỉ cầm một món.</p><div class="items weapon-grid">${Object.keys(WEAPONS).filter(id=>id!=='unarmed').map(id=>weaponCard(id,true)).join('')}</div><div class="items"><div class="item">♥ Bình máu · Hồi 80 HP<button class="primary" id="buy-potion">Mua · 15 vàng</button></div><div class="item">Nghỉ tại làng<button class="primary" id="rest">Hồi HP/MP · Miễn phí</button></div></div>`);
+    open(`<div class="eyebrow">NHÀ BUÔN · ORIN</div><h2>Kho vũ khí của Orin</h2><p>Bạn có <b class="gold">${goldLabel()} vàng</b>. Mua để sở hữu; chọn Trang bị trong túi đồ để đổi vũ khí. Mỗi nhân vật chỉ cầm một món.</p><div class="items weapon-grid">${Object.keys(WEAPONS).filter(id=>id!=='unarmed' && WEAPONS[id].price>0).map(id=>weaponCard(id,true)).join('')}</div><div class="items"><div class="item">♥ Bình máu · Hồi 80 HP<button class="primary" id="buy-potion">Mua · 15 vàng</button></div><div class="item">Nghỉ tại làng<button class="primary" id="rest">Hồi HP/MP · Miễn phí</button></div></div>`);
     bindWeapons(()=>npcPanel('merchant'));
     $('buy-potion').onclick = async () => {
       if (network.managed) {
@@ -591,6 +605,24 @@ function panel(type) {
         };
         row.append(text,button);allocation.append(row);
       }
+      const skillHead = document.createElement('p');
+      skillHead.style.marginTop = '12px';
+      skillHead.innerHTML = `Điểm kỹ năng chưa cộng: <b>${game.skillPoints()}</b> · Mỗi cấp +2 điểm`;
+      allocation.append(skillHead);
+      for (const [sid, sk] of Object.entries(SKILLS)) {
+        const srow = document.createElement('div'); srow.className = 'attribute-row';
+        const lv = game.p.skillLevels?.[sid] || 0;
+        const stxt = document.createElement('span');
+        stxt.textContent = `${sk.icon} ${sk.name} (Cấp ${lv} · +${lv * 12} sát thương)`;
+        const sbtn = document.createElement('button'); sbtn.textContent = '+1'; sbtn.disabled = !(game.skillPoints() > 0);
+        sbtn.onclick = async () => {
+          sbtn.disabled = true;
+          if (network.managed) { try { await network.rpc('action', { action: 'upgrade-skill', skill: sid }); } catch (err) { toast(err.message); } }
+          else { game.upgradeSkill(sid); game.save(storage); }
+          panel('character'); sync();
+        };
+        srow.append(stxt, sbtn); allocation.append(srow);
+      }
     };
     refresh();$('allocation-slot').append(allocation);
     $('profile-name').textContent = p.name;
@@ -609,9 +641,11 @@ function panel(type) {
     };
   } else if (type === 'map') {
     const mw = 840, mh = Math.round(840 * WORLD.height / WORLD.width);
-    open(`<div class="eyebrow">BẢN ĐỒ THẾ GIỚI</div><h2>Thung lũng Ánh Dương</h2><div class="map-toolbar"><button class="primary" id="map-zoom-out" type="button">Thu nhỏ (−)</button><button class="primary" id="map-zoom-reset" type="button">100%</button><button class="primary" id="map-zoom-in" type="button">Phóng to (+)</button><span id="map-zoom-label">100%</span></div><div class="map-viewport"><canvas id="large-map" width="${mw}" height="${mh}"></canvas></div><p>Kéo để di chuyển khi phóng to, hoặc cuộn chuột để phóng to/thu nhỏ. Chấm vàng: bạn · Cam/Đỏ/Tím: Boss · Vàng nhạt: NPC.</p>`);
+    open(`<div class="eyebrow">BẢN ĐỒ THẾ GIỚI</div><h2>Thung lũng Ánh Dương</h2><div class="map-viewport"><canvas id="large-map" width="${mw}" height="${mh}"></canvas></div><p>Kéo để di chuyển bản đồ. Dùng 2 ngón tay (hoặc cuộn chuột) để phóng to / thu nhỏ. Chấm vàng: bạn · Boss · NPC.</p>`);
     const canvas = $('large-map'), c = canvas.getContext('2d');
-    let zoom = 1, ox = 0, oy = 0, drag = null;
+    let zoom = 1, ox = 0, oy = 0;
+    const pointers = new Map();
+    let pinchStart = null;
     const clamp = () => {
       const maxX = Math.max(0, mw - mw / zoom), maxY = Math.max(0, mh - mh / zoom);
       ox = Math.max(0, Math.min(maxX, ox));
@@ -619,7 +653,6 @@ function panel(type) {
     };
     const draw = () => {
       clamp();
-      $('map-zoom-label').textContent = `${Math.round(zoom * 100)}%`;
       c.save();
       c.clearRect(0, 0, mw, mh);
       c.scale(zoom, zoom);
@@ -646,29 +679,45 @@ function panel(type) {
     };
     const setZoom = (next, anchorX = mw / 2, anchorY = mh / 2) => {
       const prev = zoom;
-      zoom = Math.max(1, Math.min(4, next));
+      zoom = Math.max(1, Math.min(4.5, next));
       const wx = ox + anchorX / prev, wy = oy + anchorY / prev;
       ox = wx - anchorX / zoom;
       oy = wy - anchorY / zoom;
       draw();
     };
-    $('map-zoom-in').onclick = () => setZoom(zoom * 1.35);
-    $('map-zoom-out').onclick = () => setZoom(zoom / 1.35);
-    $('map-zoom-reset').onclick = () => { zoom = 1; ox = 0; oy = 0; draw(); };
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
       const box = canvas.getBoundingClientRect();
       setZoom(zoom * (e.deltaY < 0 ? 1.2 : 1 / 1.2), (e.clientX - box.left) * mw / box.width, (e.clientY - box.top) * mh / box.height);
     }, { passive: false });
-    canvas.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: e.clientY, ox, oy }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', e => {
-      if (!drag) return;
-      const box = canvas.getBoundingClientRect();
-      ox = drag.ox - (e.clientX - drag.x) * (mw / box.width) / zoom;
-      oy = drag.oy - (e.clientY - drag.y) * (mh / box.height) / zoom;
-      draw();
+    canvas.addEventListener('pointerdown', e => {
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinchStart = { dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, zoom };
+      }
     });
-    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, () => { drag = null; });
+    canvas.addEventListener('pointermove', e => {
+      if (!pointers.has(e.pointerId)) return;
+      const prev = pointers.get(e.pointerId);
+      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const box = canvas.getBoundingClientRect();
+      if (pointers.size === 2 && pinchStart) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+        const midX = ((a.x + b.x) / 2 - box.left) * mw / box.width;
+        const midY = ((a.y + b.y) / 2 - box.top) * mh / box.height;
+        setZoom(pinchStart.zoom * (dist / pinchStart.dist), midX, midY);
+      } else if (pointers.size === 1) {
+        ox -= dx * (mw / box.width) / zoom;
+        oy -= dy * (mh / box.height) / zoom;
+        draw();
+      }
+    });
+    const up = e => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = null; };
+    for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, up);
     draw();
   } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>Khóa mục tiêu:</b> Nhấp vào quái hoặc nhấn Tab để đổi mục tiêu; Esc để bỏ khóa. Chọn mục tiêu trước khi dùng kỹ năng tấn công. Riêng phím 8 — Vòng cưa hộ thể tự kích hoạt quanh người, không cần mục tiêu. Hỏa long và Thiên lôi nhắm vào quái đã khóa; các chiêu vòng tròn vẫn đánh quanh nhân vật, cần mục tiêu nằm trong tầm.</p><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: đánh bằng vũ khí đang cầm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p><b>7 — Hào quang đỏ vàng</b>: chiêu riêng của cặp búa liềm. Phát sáng đỏ–vàng, đánh mọi quái trong bán kính 10m (200 đơn vị), 30 MP / 12s. Chỉ hiện khi trang bị cặp búa liềm.</p><p><b>8 — Vòng cưa hộ thể</b>: 3 lưỡi cưa quay quanh người trong 6 giây, 28 MP / hồi 14 giây. Chỉ gây sát thương khi lưỡi cưa chạm quái, mỗi quái tối đa một lần/0,45 giây. Không cần khóa mục tiêu.</p><p>Các kỹ năng bùng nổ gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán đủ 10 loại vũ khí và kiếm sắt nâng cấp. Nhấn B để xem điểm mạnh, mua tại Orin rồi trang bị trong túi. Chỉ cầm 1 vũ khí cùng lúc; cặp búa liềm là 1 bộ. Giữ Space hoặc nút đánh để dùng máy cưa/AK liên tục. Cung và AK tự ngắm quái có đường bắn thông thoáng; thương đâm theo hướng mặt. Orin cũng bán bình máu và cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
   if ($('guide-close')) $('guide-close').onclick = close;

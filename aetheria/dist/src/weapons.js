@@ -13,7 +13,8 @@ export const WEAPONS = Object.freeze({
   hammer: { name:'Búa địa chấn', kind:'hammer', icon:'✚', damage:37, scaling:4, cooldown:1.15, range:85, targets:6, skillBonus:9, price:150, color:'#ffd87a', strength:'Đập diện rộng, làm choáng quái trúng đòn trong 0,6 giây.', style:'slam' },
   chainsaw: { name:'Máy cưa lốc xoáy', kind:'chainsaw', icon:'▰', damage:11, scaling:2, cooldown:.2, range:58, targets:2, skillBonus:4, price:180, color:'#ffad68', strength:'Giữ Space/nút đánh để cưa liên tục; đánh tối đa 2 quái ở sát bên.', style:'saw', auto:true },
   hammerSickle: { name:'Cặp búa liềm', kind:'hammerSickle', icon:'☭', damage:23, scaling:3, cooldown:.55, range:90, targets:3, skillBonus:7, price:160, color:'#ffd66b', strength:'Đánh lan, hút 15% máu. Phím 7: Hào quang đỏ vàng, sát thương bán kính 10m.', style:'drain' },
-  ak: { name:'Súng AK', kind:'ak', icon:'⌐', damage:8, scaling:2, cooldown:.16, range:235, targets:1, skillBonus:3, price:220, color:'#ffe39b', strength:'Giữ Space/nút đánh để bắn liên tục; tự ngắm, tầm trung. Không cần đạn trong bản thử.', style:'ranged', auto:true }
+  ak: { name:'Súng AK', kind:'ak', icon:'⌐', damage:8, scaling:2, cooldown:.16, range:235, targets:1, skillBonus:3, price:220, color:'#ffe39b', strength:'Giữ Space/nút đánh để bắn liên tục; tự ngắm, tầm trung. Không cần đạn trong bản thử.', style:'ranged', auto:true },
+  sakuraKatana: { name:'Anh Đào Thần Kiếm', kind:'sakuraKatana', icon:'⛩', damage:44, scaling:5, cooldown:.4, range:140, targets:4, skillBonus:14, price:0, color:'#ff96c5', strength:'Thần kiếm đền Hoa Anh Đào. Mở khóa phím 9 — Trảm kích chém kiếm khí từ xa.', style:'sweep' }
 });
 export function weaponId(player) {
   if (player.weapon === 1) return 'ironSword';

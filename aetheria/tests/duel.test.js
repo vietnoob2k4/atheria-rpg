@@ -44,7 +44,8 @@ test('online duel invite, acceptance, arena combat and return to world', async (
   };
   try {
     const a = await join('Alice'), b = await join('Bob');
-    const bState = a.msgs.findLast(m => m.type === 'state').state.players[0];
+    const seenB = await a.waitFor(m => m.type === 'state' && m.state.players?.length > 0);
+    const bState = seenB.state.players[0];
     a.send('duel-invite', { targetId: bState.id });
     const inviteMsg = await b.waitFor(m => m.type === 'state' && m.state.events?.some(e => e.type === 'duel-invite'));
     const inv = JSON.parse(inviteMsg.state.events.find(e => e.type === 'duel-invite').text);

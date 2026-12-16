@@ -815,6 +815,9 @@ export class Renderer {
         if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else if(n.id==='sakura_samurai') drawFemaleSamurai(c,n,0,(...args)=>this.rect(c,...args));
+        else if(n.id==='sakura_shrine') {
+          c.save();c.strokeStyle='#ff9ac888';c.lineWidth=2;c.beginPath();c.ellipse(n.x,n.y-12,18+Math.sin(game.time*3)*3,7,0,0,Math.PI*2);c.stroke();c.restore();
+        }
         else if(n.id==='pham_duc') { this.person(c,n.x,n.y,n.color,0,1,false); drawWeapon(c,'spear',n.x,n.y-12,1,1); }
         else {
           if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
@@ -1100,8 +1103,15 @@ export class Renderer {
       for(let i=0;i<8;i++) {const a=i*Math.PI/4;this.rect(c,Math.cos(a)*v.radius*t,12+Math.sin(a)*v.radius*t*.55,4,7,weapon.color);}
     } else {
       const reach=weapon.kind==='chainsaw'?v.radius:weapon.range*.75;
-      c.beginPath();c.ellipse(0,0,reach,reach*.65,0,v.facing>0?-1.3:1.8,(v.facing>0?-1.3:1.8)+2.5);c.stroke();
-      if(weapon.kind==='hammerSickle') {c.strokeStyle='#ffd65c';c.beginPath();c.arc(0,0,reach*.7,t*7,t*7+3);c.stroke();}
+      const startA=v.facing>0?-1.35:1.75, endA=startA+2.6;
+      c.lineCap='round';
+      c.lineWidth=10;c.strokeStyle=weapon.color+'55';
+      c.beginPath();c.ellipse(0,0,reach,reach*.65,0,startA,endA);c.stroke();
+      c.lineWidth=4;c.strokeStyle=weapon.color;
+      c.beginPath();c.ellipse(0,0,reach*.95,reach*.62,0,startA+.15,endA-.1);c.stroke();
+      c.lineWidth=2;c.strokeStyle='#ffffff';
+      c.beginPath();c.ellipse(0,0,reach*.92,reach*.6,0,startA+.3,endA-.2);c.stroke();
+      if(weapon.kind==='hammerSickle') {c.strokeStyle='#ffd65c';c.lineWidth=3;c.beginPath();c.arc(0,0,reach*.7,t*7,t*7+3);c.stroke();}
       if(weapon.kind==='chainsaw') for(let i=0;i<8;i++) this.rect(c,v.facing*(20+i*4),Math.sin(i*4+t*12)*20,3,3,i%2?'#fff0aa':'#ffaf73');
     }
     c.restore();
@@ -1128,6 +1138,36 @@ export class Renderer {
         c.restore();continue;
       }
       if (v.type === 'weapon') { this.drawWeaponEffect(c,v,progress); continue; }
+      if (v.type === 'tramKich') {
+        const ang = v.aim ?? (v.facing > 0 ? 0 : Math.PI);
+        const dist = 24 + progress * (v.radius - 24);
+        c.save();
+        c.translate(v.x + Math.cos(ang) * dist, v.y - 16 + Math.sin(ang) * dist);
+        c.rotate(ang);
+        c.globalAlpha = Math.min(1, (1 - progress) * 2.2);
+        // Trailing energy streak
+        const grad = c.createLinearGradient(-90, 0, 12, 0);
+        grad.addColorStop(0, 'rgba(255,140,200,0)');
+        grad.addColorStop(1, 'rgba(255,150,210,0.45)');
+        c.fillStyle = grad;
+        c.fillRect(-90, -34, 102, 68);
+        // Outer pink crescent wave + glowing white blade edge
+        c.lineCap = 'round';
+        c.strokeStyle = '#ff6eb4';
+        c.lineWidth = 12;
+        c.beginPath(); c.arc(-18, 0, 44, -1.05, 1.05); c.stroke();
+        c.strokeStyle = '#ffd6eb';
+        c.lineWidth = 5;
+        c.beginPath(); c.arc(-16, 0, 44, -0.95, 0.95); c.stroke();
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = 2;
+        c.beginPath(); c.arc(-14, 0, 44, -0.8, 0.8); c.stroke();
+        for (let i = 0; i < 6; i++) {
+          this.rect(c, -25 - i * 11, Math.sin(i * 2.3 + progress * 10) * 26, 4, 3, i % 2 ? '#ffd9ec' : '#ff85b3');
+        }
+        c.restore();
+        continue;
+      }
       if (!SKILLS[v.type]) continue;
       const t = this.reducedMotion ? .45 : progress;
       const fade = Math.min(1, (1 - progress) * 3);

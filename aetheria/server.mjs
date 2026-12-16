@@ -156,6 +156,8 @@ export function createGameServer({store, env=process.env}) {
     if(action==='hire-healer') {g.hireHealer();return;}
     if(action==='hire-companion') {g.hireCompanion();return;}
     if(action==='hire-samurai') {g.hireSamurai();return;}
+    if(action==='claim-shrine') {g.claimShrineSword();return;}
+    if(action==='upgrade-skill') {g.upgradeSkill(data.skill);return;}
     if(action==='toggle-spear') {g.toggleSpearAlly(data.follow);return;}
     if(action==='buy-item') {g.buyItem(data.item);return;}
     if(action==='claim-gift') {g.claimGift();return;}
