@@ -6,7 +6,7 @@ import { inventoryView, drawPortrait, statIcon } from './profile-ui.js';
 import { ATTRIBUTES, attributeBonus } from './attributes.js';
 import { PETS } from './pets.js';
 import { drawPet } from './pet-art.js';
-import { WORLD, OGRE_CAMP, NPCS } from './world.js';
+import { WORLD, OGRE_CAMP, NPCS, WAYPOINTS } from './world.js';
 import { controlKey, pressControl, MOVEMENT_KEYS } from './controls.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, attackDamage } from './weapons.js';
 import { drawWeapon } from './weapon-art.js';
@@ -116,6 +116,7 @@ const game = new Game(readSave(storage), (type, text) => {
   }
   if (type === 'log') log(text);
   if (type === 'npc') npcPanel(text);
+  if (type === 'waypoint') waypointPanel();
   if (type === 'sound') tone();
 });
 game.dismissCompanions();
@@ -455,6 +456,18 @@ function decorateNpcDrawer(id) {
   stage.append(body, bust);
   content.append(stage);
 }
+function waypointPanel() {
+  const unlocked = game.p.waypoints || ['village'];
+  open(`<div class="eyebrow">ĐIỂM DỊCH CHUYỂN</div><h2>Mạng lưới Dịch chuyển Aetheria</h2><p>Chạm vào các Trụ Dịch Chuyển trên bản đồ để mở khóa, sau đó dịch chuyển nhanh giữa các vùng đất.</p><div class="items">${WAYPOINTS.map(w => {
+    const ok = unlocked.includes(w.id);
+    return `<div class="item"><b>${w.name}</b><button class="primary" data-wp="${w.id}" ${ok ? '' : 'disabled'}>${ok ? 'Dịch chuyển' : 'Chưa mở khóa'}</button></div>`;
+  }).join('')}</div>`);
+  content.querySelectorAll('[data-wp]').forEach(b => b.onclick = async () => {
+    if (network.managed) await network.send('teleport', { id: b.dataset.wp });
+    else { game.teleportTo(b.dataset.wp); game.save(storage); }
+    close();
+  });
+}
 function npcPanel(id) {
   if(id==='home-entry' || id==='home-exit' || id==='yuna-home-entry') {
     game.keys.clear();game.target=null;game.analog=null;
@@ -494,6 +507,27 @@ function renderNpcPanel(id) {
       if(network.managed) await network.send('hire-healer');
       else {game.hireHealer();game.save(storage);}
       npcPanel(id);sync();
+    };
+  } else if (id === 'bulma') {
+    open(`<div class="eyebrow">GARAGE · BULMA</div><h2>Siêu xe Dodge Challenger</h2><p>Chiếc Dodge Challenger cơ bắp giúp tăng <b>+140 sinh lực tối đa</b> và <b>gấp đôi tốc độ chạy (280)</b>. Nhấn <b>H</b> hoặc nút Cưỡi để lên/xuống xe.</p><p class="gold">Bạn có ${goldLabel()} vàng · Giá: 500 vàng</p><button class="primary" id="buy-car" ${p.car?'disabled':''}>${p.car?'Đã sở hữu Dodge Challenger':'Mua Dodge Challenger · 500 vàng'}</button>`);
+    $('buy-car').onclick = async () => {
+      if (network.managed) await network.send('buy-car');
+      else { game.buyCar(); game.save(storage); }
+      npcPanel(id); sync();
+    };
+  } else if (['a18','luffy','yamato','perona','sadichan','chunli','cammy','mai','gojo','nier2b','niera2'].includes(id)) {
+    const npc = NPCS.find(n => n.id === id);
+    const active = p.extraAlly === id || (id === 'a18' && p.extraAlly === 'a18bunny');
+    open(`<div class="eyebrow">ĐỒNG HÀNH MỚI · ${(npc?.name || id).toUpperCase()}</div><h2>${npc?.name || id}</h2><p>${npc?.role || 'Đồng hành miễn phí'}, tự động tấn công quái xung quanh (36 sát thương mỗi 0,42 giây).</p><div class="auth-actions"><button class="primary" id="recruit-extra">${active ? 'Cho rời đội' : `Mời ${npc?.name || id} đồng hành`}</button>${id==='a18'?'<button class="primary" id="recruit-a18b">Android 18 (Bunny)</button>':''}</div>`);
+    $('recruit-extra').onclick = async () => {
+      if (network.managed) await network.send('recruit-extra', { id });
+      else { game.recruitExtraAlly(id); game.save(storage); }
+      npcPanel(id); sync();
+    };
+    if ($('recruit-a18b')) $('recruit-a18b').onclick = async () => {
+      if (network.managed) await network.send('recruit-extra', { id: 'a18bunny' });
+      else { game.p.extraAlly = 'a18bunny'; game.extraAllyObj = { kind: 'a18bunny', x: p.x, y: p.y, facing: 1, cooldown: 0 }; game.save(storage); }
+      close(); toast('Android 18 (Bunny) đã đồng hành!'); sync();
     };
   } else if (id === 'demon_queen') {
     const owned = ownedWeapons(p).includes('infernoBlade');
@@ -736,6 +770,20 @@ function panel(type) {
       ox = wx - anchorX / zoom;
       oy = wy - anchorY / zoom;
       draw();
+    const mapBar = document.createElement('div');
+    mapBar.className = 'auth-actions';
+    mapBar.style.marginTop = '8px';
+    const wpBtn = document.createElement('button');
+    wpBtn.className = 'primary'; wpBtn.textContent = '✦ Điểm dịch chuyển (T)';
+    wpBtn.onclick = () => waypointPanel();
+    mapBar.appendChild(wpBtn);
+    for (const [label, tx, ty] of [['Làng', 520, 530], ['Rừng Tuyết', 4200, 940], ['Bãi Biển Kraken', 4900, 520], ['Võ Đường', 6100, 520], ['Thành Phố NieR', 7300, 520]]) {
+      const b = document.createElement('button');
+      b.className = 'primary'; b.textContent = label;
+      b.onclick = () => { if (!network.managed) { game.arriveAtMap({ x: tx, y: ty }, label); game.save(storage); close(); } else toast('Đi bộ sang phía đông để tới ' + label); };
+      mapBar.appendChild(b);
+    }
+    content.appendChild(mapBar);
     };
     canvas.addEventListener('wheel', e => {
       e.preventDefault();
@@ -766,11 +814,39 @@ function panel(type) {
         ox -= dx * (mw / box.width) / zoom;
         oy -= dy * (mh / box.height) / zoom;
         draw();
+    const mapBar = document.createElement('div');
+    mapBar.className = 'auth-actions';
+    mapBar.style.marginTop = '8px';
+    const wpBtn = document.createElement('button');
+    wpBtn.className = 'primary'; wpBtn.textContent = '✦ Điểm dịch chuyển (T)';
+    wpBtn.onclick = () => waypointPanel();
+    mapBar.appendChild(wpBtn);
+    for (const [label, tx, ty] of [['Làng', 520, 530], ['Rừng Tuyết', 4200, 940], ['Bãi Biển Kraken', 4900, 520], ['Võ Đường', 6100, 520], ['Thành Phố NieR', 7300, 520]]) {
+      const b = document.createElement('button');
+      b.className = 'primary'; b.textContent = label;
+      b.onclick = () => { if (!network.managed) { game.arriveAtMap({ x: tx, y: ty }, label); game.save(storage); close(); } else toast('Đi bộ sang phía đông để tới ' + label); };
+      mapBar.appendChild(b);
+    }
+    content.appendChild(mapBar);
       }
     });
     const up = e => { pointers.delete(e.pointerId); if (pointers.size < 2) pinchStart = null; };
     for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) canvas.addEventListener(ev, up);
     draw();
+    const mapBar = document.createElement('div');
+    mapBar.className = 'auth-actions';
+    mapBar.style.marginTop = '8px';
+    const wpBtn = document.createElement('button');
+    wpBtn.className = 'primary'; wpBtn.textContent = '✦ Điểm dịch chuyển (T)';
+    wpBtn.onclick = () => waypointPanel();
+    mapBar.appendChild(wpBtn);
+    for (const [label, tx, ty] of [['Làng', 520, 530], ['Rừng Tuyết', 4200, 940], ['Bãi Biển Kraken', 4900, 520], ['Võ Đường', 6100, 520], ['Thành Phố NieR', 7300, 520]]) {
+      const b = document.createElement('button');
+      b.className = 'primary'; b.textContent = label;
+      b.onclick = () => { if (!network.managed) { game.arriveAtMap({ x: tx, y: ty }, label); game.save(storage); close(); } else toast('Đi bộ sang phía đông để tới ' + label); };
+      mapBar.appendChild(b);
+    }
+    content.appendChild(mapBar);
   } else open(`<div class="eyebrow">CẨM NANG TÂN THỦ</div><h2>Chào mừng đến Aetheria</h2><p><b>Khóa mục tiêu:</b> Nhấp vào quái hoặc nhấn Tab để đổi mục tiêu; Esc để bỏ khóa. Chọn mục tiêu trước khi dùng kỹ năng tấn công. Riêng phím 8 — Vòng cưa hộ thể tự kích hoạt quanh người, không cần mục tiêu. Hỏa long và Thiên lôi nhắm vào quái đã khóa; các chiêu vòng tròn vẫn đánh quanh nhân vật, cần mục tiêu nằm trong tầm.</p><p><b>WASD / phím mũi tên</b> để di chuyển, hoặc nhấn vào mặt đất. Chuyển động bằng chuột đi theo đường thẳng; hãy tự đi vòng vật cản.</p><p><b>Space</b>: đánh bằng vũ khí đang cầm · <b>1</b>: Lốc kiếm (18 MP, hồi 5 giây) · <b>2</b>: lướt (10 MP, hồi 3 giây) · <b>Q</b>: bình máu · <b>E</b>: nói chuyện · <b>B</b>: túi đồ.</p><p><b>3 — Hỏa long</b>: bùng lửa phía trước, 16 MP / 4s.<br><b>4 — Băng liên</b>: nổ băng quanh người, làm chậm quái 60% trong 3s, 20 MP / 7s.<br><b>5 — Thiên lôi</b>: tự chọn quái gần nhất trong tầm 240, đánh lan quanh mục tiêu, 24 MP / 8s.<br><b>6 — Tinh tú bộc phá</b>: nổ ánh sáng cầu vồng diện rộng, 40 MP / 16s.</p><p><b>7 — Ánh sáng của Đảng</b>: chiêu riêng của cặp búa liềm. Tỏa cột sáng đỏ–vàng rực rỡ, đánh mọi quái trong bán kính 16m (320 đơn vị), 30 MP / 12s. Chỉ hiện khi trang bị cặp búa liềm.</p><p><b>8 — Vòng cưa hộ thể</b>: 3 lưỡi cưa quay quanh người trong 6 giây, 28 MP / hồi 14 giây. Chỉ gây sát thương khi lưỡi cưa chạm quái, mỗi quái tối đa một lần/0,45 giây. Không cần khóa mục tiêu.</p><p>Các kỹ năng bùng nổ gây sát thương ngay khi kích hoạt. Hỏa long theo hướng mặt; các vòng phép đánh quanh người. MP tự hồi theo thời gian hoặc nghỉ miễn phí tại Orin.</p><p>Gặp Elara ở gần ngôi nhà mái đỏ, nhận nhiệm vụ rồi đi qua cầu sang phía đông. Hạ 5 Slime và trở về nhận thưởng. Orin bán đủ 10 loại vũ khí và kiếm sắt nâng cấp. Nhấn B để xem điểm mạnh, mua tại Orin rồi trang bị trong túi. Chỉ cầm 1 vũ khí cùng lúc; cặp búa liềm là 1 bộ. Giữ Space hoặc nút đánh để dùng máy cưa/AK liên tục. Cung và AK tự ngắm quái có đường bắn thông thoáng; thương đâm theo hướng mặt. Orin cũng bán bình máu và cho nghỉ miễn phí.</p><p>Tiến trình tự lưu trên trình duyệt sau mỗi 5 giây. Bản web tĩnh chơi đơn. Khi chạy bằng máy chủ Node.js đi kèm, game có phòng nhiều người chơi và trò chuyện phòng; đăng nhập để lưu nhân vật vào PostgreSQL online. Chơi khách chỉ lưu trong phiên. Khi mất mạng, client tự kết nối lại và không ghi đè nhân vật DB bằng bản chơi đơn.</p><button class="primary" id="guide-close">Bắt đầu khám phá</button>`);
   if ($('guide-close')) $('guide-close').onclick = close;
 }
@@ -933,6 +1009,7 @@ window.addEventListener('keydown', e => {
   if (k === 'e') game.interact();
   if (k === 'b') panel('inventory');
   if (k === 'm') panel('map');
+  if (k === 't') waypointPanel();
 });
 window.addEventListener('keyup', e => {const k=controlKey(e);game.keys.delete(k);if(network.online && MOVEMENT_KEYS.has(k)) network.tick();});
 window.addEventListener('blur', () => {game.keys.clear();heldAttack=false;});

@@ -1,14 +1,14 @@
 import {YUNA_CABIN} from './snow.js';
-import {mapAt,sameMap,transitionPoint,northPassage} from './maps.js';
+import {mapAt,sameMap,transitionPoint,northPassage,eastPassage} from './maps.js';
 import { HOME, homeBlocked, homePortal } from './home.js';
 import { GEAR, normalizeGear, gearDefense } from './equipment.js';
 import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js';
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { ALLIES, updateRiflewoman, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
+import { ALLIES, updateRiflewoman, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly, updateExtraAlly } from './companion.js';
 import { frostPlan, frostImpact as applyFrostImpact, bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
-import { WORLD, NPCS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies, KASSY_GATE_Y } from './world.js';
+import { WORLD, NPCS, WAYPOINTS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies, KASSY_GATE_Y } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -69,13 +69,17 @@ export function freshPlayer() {
     pet: null,
     horse: false,
     mounted: false,
+    car: false,
+    carMounted: false,
+    extraAlly: null,
+    waypoints: ['village'],
     weapons: ['sword']
   };
 }
 export function maxHp(p) {
-  return 100 + p.level * 20 + attributeBonus(p,'health')*10 + (p.horse===true && p.mounted===true?80:0);
+  return 100 + p.level * 20 + attributeBonus(p,'health')*10 + (p.car===true && p.carMounted===true?140:p.horse===true && p.mounted===true?80:0);
 }
-export function moveSpeed(p) { return p.horse===true && p.mounted===true?210:140; }
+export function moveSpeed(p) { return p.car===true && p.carMounted===true?280:p.horse===true && p.mounted===true?210:140; }
 export function maxMp(p) {
   return (50 + p.level * 10 + attributeBonus(p,'mana')*10) * (p.demonAlly ? 10 : 1);
 }
@@ -102,6 +106,10 @@ export function readSave(storage) {
     p.spearAlly = s.player.spearAlly === true;
     p.demonAlly = s.player.demonAlly === true;
     p.kassyDefeated = s.player.kassyDefeated === true;
+    p.car = s.player.car === true;
+    p.carMounted = p.car && s.player.carMounted === true;
+    p.extraAlly = typeof s.player.extraAlly === 'string' ? s.player.extraAlly : null;
+    p.waypoints = Array.isArray(s.player.waypoints) ? [...new Set(['village', ...s.player.waypoints.filter(id => WAYPOINTS.some(w => w.id === id))])] : ['village'];
     const sl = s.player.skillLevels;
     if (sl && typeof sl === 'object' && !Array.isArray(sl)) {
       for (const k of Object.keys(SKILLS)) if (Number.isFinite(sl[k])) p.skillLevels[k] = Math.min(20, Math.max(0, Math.floor(sl[k])));
@@ -163,6 +171,7 @@ export class Game {
     this.rifleAlly=player.rifleAlly?{x:player.x,y:player.y,facing:player.facing||1,cooldown:0}:null;
     this.spearAlly = player.spearAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.demonAlly = player.demonAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.extraAllyObj = player.extraAlly ? {kind:player.extraAlly, x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
   allocateStat(key) {
     if(!Object.hasOwn(ATTRIBUTES,key) || this.p.statPoints<1) return false;
@@ -433,6 +442,43 @@ export class Game {
     this.petCooldown=Math.max(this.petCooldown,4);
     this.emit('toast',id?`${PETS[id].name} đang đồng hành.`:'Đã cất thú cưng vào kho.');return true;
   }
+  buyCar() {
+    if (!this.nearNpc('bulma', 'Bulma')) return false;
+    if (this.p.car) { this.emit('toast', 'Bạn đã sở hữu siêu xe Dodge Challenger! Nhấn H để lên/xuống xe.'); return false; }
+    if (!this.spendGold(500)) { this.emit('toast', 'Cần 500 vàng để mua Dodge Challenger.'); return false; }
+    this.p.car = true; this.p.mounted = false; this.p.carMounted = true;
+    this.emit('toast', 'Đã mua Dodge Challenger! +140 HP tối đa, tốc độ x2. Nhấn H để lên/xuống xe.');
+    return true;
+  }
+  nearestWaypoint() {
+    if (this.p.scene !== 'world' && this.p.scene !== undefined) return null;
+    return WAYPOINTS.find(w => Math.hypot(w.x - this.p.x, w.y - this.p.y) < 85) || null;
+  }
+  teleportTo(id) {
+    const wp = WAYPOINTS.find(w => w.id === id);
+    if (!wp) return false;
+    if (!(this.p.waypoints || ['village']).includes(id)) {
+      this.emit('toast', `Chưa mở khóa điểm dịch chuyển ${wp.name}. Hãy đến gần trụ dịch chuyển để mở.`);
+      return false;
+    }
+    this.p.scene = 'world';
+    this.arriveAtMap({ x: wp.x, y: wp.y + 18 }, wp.name);
+    this.emit('toast', `Đã dịch chuyển tới ${wp.name}!`);
+    return true;
+  }
+  recruitExtraAlly(id) {
+    const npc = NPCS.find(n => n.id === id);
+    if (!npc || Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 85) { this.emit('toast', 'Đến gần nhân vật để mời đồng hành.'); return false; }
+    if (this.p.extraAlly === id) {
+      this.p.extraAlly = null; this.extraAllyObj = null;
+      this.emit('toast', `${npc.name} đã rời đội.`);
+      return true;
+    }
+    this.p.extraAlly = id;
+    this.extraAllyObj = { kind: id, x: npc.x, y: npc.y, facing: 1, cooldown: 0 };
+    this.emit('toast', `${npc.name} đã đồng hành cùng bạn!`);
+    return true;
+  }
   rentHorse() {
     const npc=NPCS.find(n=>n.id==='stable');
     if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần người giữ ngựa để thuê.');return false;}
@@ -444,7 +490,14 @@ export class Game {
   }
   toggleMount() {
     if(this.p.scene==='home') return false;
-    if(!this.p.horse) {this.emit('toast','Hãy thuê ngựa tại chuồng ngựa phía tây làng.');return false;}
+    if(this.p.car) {
+      const fraction=Math.max(0,Math.min(1,this.p.hp/maxHp(this.p)));
+      this.p.carMounted=!this.p.carMounted; this.p.mounted=false;
+      this.p.hp=fraction*maxHp(this.p);
+      this.emit('toast',this.p.carMounted?'Đã lên xe Dodge Challenger.':'Đã xuống xe.');
+      return true;
+    }
+    if(!this.p.horse) {this.emit('toast','Hãy thuê ngựa ở Dũng hoặc mua siêu xe ở Bulma.');return false;}
     const fraction=Math.max(0,Math.min(1,this.p.hp/maxHp(this.p)));
     this.p.mounted=!this.p.mounted;
     // Preserve health percentage so repeated mounting cannot heal the player.
@@ -675,7 +728,9 @@ export class Game {
     if (npc) {
       if (npc.id === 'demon_queen' && !this.p.kassyDefeated) { this.emit('toast', 'Hãy đánh bại Nữ Quỷ Kassy trước khi trò chuyện!'); return; }
       this.emit('npc', npc.id);
-    } else this.emit('toast', 'Đứng gần NPC rồi nhấn E.');
+    } else if (this.nearestWaypoint()) {
+      this.emit('waypoint', this.nearestWaypoint().id);
+    } else this.emit('toast', 'Đứng gần NPC hoặc Trụ dịch chuyển rồi nhấn E.');
   }
   acceptQuest() {
     if (this.p.quest === 0) {
@@ -719,7 +774,7 @@ export class Game {
       if (dx) p.facing = dx > 0 ? 1 : -1;
       const x = p.x + dx / n * step,
         y = p.y + dy / n * step;
-      const passage=(p.scene||'world')==='world'?northPassage(p,dy):null;
+      const passage=(p.scene||'world')==='world'?(northPassage(p,dy) || eastPassage(p,dx)):null;
       if(passage) {this.arriveAtMap(passage.point,passage.name);return;}
       if((p.scene||'world')==='world' && mapAt(p).id!=='snow' && mapAt({x,y}).id!=='snow' && x>=0 && x<WORLD.width && y>=0 && y<WORLD.height && !sameMap(p,{x,y})) {
         const from=mapAt(p),to=mapAt({x,y}),arrival=transitionPoint(from,to,{x,y},blocked);
@@ -735,6 +790,15 @@ export class Game {
       }
       if (!this.isBlocked(x, p.y)) p.x = x;
       if (!this.isBlocked(p.x, y)) p.y = y;
+      if ((p.scene || 'world') === 'world') {
+        p.waypoints ??= ['village'];
+        for (const wp of WAYPOINTS) {
+          if (!p.waypoints.includes(wp.id) && Math.hypot(wp.x - p.x, wp.y - p.y) < 90) {
+            p.waypoints.push(wp.id);
+            this.emit('toast', `Đã mở khóa Điểm Dịch Chuyển: ${wp.name}!`);
+          }
+        }
+      }
     }
     if(p.scene==='home') {this.effects=[];return;}
     updateSawOrbit(this,dt);
@@ -744,6 +808,7 @@ export class Game {
     updateSamuraiAlly(this,dt);
     updateSpearAlly(this,dt);
     updateDemonAlly(this,dt);
+    updateExtraAlly(this,dt);
     updatePet(this,dt,maxHp(p),maxMp(p));
     if (simulateEnemies) {
       this.updateCombatAI(dt);
@@ -815,8 +880,8 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({tx,ty}=e.type==='kassyBoss'?{tx:p.x,ty:p.y}:e.type==='frostKing'?frostPlan(this,e,dt,p,distance):e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
-      if (e.type === 'kassyBoss') e.facing = p.x >= e.x ? 1 : -1;
+      if (e.boss) ({tx,ty}=e.type==='kassyBoss'?{tx:p.x,ty:p.y}:['kraken','mahoraga','sukuna','goliath'].includes(e.type)?(distance<380?{tx:p.x,ty:p.y}:{tx:e.homeX,ty:e.homeY}):e.type==='frostKing'?frostPlan(this,e,dt,p,distance):e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
+      if (['kassyBoss','kraken','mahoraga','sukuna','goliath','dragon','ogre','samurai','frostKing'].includes(e.type)) e.facing = p.x >= e.x ? 1 : -1;
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
         const speed = (e.speed || (e.type==='kassyBoss'?76:e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38)) * (e.slow > 0 ? .4 : 1);

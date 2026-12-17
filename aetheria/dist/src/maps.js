@@ -6,7 +6,10 @@ export const MAPS=Object.freeze([
  {id:'ogre',name:'Trại Nanh Đá',x:1440,y:0,w:540,h:1040},
  {id:'sakura',name:'Vùng Đất Anh Đào',x:1980,y:0,w:1620,h:1040},
  {id:'cave',name:'Hang Rồng · Điện Hỏa Ngục',x:0,y:1040,w:3600,h:2060},
- SNOW
+ SNOW,
+ {id:'beach',name:'Bãi Biển Kraken',x:4800,y:0,w:1200,h:1040},
+ {id:'dojo',name:'Võ Đường Phương Đông',x:6000,y:0,w:1200,h:1040},
+ {id:'nier',name:'Thành Phố Hậu Tận Thế',x:7200,y:0,w:1200,h:1040}
 ]);
 export function mapAt(p) {return MAPS.find(m=>p.x>=m.x && p.x<m.x+m.w && p.y>=m.y && p.y<m.y+m.h) || MAPS[0];}
 export function sameMap(a,b) {return mapAt(a).id===mapAt(b).id;}
@@ -29,5 +32,15 @@ export function mapViewport(m,width,height) {
 export function northPassage(p,dy) {
  if(mapAt(p).id==='village' && p.y<=50 && dy<0) return {point:{...SNOW.entry},name:SNOW.name};
  if(mapAt(p).id==='snow' && p.y>=990 && dy>0) return {point:{x:260,y:65},name:MAPS[0].name};
+ return null;
+}
+export function eastPassage(p,dx) {
+ const id=mapAt(p).id;
+ if(id==='sakura' && p.x>=3560 && dx>0) return {point:{x:4860,y:520},name:'Bãi Biển Kraken'};
+ if(id==='beach' && p.x<=4840 && dx<0) return {point:{x:3530,y:520},name:'Vùng Đất Anh Đào'};
+ if(id==='beach' && p.x>=5960 && dx>0) return {point:{x:6060,y:520},name:'Võ Đường Phương Đông'};
+ if(id==='dojo' && p.x<=6040 && dx<0) return {point:{x:5930,y:520},name:'Bãi Biển Kraken'};
+ if(id==='dojo' && p.x>=7160 && dx>0) return {point:{x:7260,y:520},name:'Thành Phố Hậu Tận Thế'};
+ if(id==='nier' && p.x<=7240 && dx<0) return {point:{x:7130,y:520},name:'Võ Đường Phương Đông'};
  return null;
 }

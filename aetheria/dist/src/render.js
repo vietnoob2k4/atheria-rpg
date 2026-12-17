@@ -16,7 +16,7 @@ import { SKILLS, dayKey } from './engine.js';
 import { ALLIES } from './companion.js';
 import { buildCave, drawCaveAmbience } from './cave-art.js';
 import { drawSkillEffects } from './vfx.js';
-import { WORLD, TREES, NPCS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, hash, riverX, KASSY_GATE_Y } from './world.js';
+import { WORLD, TREES, NPCS, WAYPOINTS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, hash, riverX, KASSY_GATE_Y } from './world.js';
 const NPC_SHEET_MAP = {
   alchemist: [1, 0], daily: [1, 1], elara: [1, 2], gifter: [1, 3], healer: [1, 4],
   mercenary: [1, 5], soldier: [1, 5], merchant: [1, 6], petkeeper: [1, 7], pham_duc: [1, 8], spear: [1, 8],
@@ -25,6 +25,14 @@ const NPC_SHEET_MAP = {
 const MON_SHEET_MAP = {
   dragon: [0, 176], ogre: [1, 136], samurai: [2, 128], frostKing: [3, 136],
   slime: [4, 60], wolf: [5, 76], oni: [6, 78], kitsune: [7, 78], snowWolf: [8, 80], iceGolem: [9, 92]
+};
+const BOSS_HD_MAP = {
+  dragon: [0, 184], ogre: [1, 148], samurai: [2, 138], frostKing: [3, 148],
+  mahoraga: [4, 152], kraken: [5, 182], goliath: [6, 172]
+};
+const EXTRA_HERO_MAP = {
+  cammy: 0, chunli: 1, perona: 2, sadichan: 3, mai: 4, nier2b: 5,
+  niera2: 6, luffy: 7, yamato: 8, bulma: 9, a18: 10, a18bunny: 11
 };
 const ALLY_NAMES = Object.fromEntries(ALLIES.map(([k, , name]) => [k, name]));
 const NPC_ALLY_FLAG = {
@@ -75,6 +83,12 @@ export class Renderer {
     this.snowPack = loadImg('assets/snow-pack.png', () => this.buildTerrain());
     this.ogrePack = loadImg('assets/ogre-pack.png', () => this.buildTerrain());
     this.sakuraPack = loadImg('assets/sakura-pack.png', () => this.buildTerrain());
+    this.bossesHd = loadImg('assets/bosses-hd.png');
+    this.heroesExtra = loadImg('assets/heroes-extra.png');
+    this.carSheet = loadImg('assets/car.png');
+    this.beachPack = loadImg('assets/beach-pack.png', () => this.buildTerrain());
+    this.dojoPack = loadImg('assets/dojo-pack.png', () => this.buildTerrain());
+    this.nierPack = loadImg('assets/nier-pack.png', () => this.buildTerrain());
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
   }
   drawSheetChar(c, sheetIdx, row, x, y, facing = 1, state = 'idle', time = 0, size = 72) {
@@ -90,7 +104,80 @@ export class Renderer {
     c.restore();
     return true;
   }
+  drawGojo(c, x, y, facing = 1, time = 0) {
+    const r = (dx, dy, w, h, col) => this.rect(c, dx, dy, w, h, col);
+    const bob = Math.round(Math.sin(time * 3) * 1.5);
+    c.save();
+    c.fillStyle = 'rgba(30, 50, 90, 0.35)';
+    c.beginPath(); c.ellipse(x, y + 1, 16, 5, 0, 0, Math.PI * 2); c.fill();
+    c.translate(Math.round(x), Math.round(y + bob));
+    c.scale(facing === -1 ? -1 : 1, 1);
+    // Jujutsu dark navy uniform
+    r(-10, -14, 7, 14, '#1b1e2b'); r(3, -14, 7, 14, '#1b1e2b');
+    r(-12, -35, 24, 22, '#1c1f2e'); r(-10, -33, 20, 18, '#282e45');
+    r(-2, -33, 4, 4, '#d9b563');
+    // Head, blindfold & spiky white hair
+    r(-10, -54, 20, 20, '#1c1f2e'); r(-8, -52, 16, 16, '#f2cdb0');
+    r(-9, -48, 18, 6, '#15161f'); // Black blindfold
+    r(-11, -60, 22, 10, '#e8f0ff'); r(-7, -64, 14, 6, '#ffffff'); r(6, -58, 6, 6, '#dce6ff');
+    // Infinity glowing orb
+    r(12, -34, 8, 8, Math.sin(time * 6) > 0 ? '#78d5ff' : '#c084fc');
+    c.restore();
+  }
+  drawSukuna(c, e, t) {
+    const r = (dx, dy, w, h, col) => this.rect(c, dx, dy, w, h, col);
+    const bob = Math.round(Math.sin(t * 3 + e.phase) * 2);
+    c.save();
+    c.fillStyle = 'rgba(40, 8, 14, 0.45)';
+    c.beginPath(); c.ellipse(e.x, e.y + 2, 22, 7, 0, 0, Math.PI * 2); c.fill();
+    c.translate(Math.round(e.x), Math.round(e.y + bob));
+    c.scale((e.facing || 1) === -1 ? -1 : 1, 1);
+    // White kimono with black trim & crimson sash
+    r(-14, -44, 28, 30, '#1f161b'); r(-12, -42, 24, 26, e.hit > 0 ? '#ffcccc' : '#efe7dd');
+    r(-12, -26, 24, 5, '#8f1d2c'); r(-10, -40, 6, 14, '#241a20');
+    r(-11, -15, 9, 15, '#1f161b'); r(2, -15, 9, 15, '#1f161b');
+    // Head, pink spiky hair & black curse markings
+    r(-11, -64, 22, 20, '#1f161b'); r(-9, -62, 18, 16, '#eec1a0');
+    r(-11, -70, 22, 10, '#e87fa2'); r(-7, -73, 14, 5, '#f4a2be');
+    r(2, -55, 4, 3, '#ff3040'); r(-5, -55, 4, 3, '#ff3040');
+    r(-7, -58, 3, 2, '#1f161b'); r(5, -58, 3, 2, '#1f161b');
+    c.restore();
+    const bx = e.x - 54, by = e.y - 96;
+    c.textAlign = 'center'; c.font = 'bold 10px Georgia';
+    c.fillStyle = '#1b0b12'; c.fillText(e.name || 'Ryomen Sukuna', e.x + 1, by - 5);
+    c.fillStyle = '#ff8a9e'; c.fillText(e.name || 'Ryomen Sukuna', e.x, by - 6);
+    this.rect(c, bx - 1, by - 1, 110, 8, '#150a10');
+    this.rect(c, bx, by, Math.max(0, 108 * e.hp / e.maxHp), 6, '#d62440');
+  }
+  drawExtraHero(c, id, x, y, facing = 1, state = 'idle', time = 0, size = 76) {
+    const row = EXTRA_HERO_MAP[id];
+    if (row === undefined || !this.heroesExtra?.complete || !this.heroesExtra.naturalWidth) return false;
+    const col = state === 'attack' ? 4 + (Math.floor(time * 9) % 3) : state === 'walk' ? 2 + (Math.floor(time * 7) % 2) : Math.floor(time * 2.5) % 2;
+    c.save();
+    c.fillStyle = 'rgba(22, 14, 18, 0.38)';
+    c.beginPath(); c.ellipse(x, y + 1, 16, 5, 0, 0, Math.PI * 2); c.fill();
+    c.translate(Math.round(x), Math.round(y));
+    c.scale(facing === -1 ? -1 : 1, 1);
+    c.drawImage(this.heroesExtra, col * 96, row * 96, 96, 96, -size / 2, -size + 6, size, size);
+    c.restore();
+    return true;
+  }
   drawSheetMon(c, e, time) {
+    const hd = BOSS_HD_MAP[e.type];
+    if (hd && this.bossesHd?.complete && this.bossesHd.naturalWidth > 0) {
+      const [row, size] = hd;
+      const attacking = (e.breathWind || 0) > 0 || (e.fire || 0) > 0 || (e.slamWind || 0) > 0 || (e.frostWind || 0) > 0 || (e.attackTimer || 0) > .85;
+      const col = e.hit > 0 ? 7 : attacking ? 4 + (Math.floor(time * 8) % 3) : Math.floor(time * 3 + (e.phase || 0)) % 4;
+      const facing = e.face || e.facing || (this.player && this.player.x < e.x ? -1 : 1);
+      c.save();
+      c.fillStyle = 'rgba(18, 12, 16, 0.45)';
+      c.beginPath(); c.ellipse(e.x, e.y + 3, size * .28, size * .1, 0, 0, Math.PI * 2); c.fill();
+      c.translate(Math.round(e.x), Math.round(e.y));
+      c.scale(facing === -1 ? -1 : 1, 1);
+      c.drawImage(this.bossesHd, col * 144, row * 128, 144, 128, -size / 2, -size + 10, size, size);
+      c.restore();
+      return true;
+    }
     const entry = MON_SHEET_MAP[e.type];
     if (!entry || !this.monSheet?.complete || !this.monSheet.naturalWidth) return false;
     const [row, size] = entry;
@@ -278,6 +365,43 @@ export class Renderer {
       for (const [ix, iy] of [[4040, 210], [4350, 220], [4070, 340], [4340, 340]]) {
         c.drawImage(this.snowPack, 640, 0, 160, 160, ix - 40, iy - 65, 80, 80);
       }
+    }
+    // Region 6: Beach (4800..6000)
+    r(4800, 0, 1200, 1040, '#e3c88d');
+    r(5360, 0, 640, 1040, '#419eb0');
+    r(5330, 0, 45, 1040, '#85d6dc');
+    for (let y = 20; y < 1020; y += 90) { r(5355, y, 12, 42, '#d9f8ff88'); }
+    if (this.beachPack?.complete && this.beachPack.naturalWidth > 0) {
+      for (let i = 0; i < 6; i++) {
+        const bx = 4880 + (i % 3) * 180, by = 180 + Math.floor(i / 3) * 580;
+        c.drawImage(this.beachPack, i * 160, 0, 160, 160, bx, by, 140, 140);
+      }
+    }
+    // Region 7: Eastern Dojo (6000..7200)
+    r(6000, 0, 1200, 1040, '#b58d5e');
+    r(6060, 90, 1080, 860, '#9e7446');
+    r(6100, 130, 1000, 780, '#c29968');
+    if (this.dojoPack?.complete && this.dojoPack.naturalWidth > 0) {
+      c.drawImage(this.dojoPack, 0, 0, 160, 160, 6710, 410, 220, 220);
+      c.drawImage(this.dojoPack, 160, 0, 160, 160, 6420, 110, 240, 190);
+      c.drawImage(this.dojoPack, 320, 0, 160, 160, 6140, 260, 96, 96);
+      c.drawImage(this.dojoPack, 480, 0, 160, 160, 6280, 250, 128, 112);
+      c.drawImage(this.dojoPack, 640, 0, 160, 160, 6600, 160, 96, 120);
+      c.drawImage(this.dojoPack, 800, 0, 160, 160, 6950, 210, 128, 128);
+      c.drawImage(this.dojoPack, 800, 0, 160, 160, 6950, 730, 128, 128);
+    }
+    // Region 8: NieR Post-Apocalyptic City (7200..8400)
+    r(7200, 0, 1200, 1040, '#5a5f58');
+    r(7240, 430, 1120, 180, '#444845');
+    for (let x = 7260; x < 8340; x += 90) r(x, 516, 46, 8, '#cbb55c88');
+    if (this.nierPack?.complete && this.nierPack.naturalWidth > 0) {
+      c.drawImage(this.nierPack, 0, 0, 160, 160, 7320, 130, 200, 180);
+      c.drawImage(this.nierPack, 0, 0, 160, 160, 7820, 120, 200, 180);
+      c.drawImage(this.nierPack, 160, 0, 160, 160, 7560, 320, 160, 120);
+      c.drawImage(this.nierPack, 320, 0, 160, 160, 7290, 660, 180, 180);
+      c.drawImage(this.nierPack, 480, 0, 160, 160, 7640, 690, 170, 140);
+      c.drawImage(this.nierPack, 640, 0, 160, 160, 7520, 480, 96, 96);
+      c.drawImage(this.nierPack, 800, 0, 160, 160, 7960, 470, 96, 96);
     }
     // Village well and garden.
     if (this.propSheet?.complete && this.propSheet.naturalWidth > 0) {
@@ -777,6 +901,16 @@ export class Renderer {
     c.restore();
   }
   rider(c,p,color,time) {
+    if(p.car && p.carMounted && this.carSheet?.complete && this.carSheet.naturalWidth > 0) {
+      const col = time ? 2 + (Math.floor(time * 8) % 2) : 0;
+      c.save();
+      c.fillStyle = '#172b3566'; c.beginPath(); c.ellipse(p.x, p.y + 4, 46, 12, 0, 0, Math.PI * 2); c.fill();
+      c.translate(Math.round(p.x), Math.round(p.y));
+      c.scale(p.facing === -1 ? -1 : 1, 1);
+      c.drawImage(this.carSheet, col * 128, 0, 128, 96, -56, -70, 112, 84);
+      c.restore();
+      return;
+    }
     if(p.horse && p.mounted) this.horse(c,p.x,p.y,time,p.facing);
     this.person(c,p.x,p.y-(p.horse && p.mounted?24:0),color,time,p.facing,true,weaponId(p),p);
   }
@@ -877,6 +1011,7 @@ export class Renderer {
   }
   enemy(c, e, t) {
     if (e.type === 'dragon') return this.dragon(c, e, t);
+    if (e.type === 'sukuna') return this.drawSukuna(c, e, t);
     if (e.type === 'kassyBoss') {
       this.drawDemoness(c, e, t);
       const bx = e.x - 54, by = e.y - 106;
@@ -1014,6 +1149,10 @@ export class Renderer {
     const ri=MAPS.indexOf(region);
     if(ri>0 && ri<4)edgeLabel('← '+MAPS[ri-1].name,region.x+100,510);
     if(ri<3)edgeLabel(MAPS[ri+1].name+' →',region.x+region.w-100,510);
+    if(ri===3)edgeLabel('Bãi Biển Kraken →',region.x+region.w-110,510);
+    if(ri===6){edgeLabel('← Vùng Đất Anh Đào',region.x+110,510);edgeLabel('Võ Đường →',region.x+region.w-100,510);}
+    if(ri===7){edgeLabel('← Bãi Biển Kraken',region.x+110,510);edgeLabel('Thành Phố NieR →',region.x+region.w-110,510);}
+    if(ri===8)edgeLabel('← Võ Đường',region.x+100,510);
     if(ri===0){edgeLabel('↓ Hang Rồng',610,1010);edgeLabel('↑ Bắc Phong · Rừng Tuyết',260,62);}
     if(ri===4)edgeLabel('↑ Làng Ánh Dương',610,1090);
     c.restore();
@@ -1044,13 +1183,22 @@ export class Renderer {
     const entities = [...TREES.filter(t => vis(t.x, t.y)).map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
-    })), ...NPCS.filter(n => !p[NPC_ALLY_FLAG[n.id]] && !(n.id === 'demon_queen' && !p.kassyDefeated)).map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
+    })), ...NPCS.filter(n => !p[NPC_ALLY_FLAG[n.id]] && p.extraAlly !== n.id && !(n.id === 'demon_queen' && !p.kassyDefeated)).map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
       y: n.y,
       draw: () => {
         const mapped = NPC_SHEET_MAP[n.id];
         if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
         if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
-        if(mapped && this.drawSheetChar(c, mapped[0], mapped[1], n.x, n.y, n.facing || 1, n.id === 'pham_duc' ? 'walk' : 'idle', game.time)) {
+        if(n.id==='bulma' && this.carSheet?.complete && this.carSheet.naturalWidth > 0) {
+          c.drawImage(this.carSheet, 0, 0, 128, 96, n.x - 10, n.y - 44, 88, 66);
+        }
+        if(n.id==='gojo') {
+          this.drawGojo(c, n.x, n.y, n.facing || 1, game.time);
+        }
+        else if(EXTRA_HERO_MAP[n.id] !== undefined && this.drawExtraHero(c, n.id, n.x, n.y, n.facing || 1, 'idle', game.time)) {
+          // Drawn from heroes-extra.png
+        }
+        else if(mapped && this.drawSheetChar(c, mapped[0], mapped[1], n.x, n.y, n.facing || 1, n.id === 'pham_duc' ? 'walk' : 'idle', game.time)) {
           // Drawn from sprite sheet
         }
         else if(n.id==='snow_ranger') drawRiflewoman(c,n,0);
@@ -1151,6 +1299,26 @@ export class Renderer {
       drawPet(c,pet,game.time,(...args)=>this.rect(c,...args));
       c.textAlign='center';c.font='7px sans-serif';c.fillStyle=PETS[pet.kind].color;
       c.fillText(`${PETS[pet.kind].name}${pet.own?' · Của bạn':''}`,pet.x,pet.y-51);
+    }});
+    if (game.extraAllyObj && p.extraAlly) entities.push({y: game.extraAllyObj.y, draw: () => {
+      const a = game.extraAllyObj;
+      if (a.kind === 'gojo') this.drawGojo(c, a.x, a.y, a.facing || 1, game.time);
+      else this.drawExtraHero(c, a.kind, a.x, a.y, a.facing || 1, a.cooldown > .2 ? 'attack' : a.walking ? 'walk' : 'idle', game.time);
+      c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#ffe29a';
+      c.fillText(`${NPCS.find(x=>x.id===a.kind)?.name || a.kind} · Đồng đội`, a.x, a.y - 64);
+    }});
+    for (const wp of WAYPOINTS) if (vis(wp.x, wp.y)) entities.push({y: wp.y - 4, draw: () => {
+      const unlocked = (p.waypoints || ['village']).includes(wp.id);
+      c.save();
+      c.strokeStyle = unlocked ? '#6cf2ff' : '#6c7a82'; c.lineWidth = 2;
+      c.beginPath(); c.ellipse(wp.x, wp.y, 22, 9, 0, 0, Math.PI * 2); c.stroke();
+      this.rect(c, wp.x - 8, wp.y - 44, 16, 44, '#242938');
+      this.rect(c, wp.x - 6, wp.y - 42, 12, 40, unlocked ? '#496e8c' : '#4a4e58');
+      this.rect(c, wp.x - 4, wp.y - 36, 8, 12, unlocked ? (Math.sin(game.time * 4) > 0 ? '#9efaff' : '#5ad0f0') : '#757d85');
+      c.textAlign = 'center'; c.font = 'bold 8px sans-serif';
+      c.fillStyle = unlocked ? '#b8fbff' : '#b4bec4';
+      c.fillText(unlocked ? `✦ ${wp.name}` : `🔒 ${wp.name}`, wp.x, wp.y - 52);
+      c.restore();
     }});
     entities.sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw();

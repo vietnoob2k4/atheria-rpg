@@ -147,3 +147,22 @@ export function updateRiflewoman(game,dt) {
  game.effects.push({x:target.x,y:target.y-30,text:'42',color:'#bcecff',life:.7});
  if(target.hp<=0)game.rewardKill(target);
 }
+
+export function updateExtraAlly(game, dt) {
+  const ally = game.extraAllyObj;
+  if (!game.p.extraAlly || !ally) return;
+  const distance = followOwner(game, ally, dt, 66);
+  if (ally.cooldown > 0 || distance > 350) return;
+  const target = game.enemies.filter(e => !e.dead && e.hp > 0 && Math.hypot(e.x - ally.x, e.y - ally.y) <= (ally.kind === 'gojo' ? 300 : 230) && game.clearShot(ally, e))
+    .sort((a, b) => Math.hypot(a.x - ally.x, a.y - ally.y) - Math.hypot(b.x - ally.x, b.y - ally.y))[0];
+  if (!target) return;
+  ally.facing = target.x >= ally.x ? 1 : -1;
+  const isGojo = ally.kind === 'gojo';
+  ally.cooldown = isGojo ? .55 : .42;
+  const dmg = isGojo ? 65 : 36;
+  target.hp -= dmg;
+  target.hit = .2;
+  if (isGojo) game.vfx.push({ type: 'nova', x: target.x, y: target.y, start: game.time, duration: .45, radius: 65 });
+  game.effects.push({ x: target.x, y: target.y - 30, text: String(dmg), color: isGojo ? '#c69cff' : '#ffe38c', life: .65 });
+  if (target.hp <= 0) game.rewardKill(target);
+}

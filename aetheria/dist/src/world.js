@@ -1,7 +1,7 @@
 import {SNOW,snowBlocked,snowEnemies} from './snow.js';
 import { HOME, VILLAGE_HOUSES } from './home.js';
 export const WORLD = {
-  width: 4800,
+  width: 8400,
   height: 3100,
   spawn: {
     x: 520,
@@ -10,7 +10,30 @@ export const WORLD = {
 };
 export const SAMURAI_ARENA = Object.freeze({ x: 3300, y: 520, radius: 320 });
 export const OGRE_CAMP = Object.freeze({ x: 1710, y: 580, radius: 270, boss: { x: 1740, y: 570 }, fires: [{ x: 1560, y: 430 }, { x: 1870, y: 700 }], rocks: [{ x: 1470, y: 320, r: 24 }, { x: 1690, y: 290, r: 30 }, { x: 1910, y: 410, r: 26 }, { x: 1930, y: 790, r: 30 }, { x: 1620, y: 850, r: 25 }, { x: 1460, y: 770, r: 21 }] });
-export const NPCS = [{id:'snow_ranger',name:'Yuna',role:'Nữ xạ thủ Bắc Phong · Đồng hành miễn phí',x:4235,y:905,color:'#638da7'}, { id: 'petkeeper', name: 'An', role: 'Thú cưng · Mua và đồng hành', x: 680, y: 740, color: '#a99ec7' }, { id: 'stable', name: 'Dũng', role: 'Giữ ngựa · Thuê 200 vàng', x: 170, y: 480, color: '#bda070' }, { id: 'healer', name: 'Linh', role: 'Nữ pháp sư hồi máu · 100 vàng', x: 520, y: 710, color: '#b69acf' }, { id: 'mercenary', name: 'Bình', role: 'Lính thuê AK · 100 vàng', x: 640, y: 610, color: '#798b4e' }, { id: 'sakura_samurai', name: 'Ayaka', role: 'Nữ Samurai · Đồng hành miễn phí', x: 2075, y: 545, color: '#e8a2c8' }, { id: 'sakura_shrine', name: 'Đền Anh Đào', role: 'Thần kiếm · Nhấn E nhận kiếm', x: 2320, y: 420, color: '#ff96c5' }, { id: 'demon_queen', name: 'Kassy', role: 'Nữ Quỷ Hỏa Ngục · Kiếm lửa & Đồng hành', x: 720, y: 2845, color: '#d93842' }, { id: 'pham_duc', name: 'Phạm Đức Thi', role: 'Thương thủ · Đồng hành miễn phí', x: 1120, y: 850, color: '#3a6896' }, {
+export const WAYPOINTS = Object.freeze([
+  { id: 'village', name: 'Làng Ánh Dương', x: 505, y: 520 },
+  { id: 'forest', name: 'Đồng Sói · Bờ Đông', x: 1020, y: 510 },
+  { id: 'ogre', name: 'Trại Nanh Đá', x: 1520, y: 520 },
+  { id: 'sakura', name: 'Đền Anh Đào', x: 2320, y: 480 },
+  { id: 'snow', name: 'Bắc Phong · Rừng Tuyết', x: 4200, y: 900 },
+  { id: 'cave', name: 'Hang Rồng', x: 610, y: 1120 },
+  { id: 'beach', name: 'Bãi Biển Kraken', x: 4920, y: 520 },
+  { id: 'dojo', name: 'Võ Đường Phương Đông', x: 6120, y: 520 },
+  { id: 'nier', name: 'Thành Phố Hậu Tận Thế', x: 7320, y: 520 }
+]);
+export const NPCS = [{id:'snow_ranger',name:'Yuna',role:'Nữ xạ thủ Bắc Phong · Đồng hành miễn phí',x:4235,y:905,color:'#638da7'}, { id: 'petkeeper', name: 'An', role: 'Thú cưng · Mua và đồng hành', x: 680, y: 740, color: '#a99ec7' }, { id: 'stable', name: 'Dũng', role: 'Giữ ngựa · Thuê 200 vàng', x: 170, y: 480, color: '#bda070' }, { id: 'healer', name: 'Linh', role: 'Nữ pháp sư hồi máu · 100 vàng', x: 520, y: 710, color: '#b69acf' }, { id: 'mercenary', name: 'Bình', role: 'Lính thuê AK · 100 vàng', x: 640, y: 610, color: '#798b4e' }, { id: 'sakura_samurai', name: 'Ayaka', role: 'Nữ Samurai · Đồng hành miễn phí', x: 2075, y: 545, color: '#e8a2c8' }, { id: 'sakura_shrine', name: 'Đền Anh Đào', role: 'Thần kiếm · Nhấn E nhận kiếm', x: 2320, y: 420, color: '#ff96c5' }, { id: 'demon_queen', name: 'Kassy', role: 'Nữ Quỷ Hỏa Ngục · Kiếm lửa & Đồng hành', x: 720, y: 2845, color: '#d93842' }, { id: 'pham_duc', name: 'Phạm Đức Thi', role: 'Thương thủ · Đồng hành miễn phí', x: 1120, y: 850, color: '#3a6896' },
+{ id: 'bulma', name: 'Bulma', role: 'Siêu xe Dodge Challenger · 500 vàng', x: 240, y: 490, color: '#58b4e8' },
+{ id: 'a18', name: 'Android 18', role: 'Chiến binh · Đồng hành & Bunny', x: 620, y: 540, color: '#6ba0d6' },
+{ id: 'luffy', name: 'Luffy', role: 'Thuyền trưởng · Đồng hành miễn phí', x: 4980, y: 500, color: '#d9483b' },
+{ id: 'yamato', name: 'Yamato', role: 'Chiến binh · Đồng hành miễn phí', x: 5060, y: 580, color: '#e6e0f0' },
+{ id: 'perona', name: 'Perona', role: 'Công chúa ma · Đồng hành miễn phí', x: 4940, y: 630, color: '#e895c8' },
+{ id: 'sadichan', name: 'Sadi-Chan', role: 'Cai ngục · Đồng hành miễn phí', x: 5120, y: 440, color: '#c94c86' },
+{ id: 'chunli', name: 'Chun-Li', role: 'Võ sư · Đồng hành miễn phí', x: 6200, y: 490, color: '#4c80d6' },
+{ id: 'cammy', name: 'Cammy', role: 'Đặc nhiệm · Đồng hành miễn phí', x: 6270, y: 570, color: '#68b058' },
+{ id: 'mai', name: 'Mai Shiranui', role: 'Nhẫn giả · Đồng hành miễn phí', x: 6160, y: 610, color: '#d94040' },
+{ id: 'gojo', name: 'Gojo Satoru', role: 'Chú thuật sư · Phe đồng minh (Hư Thức Tử)', x: 6320, y: 510, color: '#3b4a7a' },
+{ id: 'nier2b', name: '2B', role: 'YoRHa · Đồng hành miễn phí', x: 7400, y: 500, color: '#2b2b35' },
+{ id: 'niera2', name: 'A2', role: 'YoRHa · Đồng hành miễn phí', x: 7470, y: 570, color: '#5c5466' }, {
   id: 'alchemist',
   name: 'Mira',
   role: 'Nhà giả kim · Bình máu/mana',
@@ -157,6 +180,23 @@ export function makeEnemies() {
     id: 99, type: 'kassyBoss', boss: true, name: 'Nữ Quỷ Kassy',
     x: DEMON_CHAMBER.npcX, y: DEMON_CHAMBER.npcY, homeX: DEMON_CHAMBER.npcX, homeY: DEMON_CHAMBER.npcY,
     hp: 4500, maxHp: 4500, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 75, facing: 1
+  });
+  enemies.push({
+    id: 101, type: 'kraken', boss: true, name: 'Thủy Quái Kraken',
+    x: 5620, y: 520, homeX: 5620, homeY: 520,
+    hp: 4200, maxHp: 4200, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 85, speed: 58, damage: 52, goldReward: 1200, xpReward: 3000
+  }, {
+    id: 102, type: 'mahoraga', boss: true, name: 'Ma Tướng Mahoraga',
+    x: 6820, y: 520, homeX: 6820, homeY: 520,
+    hp: 3800, maxHp: 3800, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 75, speed: 74, damage: 48, goldReward: 1000, xpReward: 2500
+  }, {
+    id: 104, type: 'sukuna', boss: true, faction: 'curses', name: 'Ryomen Sukuna',
+    x: 6900, y: 460, homeX: 6900, homeY: 460,
+    hp: 4800, maxHp: 4800, dead: 0, hit: 0, attackTimer: 0, phase: 1.5, reach: 80, speed: 80, damage: 56, goldReward: 1400, xpReward: 3200
+  }, {
+    id: 103, type: 'goliath', boss: true, name: 'Goliath Machina G01',
+    x: 8020, y: 520, homeX: 8020, homeY: 520,
+    hp: 5200, maxHp: 5200, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 90, speed: 54, damage: 58, goldReward: 1500, xpReward: 3500
   });
   enemies.push(...snowEnemies());
   return enemies;

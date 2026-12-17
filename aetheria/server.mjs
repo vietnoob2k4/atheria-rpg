@@ -178,6 +178,9 @@ export function createGameServer({store, env=process.env}) {
     if(action==='equip-pet') {g.equipPet(data.pet);return;}
     if(action==='rent-horse') {g.rentHorse();return;}
     if(action==='mount') {g.toggleMount();return;}
+    if(action==='buy-car') {g.buyCar();return;}
+    if(action==='recruit-extra') {g.recruitExtraAlly(data.id);return;}
+    if(action==='teleport') {g.teleportTo(data.id);return;}
     if(action==='hire-healer') {g.hireHealer();return;}
     if(action==='hire-companion') {g.hireCompanion();return;}
     if(action==='invite-riflewoman'){g.inviteRiflewoman();return;}
