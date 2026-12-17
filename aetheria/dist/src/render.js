@@ -776,6 +776,7 @@ export class Renderer {
       if (y > 470 && y < 548) continue;
       this.rect(c, x, y, 10, 2, i % 3 ? '#c8f5e488' : '#ffffffaa');
     }
+    const vis = (x, y) => x >= cx - 90 && x <= cx + w + 90 && y >= cy - 40 && y <= cy + h + 140;
     // Animated campfire glow & rising embers in the village camp.
     if (vis(472, 626)) {
       const flick = Math.sin(game.time * 14) * 1.5;
@@ -800,7 +801,6 @@ export class Renderer {
     if (isTetSeason() && cx < 850 && cy < 950) {
       drawTetDecorations(c, (...args) => this.rect(c, ...args), game.time);
     }
-    const vis = (x, y) => x >= cx - 90 && x <= cx + w + 90 && y >= cy - 40 && y <= cy + h + 140;
     const entities = [...TREES.filter(t => vis(t.x, t.y)).map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
