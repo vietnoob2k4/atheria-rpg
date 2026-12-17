@@ -64,12 +64,20 @@ export function drawSkillEffects(c, game, reducedMotion, r) {
     if (sheetSpec && vfxImg?.complete && vfxImg.naturalWidth > 0) {
       const [row, frames] = sheetSpec;
       const col = Math.min(frames - 1, Math.floor(progress * frames));
-      const size = Math.max(96, (v.radius || 90) * 1.9);
       c.save();
       c.globalAlpha = progress > .8 ? (1 - progress) * 5 : 1;
-      c.translate(Math.round(v.x), Math.round(v.y - 16));
-      if (v.facing === -1 && (v.type === 'flame' || v.type === 'tramKich')) c.scale(-1, 1);
-      c.drawImage(vfxImg, col * 144, row * 128, 144, 128, -size / 2, -size / 2, size, size * (128 / 144));
+      if (v.type === 'tramKich') {
+        const ang = v.aim ?? (v.facing > 0 ? 0 : Math.PI);
+        const dist = 24 + progress * ((v.radius || 340) - 24);
+        c.translate(Math.round(v.x + Math.cos(ang) * dist), Math.round(v.y - 16 + Math.sin(ang) * dist));
+        c.rotate(ang);
+        c.drawImage(vfxImg, col * 144, row * 128, 144, 128, -56, -50, 112, 100);
+      } else {
+        const size = Math.min(260, Math.max(96, (v.radius || 90) * 1.4));
+        c.translate(Math.round(v.x), Math.round(v.y - 16));
+        if (v.facing === -1 && v.type === 'flame') c.scale(-1, 1);
+        c.drawImage(vfxImg, col * 144, row * 128, 144, 128, -size / 2, -size / 2, size, size * (128 / 144));
+      }
       c.restore();
       continue;
     }
