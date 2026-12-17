@@ -28,3 +28,15 @@ test('legacy armor migrates, new slots survive saves and forged selections are d
  assert.equal(gearDefense(invalid),0);
  g.equipGear(null,'armor');assert.equal(restoreCharacter(g.p).equippedGear.armor,null);
 });
+
+test('shields add defense only while equipped, replace each other and persist',()=>{
+ const g=new Game();Object.assign(g.p,{x:180,y:620,gold:2000});
+ assert.equal(g.equipGear('guardianShield'),false);
+ assert.equal(g.buyGear('woodenShield'),true);assert.equal(gearDefense(g.p),0);
+ assert.equal(g.equipGear('woodenShield'),true);assert.equal(gearDefense(g.p),2);
+ assert.equal(g.buyGear('guardianShield'),true);g.equipGear('guardianShield');
+ assert.equal(gearDefense(g.p),7);assert.equal(g.p.equippedGear.shield,'guardianShield');
+ assert.equal(restoreCharacter(g.p).equippedGear.shield,'guardianShield');
+ g.p.scene='home';assert.equal(g.equipGear(null,'shield'),true);assert.equal(gearDefense(g.p),0);
+ assert.equal(restoreCharacter({...g.p,gear:[],equippedGear:{shield:'guardianShield'}}).equippedGear.shield,null);
+});

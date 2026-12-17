@@ -24,3 +24,11 @@ test('player and name remain visible on every frame while protected after damage
  }
  game.invulnerable=0;const before=heroDraws;r.render(game);assert.equal(heroDraws-before,1);
 });
+
+test('pointer coordinates account for the fitted map zoom and canvas offset',()=>{
+ const r=Object.create(Renderer.prototype);
+ r.canvas={width:2560,height:1440,getBoundingClientRect:()=>({left:20,top:30,width:1280,height:720})};
+ r.viewW=640;r.viewH=360;r.cam={x:880,y:200};
+ assert.deepEqual(r.screenToWorld(660,390),{x:1200,y:380});
+ assert.deepEqual(r.screenToWorld(20,30),{x:880,y:200});
+});

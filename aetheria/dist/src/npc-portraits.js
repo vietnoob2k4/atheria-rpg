@@ -1,4 +1,5 @@
 const PORTRAITS = {
+  snow_ranger:{bg:'#355b72,#142b3b',skin:'#edc4aa',hair:'#263646',hair2:'#4a627b',eyes:'#6cbce6',outfit:'#638da7',trim:'#e1f0ef',prop:'rifle'},
   pham_duc: { bg: '#1e3248,#101a26', skin: '#f6d5b8', hair: '#1d273b', hair2: '#39527a', eyes: '#38b6ff', outfit: '#2f5b88', trim: '#e8c468', prop: 'spear' },
   sakura_samurai: { bg: '#3e2036,#1b1020', skin: '#fce0d2', hair: '#e6ecf8', hair2: '#b6c4e0', eyes: '#ff6fa8', outfit: '#c95682', trim: '#f5d27a', prop: 'sakura' },
   sakura_shrine: { bg: '#3a1d34,#160b18', skin: '#fce0d2', hair: '#ff9ac8', hair2: '#ffd6eb', eyes: '#ff6fa8', outfit: '#b8324c', trim: '#ffd66b', prop: 'sakura' },
@@ -15,7 +16,7 @@ const PORTRAITS = {
   stable: { bg: '#362b1c,#1b150e', skin: '#e6be98', hair: '#5e4328', hair2: '#8a643d', eyes: '#d9a45b', outfit: '#7d5c38', trim: '#d9c08c', prop: 'hat' }
 };
 
-const PNG_NPCS = new Set(['pham_duc', 'sakura_samurai', 'healer', 'mercenary', 'elara', 'merchant', 'alchemist', 'smith', 'gifter', 'stable', 'petkeeper', 'daily', 'demon_queen']);
+const PNG_NPCS = new Set(['snow_ranger','pham_duc', 'sakura_samurai', 'healer', 'mercenary', 'elara', 'merchant', 'alchemist', 'smith', 'gifter', 'stable', 'petkeeper', 'daily', 'demon_queen']);
 
 export function npcPortraitHtml(id) {
   if (PNG_NPCS.has(id)) {
@@ -40,6 +41,7 @@ export function npcPortraitSvg(id) {
     <path d="M56 128 L80 156 L104 128" fill="none" stroke="${p.trim}" stroke-width="3.5" stroke-linecap="round"/>
     <rect x="69" y="102" width="22" height="26" rx="8" fill="${p.skin}"/>
     <path d="M44 74 C44 42 116 42 116 74 C116 102 98 116 80 116 C62 116 44 102 44 74 Z" fill="${p.skin}"/>
+    ${p.prop==='rifle'?'<path d="M40 58 Q20 90 42 140 L57 124 L49 65" fill="#263646"/>':''}
     <!-- Anime eyes -->
     <ellipse cx="64" cy="78" rx="7.5" ry="9" fill="#ffffff"/>
     <ellipse cx="96" cy="78" rx="7.5" ry="9" fill="#ffffff"/>
@@ -57,6 +59,7 @@ export function npcPortraitSvg(id) {
     ${p.prop === 'sakura' ? `<circle cx="108" cy="48" r="7" fill="#ff85b3"/><circle cx="108" cy="48" r="2.5" fill="#fff0b8"/>` : ''}
     ${p.prop === 'star' ? `<polygon points="108,38 111,45 118,45 112,49 114,56 108,52 102,56 104,49 98,45 105,45" fill="#ffe48f"/>` : ''}
     ${p.prop === 'helmet' ? `<path d="M38 56 C42 26 118 26 122 56 Z" fill="#4f663c" stroke="#2d3b22" stroke-width="2"/>` : ''}
+    ${p.prop==='rifle'?'<path d="M44 140 L124 160" stroke="#233744" stroke-width="8"/><path d="M110 157 L151 167" stroke="#233744" stroke-width="4"/><path d="M77 146 L98 151" stroke="#8e674b" stroke-width="10"/><path d="M94 136 L114 141" stroke="#1b2c39" stroke-width="5"/>':''}
     ${p.prop === 'beard' ? `<path d="M54 96 Q80 124 106 96 L96 114 Q80 122 64 114 Z" fill="${p.hair}"/>` : ''}
   </svg>`;
 }

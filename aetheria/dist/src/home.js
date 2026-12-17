@@ -1,12 +1,16 @@
+import {YUNA_CABIN} from './snow.js';
 export const HOME=Object.freeze({width:800,height:600,spawn:{x:400,y:480},exit:{x:400,y:540},outside:{x:150,y:275},building:{x:80,y:145,width:140,height:110},furniture:[{x:95,y:120,w:130,h:160},{x:600,y:115,w:100,h:80},{x:325,y:180,w:150,h:85},{x:90,y:355,w:95,h:65},{x:600,y:340,w:100,h:90}]});
 export function homeBlocked(x,y) {
  return x<65 || x>735 || y<105 || y>550 || HOME.furniture.some(f=>x>f.x-12 && x<f.x+f.w+12 && y>f.y-8 && y<f.y+f.h+8);
 }
 export function homePortal(p) {
- const home=p.scene==='home',point=home?HOME.exit:HOME.outside;
- return Math.hypot(p.x-point.x,p.y-point.y)<60?{id:home?'home-exit':'home-entry',name:home?'Ra khỏi nhà':'Vào nhà của bạn',portal:true,...point}:null;
+ if(p.scene==='home')return Math.hypot(p.x-HOME.exit.x,p.y-HOME.exit.y)<60?{id:'home-exit',name:p.homeId==='yuna'?'Ra ngoài Bắc Phong':'Ra khỏi nhà',portal:true,...HOME.exit}:null;
+ if(p.scene && p.scene!=='world')return null;
+ for(const [id,name,point] of [['yuna-home-entry','Vào nhà của Yuna',YUNA_CABIN.outside],['home-entry','Vào nhà của bạn',HOME.outside]])
+  if(Math.hypot(p.x-point.x,p.y-point.y)<60)return {id,name,portal:true,...point};
+ return null;
 }
-export function paintHome(c) {
+export function paintHome(c,homeId='player') {
  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
  r(0,0,800,600,'#101c29');r(40,45,720,525,'#283c43');r(54,75,692,480,'#8c6b4d');
  for(let y=100;y<550;y+=24) for(let x=60;x<740;x+=90) {r(x+(y%48?0:30),y,88,22,(x+y)%3?'#a58158':'#94704f');r(x,y+1,86,1,'#c39d6a66');}
@@ -32,6 +36,9 @@ export function paintHome(c) {
  // Front entrance and small plants.
  r(60,550,680,12,'#594334');r(366,545,68,17,'#c4ac7e');r(372,552,56,10,'#e2c999');
  for(const [x,y] of [[270,117],[535,117]]) {r(x, y,27,24,'#a77752');r(x-2,y-7,31,10,'#c99c6f');r(x+10,y-32,5,28,'#5a8859');r(x-3,y-25,17,10,'#81a86c');r(x+14,y-35,18,10,'#a4ba7c');}
- c.textAlign='center';c.font='bold 14px Georgia';c.fillStyle='#f6e5ba';c.fillText('NGÔI NHÀ CỦA BẠN',400,81);
+ c.textAlign='center';c.font='bold 14px Georgia';c.fillStyle='#f6e5ba';c.fillText(homeId==='yuna'?'NHÀ CỦA YUNA · BẮC PHONG':'NGÔI NHÀ CỦA BẠN',400,81);
+ if(homeId==='yuna'){r(292,116,230,20,'#56483e');r(310,120,160,6,'#293d4c');r(310,126,65,9,'#8b694c');r(390,112,30,6,'#24323c');r(103,174,114,95,'#587f9c');r(103,258,114,11,'#e7f1ef');r(150,64,30,2,'#edf9ff');r(643,66,27,2,'#edf9ff');}
  c.font='11px sans-serif';c.fillStyle='#ead6aa';c.fillText('CỬA RA · E',400,585);
 }
+
+export const VILLAGE_HOUSES=[{x:480,y:845,width:120,height:100,roof:'#627e77'},{x:645,y:80,width:100,height:100,roof:'#8e647a'},{x:320,y:80,width:120,height:100,roof:'#6b777b'},{x:500,y:80,width:125,height:100,roof:'#9b6753'},{x:90,y:830,width:130,height:110,roof:'#626e83'},{x:285,y:845,width:125,height:105,roof:'#9a7550'}];

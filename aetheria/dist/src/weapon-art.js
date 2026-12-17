@@ -1,5 +1,17 @@
 import { WEAPONS } from './weapons.js';
+const WEAPON_SHEET_IDX = {
+  sword: 0, ironSword: 1, spear: 2, dagger: 3, bow: 4, axe: 5, hammer: 6,
+  chainsaw: 7, hammerSickle: 8, ak: 9, shotgun: 10, sakuraKatana: 11, infernoBlade: 12
+};
+const weaponImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/weapons.png' }) : null;
 export function drawWeapon(c,id,x,y,scale=1,facing=1) {
+  const idx = WEAPON_SHEET_IDX[id];
+  if (idx !== undefined && weaponImg?.complete && weaponImg.naturalWidth > 0) {
+    c.save(); c.translate(x, y); c.scale(scale * facing, scale);
+    c.drawImage(weaponImg, idx * 96, 0, 96, 96, -12, -48, 56, 56);
+    c.restore();
+    return;
+  }
   const kind=(WEAPONS[id] || WEAPONS.sword).kind;
   c.save();c.translate(x,y);c.scale(scale*facing,scale);
   const r=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h);};

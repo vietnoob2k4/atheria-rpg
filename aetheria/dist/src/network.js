@@ -1,9 +1,10 @@
+import {sameMap} from './maps.js';
 import { MOVEMENT_KEYS } from './controls.js';
 /** Authoritative 20 Hz WebSocket transport. PostgreSQL identity stays in an HttpOnly cookie. */
 export class Network {
   constructor(game,onStatus) {
     this.game=game;this.onStatus=onStatus;
-    this.online=false;this.managed=false;this.phase='local';
+    this.online=false;this.managed=false;this.phase='local';this.sessionChecked=false;
     this.pending=new Map();this.sequence=0;this.retry=0;
   }
   status(phase) {this.phase=phase;this.online=phase==='online';this.onStatus(this.online,this);}
@@ -21,6 +22,9 @@ export class Network {
   apply(state) {
     // Keep an immutable snapshot for presentation interpolation only.
     this.previous={player:{...this.game.p},enemies:(this.game.enemies || []).map(e=>({...e})),players:(this.game.others || []).map(p=>({...p}))};
+    if((this.game.p.scene||'world')!==(state.player.scene||'world') || !sameMap(this.game.p,state.player)) {
+      this.previous.player={...state.player};this.game.keys.clear();this.game.analog=null;this.game.target=null;
+    }
     Object.assign(this.game.p,state.player);
     Object.assign(this.game.cool,state.cool);
     if(this.game.combatTargetId!==null && !(state.enemies || []).some(e=>e.id===this.game.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-state.player.x,e.y-state.player.y)<=600)) this.game.combatTargetId=null;
@@ -34,6 +38,7 @@ export class Network {
     this.game.companions=state.companions || [];this.game.guards=state.guards || [];
     this.game.worldTime=Number.isFinite(state.worldTime)?state.worldTime:0;
     this.game.snapshotAt=performance.now();
+    this.sessionChecked=true;
     this.account=state.account;this.persistence=state.persistence;this.room=state.room;
     for(const e of state.events) this.game.emit(e.type,e.text);
   }
@@ -45,6 +50,13 @@ export class Network {
     this.managed=true;
     this.status('connecting');
     try {await this.join();} catch {if(this.phase!=='signed-out') this.reconnect();}
+  }
+  async changeRoom(mode) {
+    if(!['solo','online'].includes(mode)) throw Error('Chế độ phòng không hợp lệ.');
+    if(!this.managed) {if(mode==='online')throw Error('Cần kết nối máy chủ để chơi online.');this.room={mode:'solo',online:1,capacity:1};return;}
+    const state=await this.http('join',{name:this.game.p.name,mode});
+    this.game.keys.clear();this.game.analog=null;this.game.target=null;
+    this.apply(state);this.previous=null;
   }
   async join() {
     const previousAccount=this.account;

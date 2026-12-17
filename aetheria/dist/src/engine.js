@@ -1,12 +1,14 @@
+import {YUNA_CABIN} from './snow.js';
+import {mapAt,sameMap,transitionPoint,northPassage,eastPassage} from './maps.js';
 import { HOME, homeBlocked, homePortal } from './home.js';
 import { GEAR, normalizeGear, gearDefense } from './equipment.js';
 import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js';
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { ALLIES, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
-import { bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
-import { WORLD, NPCS, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
+import { ALLIES, updateRiflewoman, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly, updateExtraAlly } from './companion.js';
+import { frostPlan, frostImpact as applyFrostImpact, bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
+import { WORLD, NPCS, WAYPOINTS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies, KASSY_GATE_Y } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -23,7 +25,7 @@ export const SKILLS = Object.freeze({
   frost: { name: 'Băng liên', key: '4', icon: '❄', mp: 20, cooldown: 7, damage: 28, radius: 130, color: '#92efff', duration: 1.1 },
   thunder: { name: 'Thiên lôi', key: '5', icon: 'ϟ', mp: 24, cooldown: 8, damage: 58, radius: 80, color: '#c9a1ff', duration: .95 },
   nova: { name: 'Tinh tú bộc phá', key: '6', icon: '✺', mp: 40, cooldown: 16, damage: 76, radius: 180, color: '#ffb5ed', duration: 1.3 },
-  radiance: { name: 'Hào quang đỏ vàng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 52, radius: 10 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 1.6, weapon: 'hammerSickle' },
+  radiance: { name: 'Ánh sáng của Đảng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 72, radius: 16 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 2.0, weapon: 'hammerSickle' },
   tramKich: { name: 'Trảm kích', key: '9', icon: '⚡', mp: 22, cooldown: 3, damage: 68, radius: 340, color: '#ff8cc8', duration: .45, weapon: 'sakuraKatana', selfCast: true },
   hellSlash: { name: 'Hỏa Ngục Liên Trảm', key: '0', icon: '🔥', mp: 24, cooldown: 3.5, damage: 95, radius: 220, color: '#ff5a1f', duration: .75, weapon: 'infernoBlade', selfCast: true },
   meteorRain: { name: 'Thiên Hỏa Giáng Thế', key: 'f', icon: '☄', mp: 35, cooldown: 6, damage: 145, radius: 260, color: '#ff9d2e', duration: 1.15, weapon: 'infernoBlade', selfCast: true },
@@ -54,24 +56,30 @@ export function freshPlayer() {
     quest: 0,
     facing: 1,
     weapon: 'unarmed',
-    gear:[],equippedGear:{armor:null,helmet:null,cape:null,boots:null},
+    gear:[],equippedGear:{armor:null,helmet:null,cape:null,boots:null,shield:null},
     companion: false,
     healer: false,
     samuraiAlly: false,
+    rifleAlly:false,
     spearAlly: false,
     demonAlly: false,
+    kassyDefeated: false,
     skillLevels: {},
     pets: [],
     pet: null,
     horse: false,
     mounted: false,
+    car: false,
+    carMounted: false,
+    extraAlly: null,
+    waypoints: ['village'],
     weapons: ['sword']
   };
 }
 export function maxHp(p) {
-  return 100 + p.level * 20 + attributeBonus(p,'health')*10 + (p.horse===true && p.mounted===true?80:0);
+  return 100 + p.level * 20 + attributeBonus(p,'health')*10 + (p.car===true && p.carMounted===true?140:p.horse===true && p.mounted===true?80:0);
 }
-export function moveSpeed(p) { return p.horse===true && p.mounted===true?210:140; }
+export function moveSpeed(p) { return p.car===true && p.carMounted===true?280:p.horse===true && p.mounted===true?210:140; }
 export function maxMp(p) {
   return (50 + p.level * 10 + attributeBonus(p,'mana')*10) * (p.demonAlly ? 10 : 1);
 }
@@ -94,8 +102,14 @@ export function readSave(storage) {
     p.companion = s.player.companion === true;
     p.healer = s.player.healer === true;
     p.samuraiAlly = s.player.samuraiAlly === true;
+    p.rifleAlly=s.player.rifleAlly===true;
     p.spearAlly = s.player.spearAlly === true;
     p.demonAlly = s.player.demonAlly === true;
+    p.kassyDefeated = s.player.kassyDefeated === true;
+    p.car = s.player.car === true;
+    p.carMounted = p.car && s.player.carMounted === true;
+    p.extraAlly = typeof s.player.extraAlly === 'string' ? s.player.extraAlly : null;
+    p.waypoints = Array.isArray(s.player.waypoints) ? [...new Set(['village', ...s.player.waypoints.filter(id => WAYPOINTS.some(w => w.id === id))])] : ['village'];
     const sl = s.player.skillLevels;
     if (sl && typeof sl === 'object' && !Array.isArray(sl)) {
       for (const k of Object.keys(SKILLS)) if (Number.isFinite(sl[k])) p.skillLevels[k] = Math.min(20, Math.max(0, Math.floor(sl[k])));
@@ -104,6 +118,7 @@ export function readSave(storage) {
     p.mounted = p.horse && s.player.mounted === true;
     Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player),normalizeGear(s.player));
     p.scene=s.player.scene==='home'?'home':'world';
+    p.homeId=s.player.homeId==='yuna'?'yuna':'player';
     if(p.scene==='home') Object.assign(p,HOME.spawn);
     p.name = String(s.player.name || p.name).slice(0, 20);
     if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !(p.scene==='home'?homeBlocked(s.player.x,s.player.y):blocked(s.player.x,s.player.y))) {
@@ -153,8 +168,10 @@ export class Game {
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.samuraiAlly = player.samuraiAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.rifleAlly=player.rifleAlly?{x:player.x,y:player.y,facing:player.facing||1,cooldown:0}:null;
     this.spearAlly = player.spearAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.demonAlly = player.demonAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.extraAllyObj = player.extraAlly ? {kind:player.extraAlly, x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
   allocateStat(key) {
     if(!Object.hasOwn(ATTRIBUTES,key) || this.p.statPoints<1) return false;
@@ -212,16 +229,18 @@ export class Game {
   }
   combatTarget() {
     if(this.p.scene==='home') return null;
-    return this.enemies.find(e=>e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
+    return this.enemies.find(e=>sameMap(this.p,e) && e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
   }
   selectTarget(id) {
+    if(this.p.scene==='home') {this.combatTargetId=null;return false;}
     if(id===null) {this.combatTargetId=null;return true;}
-    const enemy=this.enemies.find(e=>e.id===id && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600);
+    const enemy=this.enemies.find(e=>sameMap(this.p,e) && e.id===id && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600);
     if(!enemy) return false;
     this.combatTargetId=id;return true;
   }
   cycleTarget() {
-    const enemies=this.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=400)
+    if(this.p.scene==='home') {this.combatTargetId=null;return;}
+    const enemies=this.enemies.filter(e=>sameMap(this.p,e) && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=400)
       .sort((a,b)=>Math.hypot(a.x-this.p.x,a.y-this.p.y)-Math.hypot(b.x-this.p.x,b.y-this.p.y));
     if(!enemies.length) {this.combatTargetId=null;return;}
     const index=enemies.findIndex(e=>e.id===this.combatTargetId);
@@ -296,7 +315,7 @@ export class Game {
       locked=this.enemies.find(e=>e.id===options.targetId && !e.dead && e.hp>0);
       if(!locked) return this.emit('toast','Chọn mục tiêu sống bằng chuột hoặc Tab trước khi dùng kỹ năng.');
       const range=skill?(type==='flame'?230:type==='thunder'?240:skill.radius):weapon.range;
-      if(Math.hypot(locked.x-p.x,locked.y-p.y)>range) return this.emit('toast','Mục tiêu ngoài tầm. Hãy đến gần hơn.');
+      if(skill && Math.hypot(locked.x-p.x,locked.y-p.y)>range) return this.emit('toast','Mục tiêu ngoài tầm. Hãy đến gần hơn.');
       if((['flame','thunder'].includes(type) || (!skill && ['ranged','shotgun'].includes(weapon.style))) && !this.clearShot(p,locked)) return this.emit('toast','Mục tiêu bị vật cản che khuất.');
       this.combatTargetId=locked.id;
       if(locked.x!==p.x) p.facing=locked.x>p.x?1:-1;
@@ -328,7 +347,7 @@ export class Game {
     this.attackAnim = type === 'whirl' ? .45 : Math.min(.25, weapon.cooldown);
     this.whirling = type === 'whirl';
     this.emit('sound', 'attack');
-    let candidates=this.enemies.filter(e=>!e.dead && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
+    let candidates=this.enemies.filter(e=>!e.dead && !(e.type==='kassyBoss' && (p.kassyDefeated || p.level<40 || p.y<KASSY_GATE_Y)) && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
     if (type==='tramKich') {
       const ca=Math.cos(aim), sa=Math.sin(aim);
       candidates=candidates.filter(e=>{
@@ -353,6 +372,7 @@ export class Game {
     }
     let hits = 0;
     for (const e of candidates) {
+      if(!sameMap(p,e)) continue;
       hits++;
       const critical=!skill && weapon.kind==='dagger' && this.weaponCombo%3===0;
       const damage=skill ? skill.damage+p.level*4+skillLv*12+weapon.skillBonus+attributeBonus(p,'attack') : Math.max(1,Math.round(attackDamage(p)*(critical?2:1)*(weapon.style==='shotgun'?1-.5*Math.hypot(e.x-p.x,e.y-p.y)/weapon.range:1)));
@@ -376,13 +396,22 @@ export class Game {
   rewardKill(e) {
     if(e.dead) return;
     const p=this.p;
+    if (e.type === 'kassyBoss') {
+      p.kassyDefeated = true;
+      e.hp = e.maxHp;
+      e.x = e.homeX; e.y = e.homeY;
+      p.gold += 800;
+      this.gainXp(2000);
+      this.emit('toast', 'Bạn đã đánh bại Nữ Quỷ Kassy! Bây giờ bạn có thể trò chuyện với cô ấy.');
+      return;
+    }
     e.dead = e.type === 'samurai' ? 240 : e.boss ? 180 : e.raider ? 45 : 12;
-    const gold = e.type === 'samurai' ? 1200 : e.boss ? 500 : e.type === 'oni' ? 35 : e.type === 'kitsune' ? 28 : e.type === 'slime' ? 8 : 18;
-    const xp = e.type === 'samurai' ? 3000 : e.boss ? 1200 : e.type === 'oni' ? 90 : e.type === 'kitsune' ? 70 : e.type === 'slime' ? 24 : 45;
+    const gold = e.goldReward || (e.type === 'samurai' ? 1200 : e.boss ? 500 : e.type === 'oni' ? 35 : e.type === 'kitsune' ? 28 : e.type === 'slime' ? 8 : 18);
+    const xp = e.xpReward || (e.type === 'samurai' ? 3000 : e.boss ? 1200 : e.type === 'oni' ? 90 : e.type === 'kitsune' ? 70 : e.type === 'slime' ? 24 : 45);
     p.gold += gold;
     this.gainXp(xp);
     if (e.type === 'slime' && p.quest === 1) p.kills++;
-    const label = e.type === 'oni' ? 'Quỷ Oni' : e.type === 'kitsune' ? 'Hồ ly' : e.type === 'slime' ? 'Slime xanh' : 'Sói rừng';
+    const label = e.name || (e.type === 'oni' ? 'Quỷ Oni' : e.type === 'kitsune' ? 'Hồ ly' : e.type === 'slime' ? 'Slime xanh' : 'Sói rừng');
     if (e.boss) this.emit('toast', `Bạn đã hạ ${e.name}! +${gold} vàng · +${xp} EXP`);
     else this.emit('log', `Hạ ${label} · +${gold} vàng`);
     if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
@@ -413,6 +442,43 @@ export class Game {
     this.petCooldown=Math.max(this.petCooldown,4);
     this.emit('toast',id?`${PETS[id].name} đang đồng hành.`:'Đã cất thú cưng vào kho.');return true;
   }
+  buyCar() {
+    if (!this.nearNpc('bulma', 'Bulma')) return false;
+    if (this.p.car) { this.emit('toast', 'Bạn đã sở hữu siêu xe Dodge Challenger! Nhấn H để lên/xuống xe.'); return false; }
+    if (!this.spendGold(500)) { this.emit('toast', 'Cần 500 vàng để mua Dodge Challenger.'); return false; }
+    this.p.car = true; this.p.mounted = false; this.p.carMounted = true;
+    this.emit('toast', 'Đã mua Dodge Challenger! +140 HP tối đa, tốc độ x2. Nhấn H để lên/xuống xe.');
+    return true;
+  }
+  nearestWaypoint() {
+    if (this.p.scene !== 'world' && this.p.scene !== undefined) return null;
+    return WAYPOINTS.find(w => Math.hypot(w.x - this.p.x, w.y - this.p.y) < 85) || null;
+  }
+  teleportTo(id) {
+    const wp = WAYPOINTS.find(w => w.id === id);
+    if (!wp) return false;
+    if (!(this.p.waypoints || ['village']).includes(id)) {
+      this.emit('toast', `Chưa mở khóa điểm dịch chuyển ${wp.name}. Hãy đến gần trụ dịch chuyển để mở.`);
+      return false;
+    }
+    this.p.scene = 'world';
+    this.arriveAtMap({ x: wp.x, y: wp.y + 18 }, wp.name);
+    this.emit('toast', `Đã dịch chuyển tới ${wp.name}!`);
+    return true;
+  }
+  recruitExtraAlly(id) {
+    const npc = NPCS.find(n => n.id === id);
+    if (!npc || Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 85) { this.emit('toast', 'Đến gần nhân vật để mời đồng hành.'); return false; }
+    if (this.p.extraAlly === id) {
+      this.p.extraAlly = null; this.extraAllyObj = null;
+      this.emit('toast', `${npc.name} đã rời đội.`);
+      return true;
+    }
+    this.p.extraAlly = id;
+    this.extraAllyObj = { kind: id, x: npc.x, y: npc.y, facing: 1, cooldown: 0 };
+    this.emit('toast', `${npc.name} đã đồng hành cùng bạn!`);
+    return true;
+  }
   rentHorse() {
     const npc=NPCS.find(n=>n.id==='stable');
     if(Math.hypot(this.p.x-npc.x,this.p.y-npc.y)>=80) {this.emit('toast','Đến gần người giữ ngựa để thuê.');return false;}
@@ -423,7 +489,15 @@ export class Game {
     return true;
   }
   toggleMount() {
-    if(!this.p.horse) {this.emit('toast','Hãy thuê ngựa tại chuồng ngựa phía tây làng.');return false;}
+    if(this.p.scene==='home') return false;
+    if(this.p.car) {
+      const fraction=Math.max(0,Math.min(1,this.p.hp/maxHp(this.p)));
+      this.p.carMounted=!this.p.carMounted; this.p.mounted=false;
+      this.p.hp=fraction*maxHp(this.p);
+      this.emit('toast',this.p.carMounted?'Đã lên xe Dodge Challenger.':'Đã xuống xe.');
+      return true;
+    }
+    if(!this.p.horse) {this.emit('toast','Hãy thuê ngựa ở Dũng hoặc mua siêu xe ở Bulma.');return false;}
     const fraction=Math.max(0,Math.min(1,this.p.hp/maxHp(this.p)));
     this.p.mounted=!this.p.mounted;
     // Preserve health percentage so repeated mounting cannot heal the player.
@@ -450,12 +524,19 @@ export class Game {
     this.emit('toast','Ayaka đã đồng hành cùng bạn! Cô ấy sẽ theo sau và chém quái.');
     return true;
   }
+  inviteRiflewoman() {
+    if(this.p.scene!=='world' || !this.nearNpc('snow_ranger','Yuna'))return false;
+    if(this.p.rifleAlly){this.emit('toast','Yuna đang đồng hành cùng bạn.');return false;}
+    const n=NPCS.find(n=>n.id==='snow_ranger');this.p.rifleAlly=true;
+    this.rifleAlly={x:n.x,y:n.y,facing:1,cooldown:0};
+    this.emit('toast','Yuna đã đồng hành. Cô ấy sẽ dùng súng trường hỗ trợ bạn!');return true;
+  }
   toggleSpearAlly(follow = !this.p.spearAlly) {
-    const npc = NPCS.find(n => n.id === 'pham_duc');
+    const npc = npcPosition(NPCS.find(n => n.id === 'pham_duc'),this.time);
     if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 80) { this.emit('toast', 'Đến gần Phạm Đức để tương tác.'); return false; }
     this.p.spearAlly = !!follow;
     this.spearAlly = this.p.spearAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
-    this.emit('toast', this.p.spearAlly ? 'Phạm Đức đã đồng hành cùng bạn!' : 'Phạm Đức đã ở lại làng luyện tập.');
+    this.emit('toast', this.p.spearAlly ? 'Phạm Đức đã đồng hành cùng bạn!' : 'Phạm Đức Thi đã ở lại đồng sói tuần tra.');
     return true;
   }
   nearNpc(id, label) {
@@ -537,6 +618,7 @@ export class Game {
   }
   claimDemonSword() {
     if (!this.nearNpc('demon_queen', 'Kassy')) return false;
+    if (!this.p.kassyDefeated) { this.emit('toast', 'Hãy đánh bại Nữ Quỷ Kassy trước khi nhận vũ khí!'); return false; }
     const owned = ownedWeapons(this.p);
     if (owned.includes('infernoBlade')) { this.emit('toast', 'Bạn đã nhận Rìu Hai Đầu Hỏa Ngục rồi.'); return false; }
     this.p.weapons = [...owned, 'infernoBlade'];
@@ -547,6 +629,7 @@ export class Game {
   toggleDemonAlly(follow = !this.p.demonAlly) {
     const npc = NPCS.find(n => n.id === 'demon_queen');
     if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 85) { this.emit('toast', 'Đến gần Kassy để tương tác.'); return false; }
+    if (!this.p.kassyDefeated) { this.emit('toast', 'Hãy đánh bại Nữ Quỷ Kassy trước khi mời đồng hành!'); return false; }
     this.p.demonAlly = !!follow;
     this.demonAlly = this.p.demonAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
     if (this.p.demonAlly) {
@@ -587,7 +670,18 @@ export class Game {
     }
     return true;
   }
-  isBlocked(x,y) {return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
+  arriveAtMap(point,name) {
+    Object.assign(this.p,point);this.target=null;this.combatTargetId=null;this.orbitSaws=null;this.vfx=[];this.effects=[];
+    for(const [,key] of ALLIES) if(this[key])Object.assign(this[key],point,{path:[]});
+    if(this.petFollower)Object.assign(this.petFollower,point,{path:[]});
+    this.emit('toast',`Đã đến ${name}`);
+  }
+  frostImpact(e) {if(this.p.scene==='world' && sameMap(this.p,e))applyFrostImpact(this,e);}
+  isBlocked(x,y) {
+    if (this.p.scene !== 'home' && this.p.scene !== 'arena' && y >= KASSY_GATE_Y && this.p.y < KASSY_GATE_Y && this.p.level < 40) return true;
+    if((this.p.scene||'world')==='world' && !sameMap(this.p,{x,y})) return true;
+    return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);
+  }
   pvpStrike(type, opponentGame) {
     if (this.p.scene !== 'arena' || opponentGame?.p.scene !== 'arena') return false;
     const p = this.p, op = opponentGame.p;
@@ -599,27 +693,31 @@ export class Game {
     const dist = Math.hypot(op.x - cx, op.y - p.y);
     if (dist > range + 16) return false;
     const raw = skill ? skill.damage + p.level * 4 + weapon.skillBonus + attributeBonus(p, 'attack') : attackDamage(p);
-    const dmg = Math.max(2, Math.round(raw - (op.armor || 0) * 2 - attributeBonus(op, 'defense')));
+    const dmg = Math.max(2, Math.round(raw - gearDefense(op) - attributeBonus(op, 'defense')));
     op.hp = Math.max(0, op.hp - dmg);
     const fx = { x: op.x, y: op.y - 32, text: `−${dmg}`, color: skill ? skill.color : '#ff9a85', life: .85 };
     this.effects.push(fx);
     opponentGame.effects.push({ ...fx });
     return true;
   }
-  changeHome(enter) {
-    if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?'home-entry':'home-exit')) return false;
+  changeHome(enter,homeId='player') {
+    if(enter && (this.p.scene||'world')!=='world') return false;
+    if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?(homeId==='yuna'?'yuna-home-entry':'home-entry'):'home-exit')) return false;
     if(enter && this.p.mounted) this.toggleMount();
-    this.p.scene=enter?'home':'world';Object.assign(this.p,enter?HOME.spawn:HOME.outside);
+    const destination=this.p.homeId==='yuna'?YUNA_CABIN.outside:HOME.outside;
+    this.p.scene=enter?'home':'world';this.p.homeId=enter?homeId:null;Object.assign(this.p,enter?HOME.spawn:destination);
     this.keys.clear();this.analog=null;this.target=null;this.combatTargetId=null;
     this.orbitSaws=null;this.vfx=[];this.effects=[];this.attackAnim=0;
-    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
-    this.emit('toast',enter?'Chào mừng về nhà!':'Bạn đã trở lại làng Ánh Dương.');return true;
+    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.spearAlly,this.demonAlly,this.rifleAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
+    this.emit('toast',enter?(homeId==='yuna'?'Bạn đã vào nhà của Yuna.':'Chào mừng về nhà!'):'Bạn đã ra khỏi nhà.');return true;
   }
   nearestNPC() {
     const portal=homePortal(this.p);if(portal) return portal;
     if(this.p.scene==='home') return null;
     let best = null, bestD = 80;
-    for (const n of NPCS) {
+    for (const raw of NPCS) {
+      if(!sameMap(this.p,raw)) continue;
+      const n=npcPosition(raw,this.time);
       const d = Math.hypot(n.x - this.p.x, n.y - this.p.y);
       if (d < bestD) {best = n; bestD = d;}
     }
@@ -627,7 +725,12 @@ export class Game {
   }
   interact() {
     const npc = this.nearestNPC();
-    if (npc) this.emit('npc', npc.id);else this.emit('toast', 'Đứng gần NPC rồi nhấn E.');
+    if (npc) {
+      if (npc.id === 'demon_queen' && !this.p.kassyDefeated) { this.emit('toast', 'Hãy đánh bại Nữ Quỷ Kassy trước khi trò chuyện!'); return; }
+      this.emit('npc', npc.id);
+    } else if (this.nearestWaypoint()) {
+      this.emit('waypoint', this.nearestWaypoint().id);
+    } else this.emit('toast', 'Đứng gần NPC hoặc Trụ dịch chuyển rồi nhấn E.');
   }
   acceptQuest() {
     if (this.p.quest === 0) {
@@ -671,16 +774,41 @@ export class Game {
       if (dx) p.facing = dx > 0 ? 1 : -1;
       const x = p.x + dx / n * step,
         y = p.y + dy / n * step;
+      const passage=(p.scene||'world')==='world'?(northPassage(p,dy) || eastPassage(p,dx)):null;
+      if(passage) {this.arriveAtMap(passage.point,passage.name);return;}
+      if((p.scene||'world')==='world' && mapAt(p).id!=='snow' && mapAt({x,y}).id!=='snow' && x>=0 && x<WORLD.width && y>=0 && y<WORLD.height && !sameMap(p,{x,y})) {
+        const from=mapAt(p),to=mapAt({x,y}),arrival=transitionPoint(from,to,{x,y},blocked);
+        if(arrival) {
+          this.arriveAtMap(arrival,to.name);return;
+        }
+      }
+      if (this.p.scene !== 'home' && this.p.scene !== 'arena' && y >= KASSY_GATE_Y && p.y < KASSY_GATE_Y && p.level < 40) {
+        if (!this.kassyGateWarn || this.time - this.kassyGateWarn > 2) {
+          this.kassyGateWarn = this.time;
+          this.emit('toast', 'Cổng Điện Hỏa Ngục yêu cầu cấp 40 trở lên mới được vào!');
+        }
+      }
       if (!this.isBlocked(x, p.y)) p.x = x;
       if (!this.isBlocked(p.x, y)) p.y = y;
+      if ((p.scene || 'world') === 'world') {
+        p.waypoints ??= ['village'];
+        for (const wp of WAYPOINTS) {
+          if (!p.waypoints.includes(wp.id) && Math.hypot(wp.x - p.x, wp.y - p.y) < 90) {
+            p.waypoints.push(wp.id);
+            this.emit('toast', `Đã mở khóa Điểm Dịch Chuyển: ${wp.name}!`);
+          }
+        }
+      }
     }
     if(p.scene==='home') {this.effects=[];return;}
     updateSawOrbit(this,dt);
     updateCompanion(this,dt);
+    updateRiflewoman(this,dt);
     updateHealer(this,dt,maxHp(p));
     updateSamuraiAlly(this,dt);
     updateSpearAlly(this,dt);
     updateDemonAlly(this,dt);
+    updateExtraAlly(this,dt);
     updatePet(this,dt,maxHp(p),maxMp(p));
     if (simulateEnemies) {
       this.updateCombatAI(dt);
@@ -695,7 +823,7 @@ export class Game {
   bossPlan(e, dt, p, distance) { return bossPlan(this, e, dt, p, distance); }
   ogrePlan(e, dt, p, distance) { return ogrePlan(this, e, dt, p, distance); }
   samuraiPlan(e, dt, p, distance) { return samuraiPlan(this, e, dt, p, distance); }
-  ogreImpact(e) { applyOgreImpact(this, e); }
+  ogreImpact(e) { if(!sameMap(this.p,e)) return; if(this.p.scene!=='home') applyOgreImpact(this, e); }
   defeatPlayer() {
     this.dismissCompanions();
     const p = this.p;
@@ -711,6 +839,7 @@ export class Game {
     if(this.p.scene==='home') return;
     const p = this.p;
     for (const e of enemies) {
+      if(!sameMap(this.p,e)) continue;
       e.hit = Math.max(0, e.hit - dt);
       e.slow = Math.max(0, (e.slow || 0) - dt);
       e.stun = Math.max(0, (e.stun || 0) - dt);
@@ -720,6 +849,7 @@ export class Game {
           e.dead = 0;
           e.hp = e.maxHp;
           e.guardKill = false;
+          e.frostWind=0;e.frostCd=3;e.frostPulse=false;
           e.slamWind=0;e.slamBurst=0;e.slamPulse=false;e.slamCd=3;
           e.breathWind = 0;
           e.fire = 0;
@@ -730,6 +860,12 @@ export class Game {
           e.y = e.homeY;
         }
         continue;
+      }
+      if (e.type === 'kassyBoss') {
+        if (p.kassyDefeated || p.level < 40 || p.y < KASSY_GATE_Y) {
+          e.hp = e.maxHp; e.x = e.homeX; e.y = e.homeY;
+          continue;
+        }
       }
       if (e.boss) e.stun = 0;
       if(e.stun>0) continue;
@@ -744,10 +880,11 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({tx,ty}=e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
+      if (e.boss) ({tx,ty}=e.type==='kassyBoss'?{tx:p.x,ty:p.y}:['kraken','mahoraga','sukuna','goliath'].includes(e.type)?(distance<380?{tx:p.x,ty:p.y}:{tx:e.homeX,ty:e.homeY}):e.type==='frostKing'?frostPlan(this,e,dt,p,distance):e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
+      if (['kassyBoss','kraken','mahoraga','sukuna','goliath','dragon','ogre','samurai','frostKing'].includes(e.type)) e.facing = p.x >= e.x ? 1 : -1;
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
-        const speed = (e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
+        const speed = (e.speed || (e.type==='kassyBoss'?76:e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38)) * (e.slow > 0 ? .4 : 1);
         const nx = e.x + (tx - e.x) / d * dt * speed,
           ny = e.y + (ty - e.y) / d * dt * speed;
         if (!blocked(nx, ny)) {
@@ -756,9 +893,10 @@ export class Game {
         }
       }
       e.attackTimer -= dt;
+      if(e.type==='frostKing' && (e.frostWind>0 || e.returning))continue;
       if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8) - gearDefense(p) - attributeBonus(p,'defense'));
+        const damage = Math.max(1, (e.damage || (e.type==='kassyBoss'?55:e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8)) - gearDefense(p) - attributeBonus(p,'defense'));
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;

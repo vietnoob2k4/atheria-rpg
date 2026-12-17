@@ -2,6 +2,11 @@ import { WEAPONS } from './weapons.js';
 import { drawCrossedHammerSickle } from './weapon-art.js';
 import { SKILLS } from './engine.js';
 import { hash } from './world.js';
+const SKILL_VFX_SHEET = {
+  whirl: [0, 6], flame: [1, 4], frost: [2, 6], thunder: [3, 6], nova: [4, 6],
+  radiance: [5, 6], orbitSaw: [6, 6], tramKich: [7, 6], hellSlash: [8, 7], meteorRain: [9, 7], infernoNova: [10, 7]
+};
+const vfxImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/skill-vfx.png' }) : null;
 
 export function drawWeaponEffect(c, v, t, r) {
   const weapon = WEAPONS[v.weapon];
@@ -55,6 +60,134 @@ export function drawSkillEffects(c, game, reducedMotion, r) {
   for (const v of game.vfx || []) {
     const progress = Math.max(0, (now - v.start) / v.duration);
     if (progress >= 1) continue;
+    if (v.type === 'radiance') {
+      const rad = v.radius || 320, fade = Math.min(1, (1 - progress) * 2.8);
+      c.save(); c.translate(v.x, v.y - 8); c.globalAlpha = fade;
+      // Full-radius crimson & gold aura
+      const glow = c.createRadialGradient(0, 0, 8, 0, 0, rad);
+      glow.addColorStop(0, '#fff7b2cc'); glow.addColorStop(.35, '#ffd24d88'); glow.addColorStop(.7, '#e62e2d55'); glow.addColorStop(1, '#b8141400');
+      c.fillStyle = glow; c.fillRect(-rad, -rad, rad * 2, rad * 2);
+      // Towering golden pillar of light
+      const beam = c.createLinearGradient(0, -280, 0, 20);
+      beam.addColorStop(0, 'rgba(255,235,130,0)'); beam.addColorStop(.45, 'rgba(255,215,90,0.45)'); beam.addColorStop(1, 'rgba(235,45,45,0.65)');
+      c.fillStyle = beam; c.fillRect(-52, -280, 104, 300);
+      if (vfxImg?.complete && vfxImg.naturalWidth > 0) {
+        const col = Math.min(5, Math.floor(progress * 6));
+        c.drawImage(vfxImg, col * 144, 5 * 128, 144, 128, -135, -130, 270, 240);
+      }
+      // 3 expanding crimson-gold shockwave rings
+      for (const [k, col, lw] of [[progress, '#ff3b30', 6], [Math.max(.05, progress - .12), '#ffe066', 4], [Math.max(.05, progress - .25), '#fff5b8', 2]]) {
+        c.strokeStyle = col; c.lineWidth = lw;
+        c.beginPath(); c.ellipse(0, 0, rad * k, rad * k * .72, 0, 0, Math.PI * 2); c.stroke();
+      }
+      // 24 rotating sunbeams & golden star sparkles
+      for (let i = 0; i < 24; i++) {
+        const a = i * Math.PI / 12 + progress * .7, r1 = rad * .22, r2 = rad * (.55 + progress * .45);
+        c.strokeStyle = i % 2 ? '#ffe478' : '#ff4d42'; c.lineWidth = i % 2 ? 3 : 2;
+        c.beginPath(); c.moveTo(Math.cos(a) * r1, Math.sin(a) * r1 * .72); c.lineTo(Math.cos(a) * r2, Math.sin(a) * r2 * .72); c.stroke();
+      }
+      // Giant rising Hammer & Sickle crest
+      drawCrossedHammerSickle(c, 0, -48 - progress * 24, 3.2);
+      c.restore();
+      continue;
+    }
+    const sheetSpec = SKILL_VFX_SHEET[v.type];
+    if (v.type === 'hellSlash') {
+      const hasSheet = vfxImg?.complete && vfxImg.naturalWidth > 0;
+      c.save();
+      c.globalAlpha = Math.min(1, (1 - progress) * 2.5);
+      // Expanding crimson shockwave ring
+      c.strokeStyle = '#ff6229'; c.lineWidth = 4;
+      c.beginPath(); c.ellipse(v.x, v.y - 8, 30 + progress * (v.radius - 30), (30 + progress * (v.radius - 30)) * .68, 0, 0, Math.PI * 2); c.stroke();
+      // 3 staggered fiery cross-slashes
+      for (const [idx, ox, oy, ang, delay] of [[0, 0, 0, 0, 0], [1, 48, -18, .45, .14], [2, -48, 12, -.45, .28]]) {
+        const local = (progress - delay) / (1 - delay);
+        if (local <= 0 || local >= 1) continue;
+        c.save();
+        c.translate(Math.round(v.x + ox), Math.round(v.y - 20 + oy));
+        c.rotate(ang);
+        if (hasSheet) {
+          const col = Math.min(6, Math.floor(local * 7));
+          c.drawImage(vfxImg, col * 144, 8 * 128, 144, 128, -90, -80, 180, 160);
+        } else {
+          c.strokeStyle = '#ff5a1f'; c.lineWidth = 10; c.beginPath(); c.arc(0, 0, 70, -1, 1); c.stroke();
+        }
+        c.restore();
+      }
+      c.restore();
+      continue;
+    }
+    if (v.type === 'meteorRain') {
+      const hasSheet = vfxImg?.complete && vfxImg.naturalWidth > 0;
+      c.save();
+      const rad = v.radius || 260;
+      c.fillStyle = '#ff4d1a18';
+      c.beginPath(); c.ellipse(v.x, v.y - 6, rad, rad * .68, 0, 0, Math.PI * 2); c.fill();
+      for (let i = 0; i < 6; i++) {
+        const delay = i * .09, local = Math.min(1, Math.max(0, (progress - delay) / .55));
+        if (local <= 0) continue;
+        const a = i * 2.1 + 0.4, dist = (i === 0 ? 0 : .42 + (i % 3) * .2) * rad;
+        const tx = v.x + Math.cos(a) * dist, ty = v.y - 8 + Math.sin(a) * dist * .68;
+        // Ground target warning ring
+        c.globalAlpha = local < .85 ? .65 : (1 - local) * 4;
+        c.strokeStyle = '#ff8b33'; c.lineWidth = 2;
+        c.beginPath(); c.ellipse(tx, ty, 38 * local, 24 * local, 0, 0, Math.PI * 2); c.stroke();
+        // Falling meteor -> impact eruption
+        c.globalAlpha = Math.min(1, (1 - Math.max(0, progress - delay - .45)) * 2.5);
+        if (hasSheet) {
+          const col = Math.min(6, Math.floor(local * 7));
+          const fallY = local < .55 ? (1 - local / .55) * -170 : 0;
+          c.drawImage(vfxImg, col * 144, 9 * 128, 144, 128, Math.round(tx - 64), Math.round(ty - 78 + fallY), 128, 114);
+        }
+      }
+      c.restore();
+      continue;
+    }
+    if (v.type === 'infernoNova') {
+      const hasSheet = vfxImg?.complete && vfxImg.naturalWidth > 0;
+      const rad = v.radius || 300;
+      c.save();
+      c.globalAlpha = Math.min(1, (1 - progress) * 2.6);
+      // Lava glow & twin expanding shockwaves
+      const glow = c.createRadialGradient(v.x, v.y - 8, 8, v.x, v.y - 8, rad);
+      glow.addColorStop(0, '#ffae4266'); glow.addColorStop(.5, '#ff3b1f33'); glow.addColorStop(1, '#ff1e0000');
+      c.fillStyle = glow; c.fillRect(v.x - rad, v.y - 8 - rad, rad * 2, rad * 2);
+      for (const [scale, col, lw] of [[progress, '#ff4820', 6], [Math.max(.1, progress - .15), '#ffd26a', 3]]) {
+        c.strokeStyle = col; c.lineWidth = lw;
+        c.beginPath(); c.ellipse(v.x, v.y - 8, rad * scale, rad * scale * .68, 0, 0, Math.PI * 2); c.stroke();
+      }
+      if (hasSheet) {
+        const col = Math.min(6, Math.floor(progress * 7));
+        c.drawImage(vfxImg, col * 144, 10 * 128, 144, 128, Math.round(v.x - 115), Math.round(v.y - 125), 230, 205);
+        for (let i = 0; i < 4; i++) {
+          const a = i * Math.PI / 2 + .4, gx = v.x + Math.cos(a) * rad * .55, gy = v.y - 8 + Math.sin(a) * rad * .38;
+          const scol = Math.min(6, Math.floor(Math.max(0, progress - .12) * 7));
+          c.drawImage(vfxImg, scol * 144, 10 * 128, 144, 128, Math.round(gx - 56), Math.round(gy - 66), 112, 100);
+        }
+      }
+      c.restore();
+      continue;
+    }
+    if (sheetSpec && vfxImg?.complete && vfxImg.naturalWidth > 0) {
+      const [row, frames] = sheetSpec;
+      const col = Math.min(frames - 1, Math.floor(progress * frames));
+      c.save();
+      c.globalAlpha = progress > .8 ? (1 - progress) * 5 : 1;
+      if (v.type === 'tramKich') {
+        const ang = v.aim ?? (v.facing > 0 ? 0 : Math.PI);
+        const dist = 24 + progress * ((v.radius || 340) - 24);
+        c.translate(Math.round(v.x + Math.cos(ang) * dist), Math.round(v.y - 16 + Math.sin(ang) * dist));
+        c.rotate(ang);
+        c.drawImage(vfxImg, col * 144, row * 128, 144, 128, -56, -50, 112, 100);
+      } else {
+        const size = Math.min(260, Math.max(96, (v.radius || 90) * 1.4));
+        c.translate(Math.round(v.x), Math.round(v.y - 16));
+        if (v.facing === -1 && v.type === 'flame') c.scale(-1, 1);
+        c.drawImage(vfxImg, col * 144, row * 128, 144, 128, -size / 2, -size / 2, size, size * (128 / 144));
+      }
+      c.restore();
+      continue;
+    }
     if (v.type === 'pet-attack') {
       c.save(); c.globalAlpha = 1 - progress; c.strokeStyle = v.color; c.lineWidth = v.kind === 'drake' ? 4 : 2;
       c.beginPath(); c.moveTo(v.x, v.y - 12); c.lineTo(v.tx, v.ty - 15); c.stroke();
