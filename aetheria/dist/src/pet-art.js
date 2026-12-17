@@ -1,6 +1,20 @@
 import { PETS } from './pets.js';
+const PET_SHEET = { wolf: [0, 3], sprite: [1, 3], fox: [2, 3], drake: [3, 2] };
+const petImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/pets.png' }) : null;
 export function drawPet(c,pet,time,r) {
  const id=pet.kind;if(!Object.hasOwn(PETS,id)) return;
+ if (petImg?.complete && petImg.naturalWidth > 0 && PET_SHEET[id]) {
+  const [row, frames] = PET_SHEET[id];
+  const col = pet.walking ? (frames > 1 ? 1 : 0) : (Math.floor(time * 2) % frames);
+  c.save();
+  c.fillStyle = '#223b3d55';
+  c.beginPath(); c.ellipse(pet.x, pet.y + 1, 15, 5, 0, 0, Math.PI * 2); c.fill();
+  c.translate(Math.round(pet.x), Math.round(pet.y));
+  c.scale(pet.facing === -1 ? -1 : 1, 1);
+  c.drawImage(petImg, col * 96, row * 96, 96, 96, -24, -46, 48, 48);
+  c.restore();
+  return;
+ }
  const x=pet.x,y=pet.y,bob=Math.round(Math.sin(time*(pet.walking?10:3))*2),face=pet.facing===-1?-1:1;
  const p=(dx,dy,w,h,col)=>r(x+(face===1?dx:-dx-w),y+dy+bob,w,h,col);
  p(-16,-1,32,5,'#223b3d55');

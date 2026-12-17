@@ -2,6 +2,11 @@ import { WEAPONS } from './weapons.js';
 import { drawCrossedHammerSickle } from './weapon-art.js';
 import { SKILLS } from './engine.js';
 import { hash } from './world.js';
+const SKILL_VFX_SHEET = {
+  whirl: [0, 6], flame: [1, 4], frost: [2, 6], thunder: [3, 6], nova: [4, 6],
+  radiance: [5, 6], orbitSaw: [6, 6], tramKich: [7, 6], hellSlash: [8, 7], meteorRain: [9, 7], infernoNova: [10, 7]
+};
+const vfxImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/skill-vfx.png' }) : null;
 
 export function drawWeaponEffect(c, v, t, r) {
   const weapon = WEAPONS[v.weapon];
@@ -55,6 +60,19 @@ export function drawSkillEffects(c, game, reducedMotion, r) {
   for (const v of game.vfx || []) {
     const progress = Math.max(0, (now - v.start) / v.duration);
     if (progress >= 1) continue;
+    const sheetSpec = SKILL_VFX_SHEET[v.type];
+    if (sheetSpec && vfxImg?.complete && vfxImg.naturalWidth > 0) {
+      const [row, frames] = sheetSpec;
+      const col = Math.min(frames - 1, Math.floor(progress * frames));
+      const size = Math.max(96, (v.radius || 90) * 1.9);
+      c.save();
+      c.globalAlpha = progress > .8 ? (1 - progress) * 5 : 1;
+      c.translate(Math.round(v.x), Math.round(v.y - 16));
+      if (v.facing === -1 && (v.type === 'flame' || v.type === 'tramKich')) c.scale(-1, 1);
+      c.drawImage(vfxImg, col * 144, row * 128, 144, 128, -size / 2, -size / 2, size, size * (128 / 144));
+      c.restore();
+      continue;
+    }
     if (v.type === 'pet-attack') {
       c.save(); c.globalAlpha = 1 - progress; c.strokeStyle = v.color; c.lineWidth = v.kind === 'drake' ? 4 : 2;
       c.beginPath(); c.moveTo(v.x, v.y - 12); c.lineTo(v.tx, v.ty - 15); c.stroke();

@@ -121,14 +121,18 @@ const game = new Game(readSave(storage), (type, text) => {
 game.dismissCompanions();
 // Build the expanded hotbar from the same definitions used by the server.
 const skillsBar = document.querySelector('.skills');
+const SKILL_ICON_IDX = { whirl:0, flame:1, frost:2, thunder:3, nova:4, radiance:5, orbitSaw:6, tramKich:7, hellSlash:8, meteorRain:9, infernoNova:10 };
 for (const [id, skill] of Object.entries(SKILLS)) {
   let button = document.querySelector(`[data-action="${id}"]`);
+  const iconHtml = Object.hasOwn(SKILL_ICON_IDX, id) ? `<span class="skill-icon-img" style="--i:${SKILL_ICON_IDX[id]}"></span>` : skill.icon;
   if (!button) {
     button = document.createElement('button');
     button.className = `skill ${id}`;
     button.dataset.action = id;
-    button.innerHTML = `<kbd>${skill.key}</kbd>${skill.icon}<small>${skill.name}</small><span class="skill-cost">${skill.mp} MP</span><i id="cool-${id}"></i>`;
+    button.innerHTML = `<kbd>${skill.key}</kbd>${iconHtml}<small>${skill.name}</small><span class="skill-cost">${skill.mp} MP</span><i id="cool-${id}"></i>`;
     skillsBar.insertBefore(button, document.querySelector('[data-action="potion"]'));
+  } else {
+    button.innerHTML = `<kbd>${skill.key}</kbd>${iconHtml}<small>${skill.name}</small><span class="skill-cost">${skill.mp} MP</span><i id="cool-${id}"></i>`;
   }
   button.title = `${skill.name} · ${skill.mp} MP · Hồi ${skill.cooldown}s${skill.weapon ? ' · Cặp búa liềm · Bán kính 10m' : ''}`;
   button.setAttribute('aria-label', `${button.title} · Phím ${skill.key}`);

@@ -1,6 +1,11 @@
 import {drawWeapon} from './weapon-art.js';
 import {WEAPONS} from './weapons.js';
 import {GEAR} from './equipment.js';
+const GEAR_SHEET_IDX = {
+  woodenShield: 0, ironShield: 1, guardianShield: 2, leather: 3, chain: 4, plate: 5,
+  rangerHat: 6, ironHelm: 7, royalHelm: 8, blueCape: 9, redCape: 10, leatherBoots: 11, steelBoots: 12
+};
+const gearImg = typeof Image !== 'undefined' ? Object.assign(new Image(), { src: 'assets/gear.png' }) : null;
 export function drawKnight(c,x,y,time=0,facing=1,weapon='unarmed',color='#518ca3',appearance={}) {
  const equipped=appearance.equippedGear || {};
  const armor=GEAR[equipped.armor] || (appearance.armor?GEAR[['leather','chain','plate'][appearance.armor-1]]:null);
@@ -67,6 +72,11 @@ export function drawShield(c,item,id,x=0,y=0,scale=1) {
 export function drawGearIcon(canvas,id) {
  const item=GEAR[id];if(!item)return;
  const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);c.imageSmoothingEnabled=false;
+ const idx = GEAR_SHEET_IDX[id];
+ if (idx !== undefined && gearImg?.complete && gearImg.naturalWidth > 0) {
+  c.drawImage(gearImg, idx * 64, 0, 64, 64, 0, 0, canvas.width, canvas.height);
+  return;
+ }
  c.save();c.scale(canvas.width/64,canvas.height/64);
  const r=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
  const base=item.color,edge='#1a2b35',shine='#e4deba';

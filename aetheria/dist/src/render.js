@@ -16,6 +16,15 @@ import { ALLIES } from './companion.js';
 import { buildCave, drawCaveAmbience } from './cave-art.js';
 import { drawSkillEffects } from './vfx.js';
 import { WORLD, TREES, NPCS, npcPosition, OGRE_CAMP, ARENA, hash, riverX } from './world.js';
+const NPC_SHEET_MAP = {
+  alchemist: [1, 0], daily: [1, 1], elara: [1, 2], gifter: [1, 3], healer: [1, 4],
+  mercenary: [1, 5], soldier: [1, 5], merchant: [1, 6], petkeeper: [1, 7], pham_duc: [1, 8], spear: [1, 8],
+  smith: [2, 1], stable: [2, 2], sakura_samurai: [2, 3], samurai: [2, 3], snow_ranger: [2, 4], riflewoman: [2, 4], guard: [2, 5]
+};
+const MON_SHEET_MAP = {
+  dragon: [0, 176], ogre: [1, 136], samurai: [2, 128], frostKing: [3, 136],
+  slime: [4, 60], wolf: [5, 76], oni: [6, 78], kitsune: [7, 78], snowWolf: [8, 80], iceGolem: [9, 92]
+};
 const ALLY_NAMES = Object.fromEntries(ALLIES.map(([k, , name]) => [k, name]));
 const NPC_ALLY_FLAG = {
   snow_ranger: 'rifleAlly',
@@ -46,10 +55,52 @@ export class Renderer {
     this.terrain.height = WORLD.height;
     this.buildTerrain();
     this.treeSprites = new Map();
-    const loadImg = src => { if (typeof Image === 'undefined') return null; const img = new Image(); img.src = src; return img; };
+    const loadImg = (src, onReady) => {
+      if (typeof Image === 'undefined') return null;
+      const img = new Image();
+      if (onReady) img.onload = onReady;
+      img.src = src;
+      return img;
+    };
     this.treeSheet = loadImg('assets/trees.png');
     this.kassySheet = loadImg('assets/kassy.png');
+    this.houseSheet = loadImg('assets/houses.png', () => this.buildTerrain());
+    this.propSheet = loadImg('assets/props.png', () => this.buildTerrain());
+    this.homeSheet = loadImg('assets/home-interior.png', () => { this.homeTerrain = null; });
+    this.npc1Sheet = loadImg('assets/npcs1.png');
+    this.npc2Sheet = loadImg('assets/npcs2.png');
+    this.monSheet = loadImg('assets/monsters.png');
+    this.horseSheet = loadImg('assets/horse.png');
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
+  }
+  drawSheetChar(c, sheetIdx, row, x, y, facing = 1, state = 'idle', time = 0, size = 72) {
+    const sheet = sheetIdx === 1 ? this.npc1Sheet : this.npc2Sheet;
+    if (!sheet?.complete || !sheet.naturalWidth) return false;
+    const col = state === 'attack' ? 6 + (Math.floor(time * 10) % 2) : state === 'walk' ? 3 + (Math.floor(time * 8) % 3) : Math.floor(time * 3) % 3;
+    c.save();
+    c.fillStyle = 'rgba(22, 14, 18, 0.38)';
+    c.beginPath(); c.ellipse(x, y + 1, 15, 5, 0, 0, Math.PI * 2); c.fill();
+    c.translate(Math.round(x), Math.round(y));
+    c.scale(facing === -1 ? -1 : 1, 1);
+    c.drawImage(sheet, col * 96, row * 96, 96, 96, -size / 2, -size + 6, size, size);
+    c.restore();
+    return true;
+  }
+  drawSheetMon(c, e, time) {
+    const entry = MON_SHEET_MAP[e.type];
+    if (!entry || !this.monSheet?.complete || !this.monSheet.naturalWidth) return false;
+    const [row, size] = entry;
+    const attacking = (e.breathWind || 0) > 0 || (e.fire || 0) > 0 || (e.attackTimer || 0) > .8;
+    const col = e.hit > 0 ? 4 : attacking ? 3 : Math.floor(time * 4 + (e.phase || 0)) % 3;
+    const facing = e.face || e.facing || (this.player && this.player.x < e.x ? -1 : 1);
+    c.save();
+    c.fillStyle = 'rgba(18, 12, 16, 0.42)';
+    c.beginPath(); c.ellipse(e.x, e.y + 2, size * .26, size * .09, 0, 0, Math.PI * 2); c.fill();
+    c.translate(Math.round(e.x), Math.round(e.y));
+    c.scale(facing === -1 ? -1 : 1, 1);
+    c.drawImage(this.monSheet, col * 144, row * 128, 144, 128, -size / 2, -size + 8, size, size);
+    c.restore();
+    return true;
   }
   rect(c, x, y, w, h, color) {
     c.fillStyle = color;
@@ -200,12 +251,16 @@ export class Renderer {
     buildCave(c, r);
     paintSnow(c);
     // Village well and garden.
-    r(585, 622, 45, 25, '#425951');
-    r(581, 616, 52, 15, '#b8b29a');
-    r(589, 619, 36, 8, '#3b7177');
-    r(581, 597, 4, 30, '#765f43');
-    r(628, 597, 4, 30, '#765f43');
-    r(575, 592, 65, 8, '#8b6650');
+    if (this.propSheet?.complete && this.propSheet.naturalWidth > 0) {
+      c.drawImage(this.propSheet, 1 * 96, 0, 96, 96, 580, 594, 56, 56);
+    } else {
+      r(585, 622, 45, 25, '#425951');
+      r(581, 616, 52, 15, '#b8b29a');
+      r(589, 619, 36, 8, '#3b7177');
+      r(581, 597, 4, 30, '#765f43');
+      r(628, 597, 4, 30, '#765f43');
+      r(575, 592, 65, 8, '#8b6650');
+    }
     for (let i = 0; i < 5; i++) {
       r(145 + i * 17, 470, 12, 90, '#695f42');
       for (let j = 0; j < 5; j++) {
@@ -356,6 +411,11 @@ export class Renderer {
     barrel(402, 606); barrel(422, 610); crate(398, 580);
     barrel(330, 680); crate(325, 705);
     sack(224, 646); sack(392, 622); sack(608, 692);
+    if (this.propSheet?.complete && this.propSheet.naturalWidth > 0) {
+      c.drawImage(this.propSheet, 2 * 96, 0, 96, 96, 396, 584, 48, 48);
+      c.drawImage(this.propSheet, 3 * 96, 0, 96, 96, 238, 558, 58, 58);
+      c.drawImage(this.propSheet, 4 * 96, 0, 96, 96, 304, 492, 48, 48);
+    }
     // Notice board near the plaza.
     r(396, 506, 4, 36, '#6c5232'); r(432, 506, 4, 36, '#6c5232');
     r(392, 496, 48, 30, '#8b6650');
@@ -451,6 +511,12 @@ export class Renderer {
     drawWeapon(c, 'infernoBlade', x, y - 14, .9, s);
   }
   house(c, x, y, w, h, roof) {
+    if (this.houseSheet?.complete && this.houseSheet.naturalWidth > 0) {
+      const idx = Math.floor(hash(Math.round(x * 3 + y * 7)) * 4);
+      this.rect(c, x + 8, y + h - 8, w - 4, 14, '#1e151844');
+      c.drawImage(this.houseSheet, idx * 168, 0, 168, 144, Math.round(x - 6), Math.round(y - 12), Math.round(w + 12), Math.round(h + 16));
+      return;
+    }
     const r=(a,b,d,e,col)=>this.rect(c,a,b,d,e,col), cx=Math.round(x), cy=Math.round(y), ww=Math.round(w), hh=Math.round(h);
     // Crisp, hand-built cottage silhouette with a deep cast shadow.
     r(cx+10,cy+hh-7,ww-2,13,'#354b3b'); r(cx+17,cy+hh-4,ww-20,5,'#263d35');
@@ -489,6 +555,14 @@ export class Renderer {
       y = t.y,
       s = t.size,
       r = (a, b, w, h, col) => this.rect(c, x + a * s, y + b * s, Math.ceil(w * s), Math.ceil(h * s), col);
+    if (x >= 4000 && this.propSheet?.complete && this.propSheet.naturalWidth > 0) {
+      c.fillStyle = '#1c383144';
+      c.beginPath();
+      c.ellipse(x + 8 * s, y + 3, 32 * s, 10 * s, -.15, 0, Math.PI * 2);
+      c.fill();
+      c.drawImage(this.propSheet, 0, 0, 96, 96, Math.round(x - 48 * s), Math.round(y - 92 * s), Math.round(96 * s), Math.round(96 * s));
+      return;
+    }
     if (this.treeSheet?.complete && this.treeSheet.naturalWidth > 0) {
       const variant = Math.floor(hash(Math.floor(x + y)) * 6);
       c.fillStyle = '#1c383144';
@@ -551,7 +625,11 @@ export class Renderer {
     c.drawImage(this.treeSprites.get(variant), Math.round(x - 50 * s), Math.round(y - 112 * s), Math.round(100 * s), Math.round(124 * s));
   }
   person(c, x, y, color, time = 0, facing = 1, hero = false, weapon = 'sword', appearance = {}) {
-    if(hero) return drawKnight(c,x,y,time,facing,weapon,color,appearance);
+    if(hero) {
+      const state = appearance.attackAnim > 0 ? 'attack' : time ? 'walk' : 'idle';
+      if (this.drawSheetChar(c, 2, 0, x, y, facing, state, time || 0, 76)) return;
+      return drawKnight(c,x,y,time,facing,weapon,color,appearance);
+    }
     const walk = time ? Math.sin(time * 12) * 2.5 : 0;
     const bob = time ? Math.abs(Math.sin(time * 12)) * -1.5 : 0;
     const r = (dx, dy, w, h, col) => this.rect(c, dx, dy, w, h, col);
@@ -597,6 +675,7 @@ export class Renderer {
     c.restore();
   }
   healer(c, ally, time) {
+    if (this.drawSheetChar(c, 1, 4, ally.x, ally.y, ally.facing || 1, ally.cooldown > 2.4 ? 'attack' : time ? 'walk' : 'idle', time || 0)) return;
     const {x,y}=ally;
     this.person(c,x,y,'#b99bd4',time);
     const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
@@ -611,6 +690,17 @@ export class Renderer {
     r(side*22,-53,3,9,'#e2fff3');r(side*22-4,-40,11,3,'#e5cb83');
   }
   horse(c,x,y,time=0,facing=1) {
+    if (this.horseSheet?.complete && this.horseSheet.naturalWidth > 0) {
+      const col = time ? Math.floor(time * 10) % 5 : 0;
+      c.save();
+      c.fillStyle = '#172b3560';
+      c.beginPath(); c.ellipse(x, y + 2, 28, 8, 0, 0, Math.PI * 2); c.fill();
+      c.translate(Math.round(x), Math.round(y));
+      c.scale(facing === -1 ? -1 : 1, 1);
+      c.drawImage(this.horseSheet, col * 112, 0, 112, 96, -42, -68, 84, 72);
+      c.restore();
+      return;
+    }
     c.save();c.translate(x,y);c.scale(facing,1);
     const r=(x,y,w,h,color)=>this.rect(c,x,y,w,h,color);
     const stride=Math.round(Math.sin(time*12)*4);
@@ -632,6 +722,7 @@ export class Renderer {
     this.person(c,p.x,p.y-(p.horse && p.mounted?24:0),color,time,p.facing,true,weaponId(p),p);
   }
   soldier(c, ally, time) {
+    if (this.drawSheetChar(c, 1, 5, ally.x, ally.y, ally.facing || 1, ally.cooldown > .25 ? 'attack' : time ? 'walk' : 'idle', time || 0)) return;
     const {x,y}=ally;
     this.person(c,x,y,'#788c4c',time);
     const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
@@ -658,6 +749,7 @@ export class Renderer {
     }
   }
   guard(c, g, time) {
+    if (this.drawSheetChar(c, 2, 5, g.x, g.y, g.facing || 1, g.attacking > 0 ? 'attack' : time ? 'walk' : 'idle', time || 0)) return;
     const {x,y}=g;
     this.person(c,x,y,'#5b7fb0',time);
     const r=(dx,dy,w,h,color)=>this.rect(c,x+dx,y+dy,w,h,color);
@@ -668,6 +760,21 @@ export class Renderer {
     r(side*14,-30,10,18,'#3f5f90');
   }
   dragon(c, e, t) {
+    if (this.drawSheetMon(c, e, t)) {
+      if (e.fire > 0) {
+        const ang = e.aim || 0;
+        for (let i = 0; i < 26; i++) {
+          const d = 10 + i * 12, w = 5 + i * .9, jitter = (hash(i * 7 + Math.floor(t * 20)) - .5) * (4 + i);
+          const fx = e.x + Math.cos(ang) * d - Math.sin(ang) * jitter, fy = e.y - 40 + Math.sin(ang) * d + Math.cos(ang) * jitter;
+          this.rect(c, fx - w / 2, fy - w / 2, w, w, i % 3 === 0 ? '#ffe27a' : i % 3 === 1 ? '#ff8a2b' : '#d6422a');
+          if (i % 2) this.rect(c, fx - w / 4, fy - w / 4, w / 2, w / 2, '#fff3b0');
+        }
+      }
+      const bx = e.x - 60, by = e.y - 138;
+      c.textAlign = 'center'; c.font = 'bold 10px Georgia'; c.fillStyle = '#271018'; c.fillText(e.name || 'Hỏa Long', e.x + 1, by - 5); c.fillStyle = '#ffd98a'; c.fillText(e.name || 'Hỏa Long', e.x, by - 6);
+      this.rect(c, bx - 1, by - 1, 122, 8, '#150a10'); this.rect(c, bx, by, Math.max(0, 120 * e.hp / e.maxHp), 6, '#d6422a'); this.rect(c, bx, by, Math.max(0, 120 * e.hp / e.maxHp), 2, '#ff8a6b');
+      return;
+    }
     const s = e.face === 1 ? 1 : -1, hit = e.hit > 0, winding = e.breathWind > 0;
     const r = (dx, dy, w, h, col) => this.rect(c, e.x + (s > 0 ? dx : -dx - w), e.y + dy, w, h, col);
     const body = hit ? '#f2b9a8' : '#8e2432', dark = hit ? '#e19a8c' : '#5e1822', mid = hit ? '#f6c9bb' : '#a02d3b', gold = '#e8c067';
@@ -710,11 +817,21 @@ export class Renderer {
     this.rect(c, bx - 1, by - 1, 122, 8, '#150a10'); this.rect(c, bx, by, Math.max(0, 120 * e.hp / e.maxHp), 6, '#d6422a'); this.rect(c, bx, by, Math.max(0, 120 * e.hp / e.maxHp), 2, '#ff8a6b');
   }
   enemy(c, e, t) {
+    if (e.type === 'dragon') return this.dragon(c, e, t);
+    const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
+    if (this.drawSheetMon(c, e, t)) {
+      if (e.boss) {
+        const bx = e.x - 50, by = e.y - 118;
+        c.textAlign = 'center'; c.font = 'bold 10px Georgia';
+        c.fillStyle = '#1b1116'; c.fillText(e.name || e.type, e.x + 1, by - 5);
+        c.fillStyle = '#ffe099'; c.fillText(e.name || e.type, e.x, by - 6);
+        r(-51, -119, 102, 8, '#150a10'); r(-50, -118, Math.ceil(100 * Math.max(0, e.hp) / e.maxHp), 6, '#d6422a');
+        return;
+      }
+    } else {
     if(['snowWolf','iceGolem','frostKing'].includes(e.type))return drawSnowEnemy(c,e,t);
     if(e.type==='ogre') return drawOgre(c,e,t,(...args)=>this.rect(c,...args));
     if(e.type==='samurai') return drawSamurai(c,e,t,(...args)=>this.rect(c,...args));
-    if (e.type === 'dragon') return this.dragon(c, e, t);
-    const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
     if (e.type === 'oni' || e.type === 'kitsune') { drawYokai(c, e, t, (...args) => this.rect(c, ...args)); } else {
     r(-17, -2, 35, 8, '#1e151855');
     if (e.type === 'slime') {
@@ -751,6 +868,7 @@ export class Renderer {
       r(-21, -10, 6, 13, '#526663');
       r(4, -10, 6, 13, '#526663');
       r(-30, -30, 13, 8, '#a7b1a4');
+    }
     }
     }
     if (e.slow > 0) {
@@ -841,7 +959,13 @@ export class Renderer {
     })), ...NPCS.filter(n => !p[NPC_ALLY_FLAG[n.id]]).map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
       y: n.y,
       draw: () => {
-        if(n.id==='snow_ranger') drawRiflewoman(c,n,0);
+        const mapped = NPC_SHEET_MAP[n.id];
+        if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
+        if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
+        if(mapped && this.drawSheetChar(c, mapped[0], mapped[1], n.x, n.y, n.facing || 1, n.id === 'pham_duc' ? 'walk' : 'idle', game.time)) {
+          // Drawn from sprite sheet
+        }
+        else if(n.id==='snow_ranger') drawRiflewoman(c,n,0);
         else if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else if(n.id==='sakura_samurai') drawFemaleSamurai(c,n,0,(...args)=>this.rect(c,...args));
@@ -851,8 +975,6 @@ export class Renderer {
         }
         else if(n.id==='pham_duc') { this.person(c,n.x,n.y,n.color,game.time,n.facing,false); drawWeapon(c,'spear',n.x,n.y-12,n.facing,1); }
         else {
-          if(n.id==='petkeeper') drawPet(c,{kind:'wolf',x:n.x+35,y:n.y+12,facing:1},game.time,(...args)=>this.rect(c,...args));
-          if(n.id==='stable') this.horse(c,n.x+45,n.y+14,0,1);
           this.person(c, n.x, n.y, n.color);
           this.npcProp(c, n);
         }
@@ -922,10 +1044,14 @@ export class Renderer {
     }});
     const companions = game.companions || ALLIES.filter(([, key]) => game[key]).map(([kind, key]) => ({ ...game[key], kind, own: true }));
     for(const ally of companions) entities.push({y:ally.y,draw:()=>{
-      if(ally.kind==='riflewoman')drawRiflewoman(c,ally,ally.walking?game.time:0);
+      const mapped = NPC_SHEET_MAP[ally.kind];
+      if(ally.kind==='demon') this.drawDemoness(c,ally,game.time);
+      else if(mapped && this.drawSheetChar(c, mapped[0], mapped[1], ally.x, ally.y, ally.facing || 1, ally.cooldown > .25 ? 'attack' : ally.walking ? 'walk' : 'idle', game.time)) {
+        // Drawn from sprite sheet
+      }
+      else if(ally.kind==='riflewoman')drawRiflewoman(c,ally,ally.walking?game.time:0);
       else if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
       else if(ally.kind==='samurai') drawFemaleSamurai(c,ally,ally.walking?game.time:0,(...args)=>this.rect(c,...args));
-      else if(ally.kind==='demon') this.drawDemoness(c,ally,game.time);
       else if(ally.kind==='spear') { this.person(c,ally.x,ally.y,'#3a6896',ally.walking?game.time:0,ally.facing,false); drawWeapon(c,'spear',ally.x,ally.y-12,1,ally.facing||1); }
       else this.soldier(c,ally,ally.walking?game.time:0);
       c.textAlign='center';c.font='8px sans-serif';c.fillStyle='#b6ed9e';
@@ -1118,7 +1244,16 @@ export class Renderer {
     c.restore();
   }
   renderHome(c,game,w,h) {
-    if(!this.homeTerrain || this.homeTerrainId!==(game.p.homeId||'player')) {this.homeTerrainId=game.p.homeId||'player';this.homeTerrain=document.createElement('canvas');this.homeTerrain.width=HOME.width;this.homeTerrain.height=HOME.height;paintHome(this.homeTerrain.getContext('2d'),game.p.homeId);}
+    if(!this.homeTerrain || this.homeTerrainId!==(game.p.homeId||'player')) {
+      this.homeTerrainId=game.p.homeId||'player';
+      this.homeTerrain=document.createElement('canvas');
+      this.homeTerrain.width=HOME.width;this.homeTerrain.height=HOME.height;
+      const hc=this.homeTerrain.getContext('2d');
+      paintHome(hc,game.p.homeId);
+      if(game.p.homeId!=='yuna' && this.homeSheet?.complete && this.homeSheet.naturalWidth>0) {
+        hc.drawImage(this.homeSheet, 46, 115, 708, 360);
+      }
+    }
     const p=game.p;
     this.cam.x=HOME.width>w?Math.max(0,Math.min(HOME.width-w,p.x-w/2)):(HOME.width-w)/2;
     this.cam.y=HOME.height>h?Math.max(0,Math.min(HOME.height-h,p.y-h/2)):(HOME.height-h)/2;

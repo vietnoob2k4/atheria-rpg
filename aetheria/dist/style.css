@@ -1091,6 +1091,7 @@ nav { gap:14px; margin-left:0; }
 .viewport > .skills .skill small {font-size:7px;line-height:1.1;white-space:normal;}
 .viewport > .skills .skill kbd {font-size:7px;top:-3px;}
 .viewport > .skills .skill-cost {font-size:6px;margin-top:1px;}
+.skill-icon-img { display:block; width:24px; height:24px; margin:0 auto; background:url('assets/skill-icons.png') no-repeat; background-size:264px 24px; background-position:calc(var(--i) * -24px) 0; image-rendering:pixelated; }
 .viewport > .skills .skill i {border-radius:50%;}
 .viewport > .skills .skill.sword {grid-column:3 / 5;grid-row:3 / 5;width:96px;height:96px;justify-self:center;align-self:center;font-size:36px;}
 .viewport > .skills .skill.sword small {font-size:11px;}
