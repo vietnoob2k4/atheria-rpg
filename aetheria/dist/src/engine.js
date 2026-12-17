@@ -8,7 +8,7 @@ import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
 import { ALLIES, updateRiflewoman, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
 import { frostPlan, frostImpact as applyFrostImpact, bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
-import { WORLD, NPCS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
+import { WORLD, NPCS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies, KASSY_GATE_Y } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
 export const SHOP = Object.freeze({
@@ -25,7 +25,7 @@ export const SKILLS = Object.freeze({
   frost: { name: 'Băng liên', key: '4', icon: '❄', mp: 20, cooldown: 7, damage: 28, radius: 130, color: '#92efff', duration: 1.1 },
   thunder: { name: 'Thiên lôi', key: '5', icon: 'ϟ', mp: 24, cooldown: 8, damage: 58, radius: 80, color: '#c9a1ff', duration: .95 },
   nova: { name: 'Tinh tú bộc phá', key: '6', icon: '✺', mp: 40, cooldown: 16, damage: 76, radius: 180, color: '#ffb5ed', duration: 1.3 },
-  radiance: { name: 'Hào quang đỏ vàng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 52, radius: 10 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 1.6, weapon: 'hammerSickle' },
+  radiance: { name: 'Ánh sáng của Đảng', key: '7', icon: '☭', mp: 30, cooldown: 12, damage: 72, radius: 16 * WORLD_UNITS_PER_METRE, color: '#ffd65c', duration: 2.0, weapon: 'hammerSickle' },
   tramKich: { name: 'Trảm kích', key: '9', icon: '⚡', mp: 22, cooldown: 3, damage: 68, radius: 340, color: '#ff8cc8', duration: .45, weapon: 'sakuraKatana', selfCast: true },
   hellSlash: { name: 'Hỏa Ngục Liên Trảm', key: '0', icon: '🔥', mp: 24, cooldown: 3.5, damage: 95, radius: 220, color: '#ff5a1f', duration: .75, weapon: 'infernoBlade', selfCast: true },
   meteorRain: { name: 'Thiên Hỏa Giáng Thế', key: 'f', icon: '☄', mp: 35, cooldown: 6, damage: 145, radius: 260, color: '#ff9d2e', duration: 1.15, weapon: 'infernoBlade', selfCast: true },
@@ -63,6 +63,7 @@ export function freshPlayer() {
     rifleAlly:false,
     spearAlly: false,
     demonAlly: false,
+    kassyDefeated: false,
     skillLevels: {},
     pets: [],
     pet: null,
@@ -100,6 +101,7 @@ export function readSave(storage) {
     p.rifleAlly=s.player.rifleAlly===true;
     p.spearAlly = s.player.spearAlly === true;
     p.demonAlly = s.player.demonAlly === true;
+    p.kassyDefeated = s.player.kassyDefeated === true;
     const sl = s.player.skillLevels;
     if (sl && typeof sl === 'object' && !Array.isArray(sl)) {
       for (const k of Object.keys(SKILLS)) if (Number.isFinite(sl[k])) p.skillLevels[k] = Math.min(20, Math.max(0, Math.floor(sl[k])));
@@ -304,7 +306,7 @@ export class Game {
       locked=this.enemies.find(e=>e.id===options.targetId && !e.dead && e.hp>0);
       if(!locked) return this.emit('toast','Chọn mục tiêu sống bằng chuột hoặc Tab trước khi dùng kỹ năng.');
       const range=skill?(type==='flame'?230:type==='thunder'?240:skill.radius):weapon.range;
-      if(Math.hypot(locked.x-p.x,locked.y-p.y)>range) return this.emit('toast','Mục tiêu ngoài tầm. Hãy đến gần hơn.');
+      if(skill && Math.hypot(locked.x-p.x,locked.y-p.y)>range) return this.emit('toast','Mục tiêu ngoài tầm. Hãy đến gần hơn.');
       if((['flame','thunder'].includes(type) || (!skill && ['ranged','shotgun'].includes(weapon.style))) && !this.clearShot(p,locked)) return this.emit('toast','Mục tiêu bị vật cản che khuất.');
       this.combatTargetId=locked.id;
       if(locked.x!==p.x) p.facing=locked.x>p.x?1:-1;
@@ -336,7 +338,7 @@ export class Game {
     this.attackAnim = type === 'whirl' ? .45 : Math.min(.25, weapon.cooldown);
     this.whirling = type === 'whirl';
     this.emit('sound', 'attack');
-    let candidates=this.enemies.filter(e=>!e.dead && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
+    let candidates=this.enemies.filter(e=>!e.dead && !(e.type==='kassyBoss' && (p.kassyDefeated || p.level<40 || p.y<KASSY_GATE_Y)) && Math.hypot(e.x-center.x,e.y-center.y)<=(skill?skill.radius:weapon.range));
     if (type==='tramKich') {
       const ca=Math.cos(aim), sa=Math.sin(aim);
       candidates=candidates.filter(e=>{
@@ -385,6 +387,15 @@ export class Game {
   rewardKill(e) {
     if(e.dead) return;
     const p=this.p;
+    if (e.type === 'kassyBoss') {
+      p.kassyDefeated = true;
+      e.hp = e.maxHp;
+      e.x = e.homeX; e.y = e.homeY;
+      p.gold += 800;
+      this.gainXp(2000);
+      this.emit('toast', 'Bạn đã đánh bại Nữ Quỷ Kassy! Bây giờ bạn có thể trò chuyện với cô ấy.');
+      return;
+    }
     e.dead = e.type === 'samurai' ? 240 : e.boss ? 180 : e.raider ? 45 : 12;
     const gold = e.goldReward || (e.type === 'samurai' ? 1200 : e.boss ? 500 : e.type === 'oni' ? 35 : e.type === 'kitsune' ? 28 : e.type === 'slime' ? 8 : 18);
     const xp = e.xpReward || (e.type === 'samurai' ? 3000 : e.boss ? 1200 : e.type === 'oni' ? 90 : e.type === 'kitsune' ? 70 : e.type === 'slime' ? 24 : 45);
@@ -554,6 +565,7 @@ export class Game {
   }
   claimDemonSword() {
     if (!this.nearNpc('demon_queen', 'Kassy')) return false;
+    if (!this.p.kassyDefeated) { this.emit('toast', 'Hãy đánh bại Nữ Quỷ Kassy trước khi nhận vũ khí!'); return false; }
     const owned = ownedWeapons(this.p);
     if (owned.includes('infernoBlade')) { this.emit('toast', 'Bạn đã nhận Rìu Hai Đầu Hỏa Ngục rồi.'); return false; }
     this.p.weapons = [...owned, 'infernoBlade'];
@@ -564,6 +576,7 @@ export class Game {
   toggleDemonAlly(follow = !this.p.demonAlly) {
     const npc = NPCS.find(n => n.id === 'demon_queen');
     if (Math.hypot(this.p.x - npc.x, this.p.y - npc.y) >= 85) { this.emit('toast', 'Đến gần Kassy để tương tác.'); return false; }
+    if (!this.p.kassyDefeated) { this.emit('toast', 'Hãy đánh bại Nữ Quỷ Kassy trước khi mời đồng hành!'); return false; }
     this.p.demonAlly = !!follow;
     this.demonAlly = this.p.demonAlly ? { x: npc.x, y: npc.y, facing: 1, cooldown: 0 } : null;
     if (this.p.demonAlly) {
@@ -611,7 +624,11 @@ export class Game {
     this.emit('toast',`Đã đến ${name}`);
   }
   frostImpact(e) {if(this.p.scene==='world' && sameMap(this.p,e))applyFrostImpact(this,e);}
-  isBlocked(x,y) {if((this.p.scene||'world')==='world' && !sameMap(this.p,{x,y})) return true;return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
+  isBlocked(x,y) {
+    if (this.p.scene !== 'home' && this.p.scene !== 'arena' && y >= KASSY_GATE_Y && this.p.y < KASSY_GATE_Y && this.p.level < 40) return true;
+    if((this.p.scene||'world')==='world' && !sameMap(this.p,{x,y})) return true;
+    return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);
+  }
   pvpStrike(type, opponentGame) {
     if (this.p.scene !== 'arena' || opponentGame?.p.scene !== 'arena') return false;
     const p = this.p, op = opponentGame.p;
@@ -655,7 +672,10 @@ export class Game {
   }
   interact() {
     const npc = this.nearestNPC();
-    if (npc) this.emit('npc', npc.id);else this.emit('toast', 'Đứng gần NPC rồi nhấn E.');
+    if (npc) {
+      if (npc.id === 'demon_queen' && !this.p.kassyDefeated) { this.emit('toast', 'Hãy đánh bại Nữ Quỷ Kassy trước khi trò chuyện!'); return; }
+      this.emit('npc', npc.id);
+    } else this.emit('toast', 'Đứng gần NPC rồi nhấn E.');
   }
   acceptQuest() {
     if (this.p.quest === 0) {
@@ -705,6 +725,12 @@ export class Game {
         const from=mapAt(p),to=mapAt({x,y}),arrival=transitionPoint(from,to,{x,y},blocked);
         if(arrival) {
           this.arriveAtMap(arrival,to.name);return;
+        }
+      }
+      if (this.p.scene !== 'home' && this.p.scene !== 'arena' && y >= KASSY_GATE_Y && p.y < KASSY_GATE_Y && p.level < 40) {
+        if (!this.kassyGateWarn || this.time - this.kassyGateWarn > 2) {
+          this.kassyGateWarn = this.time;
+          this.emit('toast', 'Cổng Điện Hỏa Ngục yêu cầu cấp 40 trở lên mới được vào!');
         }
       }
       if (!this.isBlocked(x, p.y)) p.x = x;
@@ -770,6 +796,12 @@ export class Game {
         }
         continue;
       }
+      if (e.type === 'kassyBoss') {
+        if (p.kassyDefeated || p.level < 40 || p.y < KASSY_GATE_Y) {
+          e.hp = e.maxHp; e.x = e.homeX; e.y = e.homeY;
+          continue;
+        }
+      }
       if (e.boss) e.stun = 0;
       if(e.stun>0) continue;
       const distance = Math.hypot(e.x - p.x, e.y - p.y);
@@ -783,10 +815,11 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({tx,ty}=e.type==='frostKing'?frostPlan(this,e,dt,p,distance):e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
+      if (e.boss) ({tx,ty}=e.type==='kassyBoss'?{tx:p.x,ty:p.y}:e.type==='frostKing'?frostPlan(this,e,dt,p,distance):e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
+      if (e.type === 'kassyBoss') e.facing = p.x >= e.x ? 1 : -1;
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
-        const speed = (e.speed || (e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38)) * (e.slow > 0 ? .4 : 1);
+        const speed = (e.speed || (e.type==='kassyBoss'?76:e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38)) * (e.slow > 0 ? .4 : 1);
         const nx = e.x + (tx - e.x) / d * dt * speed,
           ny = e.y + (ty - e.y) / d * dt * speed;
         if (!blocked(nx, ny)) {
@@ -798,7 +831,7 @@ export class Game {
       if(e.type==='frostKing' && (e.frostWind>0 || e.returning))continue;
       if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.damage || (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8)) - gearDefense(p) - attributeBonus(p,'defense'));
+        const damage = Math.max(1, (e.damage || (e.type==='kassyBoss'?55:e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8)) - gearDefense(p) - attributeBonus(p,'defense'));
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;

@@ -78,6 +78,7 @@ export const CAVE = Object.freeze({
   pools: [{ kind: 'water', x: 420, y: 1415, rx: 85, ry: 32 }, { kind: 'lava', x: 1030, y: 1415, rx: 80, ry: 30 }]
 });
 export const DEMON_CHAMBER = Object.freeze({ x: 720, y: 2880, npcX: 720, npcY: 2845 });
+export const KASSY_GATE_Y = 2680;
 export function inCave(x, y) {
   return x >= 570 && x <= 650 && y >= 1040 && y <= 1200
     || inEllipse(x, y, 650, 1265, 320, 90)
@@ -151,6 +152,11 @@ export function makeEnemies() {
     id: i, x: 900, y: 505 + (i - 11) * 20, homeX: 900, homeY: 505 + (i - 11) * 20, type,
     hp: type === 'slime' ? 45 : 85, maxHp: type === 'slime' ? 45 : 85,
     dead: 25 + (i - 11) * 20, hit: 0, attackTimer: 0, phase: hash(i) * 6.28, raider: true
+  });
+  enemies.push({
+    id: 99, type: 'kassyBoss', boss: true, name: 'Nữ Quỷ Kassy',
+    x: DEMON_CHAMBER.npcX, y: DEMON_CHAMBER.npcY, homeX: DEMON_CHAMBER.npcX, homeY: DEMON_CHAMBER.npcY,
+    hp: 4500, maxHp: 4500, dead: 0, hit: 0, attackTimer: 0, phase: 0, reach: 75, facing: 1
   });
   enemies.push(...snowEnemies());
   return enemies;

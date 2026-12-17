@@ -1,4 +1,4 @@
-import {SNOW,paintSnow,drawSnowEnemy,drawRiflewoman,drawYunaCampfire} from './snow.js';
+import {SNOW,paintSnow,drawSnowEnemy,drawRiflewoman,drawYunaCampfire,YUNA_CABIN} from './snow.js';
 import {MAPS,mapAt,mapCamera,mapViewport} from './maps.js';
 import { HOME, VILLAGE_HOUSES, paintHome } from './home.js';
 import { drawKnight } from './hero-art.js';
@@ -15,7 +15,7 @@ import { SKILLS, dayKey } from './engine.js';
 import { ALLIES } from './companion.js';
 import { buildCave, drawCaveAmbience } from './cave-art.js';
 import { drawSkillEffects } from './vfx.js';
-import { WORLD, TREES, NPCS, npcPosition, OGRE_CAMP, ARENA, hash, riverX } from './world.js';
+import { WORLD, TREES, NPCS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, hash, riverX, KASSY_GATE_Y } from './world.js';
 const NPC_SHEET_MAP = {
   alchemist: [1, 0], daily: [1, 1], elara: [1, 2], gifter: [1, 3], healer: [1, 4],
   mercenary: [1, 5], soldier: [1, 5], merchant: [1, 6], petkeeper: [1, 7], pham_duc: [1, 8], spear: [1, 8],
@@ -71,6 +71,9 @@ export class Renderer {
     this.npc2Sheet = loadImg('assets/npcs2.png');
     this.monSheet = loadImg('assets/monsters.png');
     this.horseSheet = loadImg('assets/horse.png');
+    this.snowPack = loadImg('assets/snow-pack.png', () => this.buildTerrain());
+    this.ogrePack = loadImg('assets/ogre-pack.png', () => this.buildTerrain());
+    this.sakuraPack = loadImg('assets/sakura-pack.png', () => this.buildTerrain());
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
   }
   drawSheetChar(c, sheetIdx, row, x, y, facing = 1, state = 'idle', time = 0, size = 72) {
@@ -250,6 +253,31 @@ export class Renderer {
     paintSakuraLand(c,(...args)=>this.rect(c,...args),WORLD);
     buildCave(c, r);
     paintSnow(c);
+    if (this.ogrePack?.complete && this.ogrePack.naturalWidth > 0) {
+      c.drawImage(this.ogrePack, 0, 0, 180, 140, 1445, 430, 130, 102);
+      c.drawImage(this.ogrePack, 180, 0, 180, 140, 1525, 310, 120, 94);
+      c.drawImage(this.ogrePack, 360, 0, 180, 140, 1805, 330, 120, 94);
+      c.drawImage(this.ogrePack, 540, 0, 180, 140, OGRE_CAMP.boss.x - 140, OGRE_CAMP.boss.y - 95, 280, 190);
+    }
+    if (this.sakuraPack?.complete && this.sakuraPack.naturalWidth > 0) {
+      c.drawImage(this.sakuraPack, 0, 0, 160, 160, 2240, 405, 160, 145);
+      c.drawImage(this.sakuraPack, 160, 0, 160, 160, 2245, 275, 150, 135);
+      for (const [sx, sy, idx] of [[2120, 390, 2], [2480, 390, 3], [2680, 420, 2], [2850, 680, 3], [2180, 740, 3], [2550, 760, 2]]) {
+        c.drawImage(this.sakuraPack, idx * 160, 0, 160, 160, sx - 64, sy - 110, 128, 128);
+      }
+      c.drawImage(this.sakuraPack, 640, 0, 160, 160, SAMURAI_ARENA.x - 150, SAMURAI_ARENA.y - 110, 300, 220);
+      for (const [lx, ly] of [[2190, 470], [2420, 470], [3120, 440], [3480, 440]]) {
+        c.drawImage(this.sakuraPack, 800, 0, 160, 160, lx - 32, ly - 56, 64, 64);
+      }
+    }
+    if (this.snowPack?.complete && this.snowPack.naturalWidth > 0) {
+      c.drawImage(this.snowPack, 0, 0, 160, 160, YUNA_CABIN.x - 12, YUNA_CABIN.y - 34, 194, 164);
+      c.drawImage(this.snowPack, 800, 0, 160, 160, YUNA_CABIN.fire.x - 32, YUNA_CABIN.fire.y - 34, 64, 64);
+      c.drawImage(this.snowPack, 480, 0, 160, 160, SNOW.boss.x - 135, SNOW.boss.y - 105, 270, 210);
+      for (const [ix, iy] of [[4040, 210], [4350, 220], [4070, 340], [4340, 340]]) {
+        c.drawImage(this.snowPack, 640, 0, 160, 160, ix - 40, iy - 65, 80, 80);
+      }
+    }
     // Village well and garden.
     if (this.propSheet?.complete && this.propSheet.naturalWidth > 0) {
       c.drawImage(this.propSheet, 1 * 96, 0, 96, 96, 580, 594, 56, 56);
@@ -555,6 +583,15 @@ export class Renderer {
       y = t.y,
       s = t.size,
       r = (a, b, w, h, col) => this.rect(c, x + a * s, y + b * s, Math.ceil(w * s), Math.ceil(h * s), col);
+    if (x >= 4000 && this.snowPack?.complete && this.snowPack.naturalWidth > 0) {
+      const idx = 1 + (Math.floor(hash(Math.floor(x + y)) * 2));
+      c.fillStyle = '#1c383144';
+      c.beginPath();
+      c.ellipse(x + 8 * s, y + 3, 32 * s, 10 * s, -.15, 0, Math.PI * 2);
+      c.fill();
+      c.drawImage(this.snowPack, idx * 160, 0, 160, 160, Math.round(x - 56 * s), Math.round(y - 108 * s), Math.round(112 * s), Math.round(112 * s));
+      return;
+    }
     if (x >= 4000 && this.propSheet?.complete && this.propSheet.naturalWidth > 0) {
       c.fillStyle = '#1c383144';
       c.beginPath();
@@ -625,11 +662,7 @@ export class Renderer {
     c.drawImage(this.treeSprites.get(variant), Math.round(x - 50 * s), Math.round(y - 112 * s), Math.round(100 * s), Math.round(124 * s));
   }
   person(c, x, y, color, time = 0, facing = 1, hero = false, weapon = 'sword', appearance = {}) {
-    if(hero) {
-      const state = appearance.attackAnim > 0 ? 'attack' : time ? 'walk' : 'idle';
-      if (this.drawSheetChar(c, 2, 0, x, y, facing, state, time || 0, 76)) return;
-      return drawKnight(c,x,y,time,facing,weapon,color,appearance);
-    }
+    if(hero) return drawKnight(c,x,y,time,facing,weapon,color,appearance);
     const walk = time ? Math.sin(time * 12) * 2.5 : 0;
     const bob = time ? Math.abs(Math.sin(time * 12)) * -1.5 : 0;
     const r = (dx, dy, w, h, col) => this.rect(c, dx, dy, w, h, col);
@@ -818,6 +851,16 @@ export class Renderer {
   }
   enemy(c, e, t) {
     if (e.type === 'dragon') return this.dragon(c, e, t);
+    if (e.type === 'kassyBoss') {
+      this.drawDemoness(c, e, t);
+      const bx = e.x - 54, by = e.y - 106;
+      c.textAlign = 'center'; c.font = 'bold 10px Georgia';
+      c.fillStyle = '#1b0b12'; c.fillText(e.name || 'Nữ Quỷ Kassy', e.x + 1, by - 5);
+      c.fillStyle = '#ff9cb0'; c.fillText(e.name || 'Nữ Quỷ Kassy', e.x, by - 6);
+      this.rect(c, bx - 1, by - 1, 110, 8, '#150a10');
+      this.rect(c, bx, by, Math.max(0, 108 * e.hp / e.maxHp), 6, '#d63352');
+      return;
+    }
     const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
     if (this.drawSheetMon(c, e, t)) {
       if (e.boss) {
@@ -953,10 +996,29 @@ export class Renderer {
     if (isTetSeason() && cx < 850 && cy < 950) {
       drawTetDecorations(c, (...args) => this.rect(c, ...args), game.time);
     }
+    // Level 40 Gate before Kassy's Inferno Chamber
+    if (vis(720, KASSY_GATE_Y)) {
+      const unlocked = p.level >= 40;
+      this.rect(c, 672, KASSY_GATE_Y - 58, 16, 66, '#23171b');
+      this.rect(c, 674, KASSY_GATE_Y - 56, 12, 62, '#4a232e');
+      this.rect(c, 752, KASSY_GATE_Y - 58, 16, 66, '#23171b');
+      this.rect(c, 754, KASSY_GATE_Y - 56, 12, 62, '#4a232e');
+      this.rect(c, 672, KASSY_GATE_Y - 64, 96, 14, '#23171b');
+      this.rect(c, 674, KASSY_GATE_Y - 62, 92, 10, unlocked ? '#4e8a64' : '#8f293c');
+      if (!unlocked) {
+        for (let bx = 688; bx <= 748; bx += 12) this.rect(c, bx, KASSY_GATE_Y - 50, 4, 54, '#ff6a4d');
+        this.rect(c, 686, KASSY_GATE_Y - 26, 68, 4, '#ffd27d');
+      }
+      c.save(); c.textAlign = 'center'; c.font = 'bold 10px sans-serif';
+      c.fillStyle = '#140b10'; c.fillText(unlocked ? 'ĐÃ MỞ · CẤP 40+' : 'CỔNG HỎA NGỤC · CẤP 40+', 721, KASSY_GATE_Y - 71);
+      c.fillStyle = unlocked ? '#a8ffbc' : '#ffb085';
+      c.fillText(unlocked ? 'ĐÃ MỞ · CẤP 40+' : 'CỔNG HỎA NGỤC · CẤP 40+', 720, KASSY_GATE_Y - 72);
+      c.restore();
+    }
     const entities = [...TREES.filter(t => vis(t.x, t.y)).map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
-    })), ...NPCS.filter(n => !p[NPC_ALLY_FLAG[n.id]]).map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
+    })), ...NPCS.filter(n => !p[NPC_ALLY_FLAG[n.id]] && !(n.id === 'demon_queen' && !p.kassyDefeated)).map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
       y: n.y,
       draw: () => {
         const mapped = NPC_SHEET_MAP[n.id];
@@ -997,7 +1059,7 @@ export class Renderer {
           c.fillText(p.quest === 0 ? '!' : p.kills >= 5 ? '?' : '!', n.x, n.y - 77);
         }
       }
-    })), ...game.enemies.filter(e => !e.dead && (e.boss || vis(e.x, e.y))).map(e => ({
+    })), ...game.enemies.filter(e => !e.dead && !(e.type === 'kassyBoss' && p.kassyDefeated) && (e.boss || vis(e.x, e.y))).map(e => ({
       y: e.y,
       draw: () => this.enemy(c, e, game.time)
     })), {
