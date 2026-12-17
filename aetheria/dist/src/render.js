@@ -17,6 +17,14 @@ import { buildCave, drawCaveAmbience } from './cave-art.js';
 import { drawSkillEffects } from './vfx.js';
 import { WORLD, TREES, NPCS, npcPosition, OGRE_CAMP, ARENA, hash, riverX } from './world.js';
 const ALLY_NAMES = Object.fromEntries(ALLIES.map(([k, , name]) => [k, name]));
+const NPC_ALLY_FLAG = {
+  snow_ranger: 'rifleAlly',
+  mercenary: 'companion',
+  healer: 'healer',
+  sakura_samurai: 'samuraiAlly',
+  pham_duc: 'spearAlly',
+  demon_queen: 'demonAlly'
+};
 const C = {
   grass: '#6fa242',
   dark: '#578734',
@@ -38,6 +46,9 @@ export class Renderer {
     this.terrain.height = WORLD.height;
     this.buildTerrain();
     this.treeSprites = new Map();
+    const loadImg = src => { if (typeof Image === 'undefined') return null; const img = new Image(); img.src = src; return img; };
+    this.treeSheet = loadImg('assets/trees.png');
+    this.kassySheet = loadImg('assets/kassy.png');
     this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || false;
   }
   rect(c, x, y, w, h, color) {
@@ -381,6 +392,20 @@ export class Renderer {
   drawDemoness(c, entity, time) {
     const { x, y } = entity;
     const s = entity.facing === -1 ? -1 : 1;
+    if (this.kassySheet?.complete && this.kassySheet.naturalWidth > 0) {
+      const attacking = (entity.attacking || 0) > 0 || (entity.cooldown || 0) > .35;
+      const row = attacking ? 2 : entity.walking ? 1 : 0;
+      const frames = row === 0 ? 6 : 8;
+      const col = Math.floor(time * (row === 0 ? 6 : 11)) % frames;
+      c.save();
+      c.fillStyle = 'rgba(25, 8, 14, 0.45)';
+      c.beginPath(); c.ellipse(x, y + 2, 22, 7, 0, 0, Math.PI * 2); c.fill();
+      c.translate(Math.round(x), Math.round(y));
+      c.scale(s, 1);
+      c.drawImage(this.kassySheet, col * 160, row * 160, 160, 160, -48, -90, 96, 96);
+      c.restore();
+      return;
+    }
     const bob = Math.round(Math.sin(time * 3.5) * 2);
     const flap = Math.round(Math.sin(time * 5) * 5);
     c.save();
@@ -464,6 +489,15 @@ export class Renderer {
       y = t.y,
       s = t.size,
       r = (a, b, w, h, col) => this.rect(c, x + a * s, y + b * s, Math.ceil(w * s), Math.ceil(h * s), col);
+    if (this.treeSheet?.complete && this.treeSheet.naturalWidth > 0) {
+      const variant = Math.floor(hash(Math.floor(x + y)) * 6);
+      c.fillStyle = '#1c383144';
+      c.beginPath();
+      c.ellipse(x + 10 * s, y + 3, 36 * s, 12 * s, -.15, 0, Math.PI * 2);
+      c.fill();
+      c.drawImage(this.treeSheet, variant * 128, 0, 128, 144, Math.round(x - 64 * s), Math.round(y - 134 * s), Math.round(128 * s), Math.round(144 * s));
+      return;
+    }
     // Reuse a small set of layered pixel canopies at every tree scale.
     const variant = Math.floor(hash(Math.floor(x + y)) * 4);
     if (!this.treeSprites.has(variant)) {
@@ -804,7 +838,7 @@ export class Renderer {
     const entities = [...TREES.filter(t => vis(t.x, t.y)).map(t => ({
       y: t.y,
       draw: () => this.tree(c, t)
-    })), ...NPCS.map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
+    })), ...NPCS.filter(n => !p[NPC_ALLY_FLAG[n.id]]).map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
       y: n.y,
       draw: () => {
         if(n.id==='snow_ranger') drawRiflewoman(c,n,0);
@@ -1102,7 +1136,7 @@ export class Renderer {
     c.imageSmoothingEnabled=false;c.clearRect(0,0,w,h);
     c.drawImage(this.terrain,m.x,m.y,m.w,m.h,0,0,w,h);
     const dot=(p,color,size=3)=>{if(mapAt(p).id!==m.id)return;c.fillStyle=color;c.fillRect((p.x-m.x)/m.w*w-size/2,(p.y-m.y)/m.h*h-size/2,size,size);};
-    for(const n of NPCS) dot(npcPosition(n,game.time),'#f4d58c');
+    for(const n of NPCS) if(!game.p[NPC_ALLY_FLAG[n.id]]) dot(npcPosition(n,game.time),'#f4d58c');
     for(const g of game.guards || [])dot(g,'#7fb0ff');
     for(const e of game.enemies.filter(e=>e.boss && !e.dead))dot(e,'#ff7666',5);
     dot(game.p,'#fff4bf',5);
