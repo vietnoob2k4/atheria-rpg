@@ -1,7 +1,8 @@
 import {SNOW,paintSnow,drawSnowEnemy,drawRiflewoman,drawYunaCampfire,YUNA_CABIN} from './snow.js';
 import {MAPS,mapAt,mapCamera,mapViewport} from './maps.js';
 import { HOME, VILLAGE_HOUSES, paintHome } from './home.js';
-import { drawKnight } from './hero-art.js';
+import { drawKnight, drawShield } from './hero-art.js';
+import { GEAR } from './equipment.js';
 import { drawSawOrbits } from './saw-orbit.js';
 import { drawPet } from './pet-art.js';
 import { PETS } from './pets.js';
@@ -662,7 +663,32 @@ export class Renderer {
     c.drawImage(this.treeSprites.get(variant), Math.round(x - 50 * s), Math.round(y - 112 * s), Math.round(100 * s), Math.round(124 * s));
   }
   person(c, x, y, color, time = 0, facing = 1, hero = false, weapon = 'sword', appearance = {}) {
-    if(hero) return drawKnight(c,x,y,time,facing,weapon,color,appearance);
+    if(hero) {
+      const state = appearance.attackAnim > 0 ? 'attack' : time ? 'walk' : 'idle';
+      if (this.drawSheetChar(c, 2, 0, x, y, facing, state, time || 0, 76)) {
+        const equipped = appearance.equippedGear || {};
+        if (GEAR[equipped.shield]) {
+          c.save(); c.translate(Math.round(x - facing * 14), Math.round(y - 24));
+          drawShield(c, GEAR[equipped.shield], equipped.shield, 0, 0, .85);
+          c.restore();
+        }
+        if (weapon && weapon !== 'unarmed') {
+          const w = WEAPONS[weapon];
+          const ranged = ['ranged', 'shotgun'].includes(w?.style);
+          const kind = w?.kind;
+          const idle = ['sword', 'dagger'].includes(kind) ? 1.65 : kind === 'spear' ? .18 : .35;
+          const angle = ranged ? 0 : appearance.attackAnim > 0 ? idle - Math.min(1, appearance.attackAnim / .25) * 2.5 : idle;
+          c.save();
+          c.translate(Math.round(x + facing * 12), Math.round(y - 20));
+          c.scale(facing, 1);
+          c.rotate(angle);
+          drawWeapon(c, weapon, -12, -10, .85, 1);
+          c.restore();
+        }
+        return;
+      }
+      return drawKnight(c,x,y,time,facing,weapon,color,appearance);
+    }
     const walk = time ? Math.sin(time * 12) * 2.5 : 0;
     const bob = time ? Math.abs(Math.sin(time * 12)) * -1.5 : 0;
     const r = (dx, dy, w, h, col) => this.rect(c, dx, dy, w, h, col);
