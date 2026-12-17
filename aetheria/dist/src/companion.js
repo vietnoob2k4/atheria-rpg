@@ -1,6 +1,7 @@
 import { blocked, WORLD } from './world.js';
 
 export const ALLIES = Object.freeze([
+  ['riflewoman', 'rifleAlly', 'Yuna'],
   ['soldier', 'companion', 'Bình'],
   ['healer', 'healer', 'Linh'],
   ['samurai', 'samuraiAlly', 'Ayaka'],
@@ -133,4 +134,16 @@ export function updateDemonAlly(game, dt) {
   game.vfx.push({ type: 'hellfire', x: ally.x, y: ally.y - 18, tx: target.x, ty: target.y - 16, start: game.time, duration: .25 });
   game.effects.push({ x: target.x, y: target.y - 32, text: '38', color: '#ff7038', life: .7 });
   if (target.hp <= 0) game.rewardKill(target);
+}
+
+export function updateRiflewoman(game,dt) {
+ const ally=game.rifleAlly;if(!game.p.rifleAlly || !ally)return;
+ const distance=followOwner(game,ally,dt,88);
+ if(ally.cooldown>0 || distance>400)return;
+ const target=game.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-ally.x,e.y-ally.y)<=420 && game.clearShot(ally,e)).sort((a,b)=>Math.hypot(a.x-ally.x,a.y-ally.y)-Math.hypot(b.x-ally.x,b.y-ally.y))[0];
+ if(!target)return;
+ ally.facing=target.x>=ally.x?1:-1;ally.cooldown=1.4;target.hp-=42;target.hit=.2;
+ game.vfx.push({type:'weapon',weapon:'ak',x:ally.x,y:ally.y,tx:target.x,ty:target.y,facing:ally.facing,start:game.time,duration:.18,radius:420});
+ game.effects.push({x:target.x,y:target.y-30,text:'42',color:'#bcecff',life:.7});
+ if(target.hp<=0)game.rewardKill(target);
 }

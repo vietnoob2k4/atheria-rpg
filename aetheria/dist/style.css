@@ -1084,7 +1084,7 @@ nav { gap:14px; margin-left:0; }
 .viewport > .skills {
   --combat-size:52px;position:absolute;right:12px;bottom:16px;z-index:8;
   display:grid;grid-template-columns:repeat(4,var(--combat-size));
-  grid-template-rows:repeat(4,var(--combat-size));gap:6px;
+  grid-template-rows:repeat(4,var(--combat-size));grid-auto-flow:dense;gap:6px;
   pointer-events:none;justify-content:end;
 }
 .viewport > .skills .skill {pointer-events:auto;width:var(--combat-size);height:var(--combat-size);min-width:0;border-radius:50%;font-size:23px;margin:0;touch-action:none;}
@@ -1328,3 +1328,13 @@ body.playing .quest-float {display:block;left:auto;right:16px;top:155px;width:25
 .quest-dropdown-body .quest-card p {font-size:11px;}
 @media(max-width:640px) {body.playing .quest-float {top:110px;right:8px;width:210px;} .landing-crest {width:82px;height:96px;} .landing-actions {margin-bottom:22px;} .landing-story {max-width:290px;margin-inline:auto;line-height:1.6;}}
 @media(max-width:360px) {body.playing .quest-float {top:102px;width:190px;}}
+
+#map-tabs{height:auto;margin:0;top:auto;align-items:center;width:max-content;position:absolute;bottom:18px;left:50%;transform:translateX(-50%);display:flex;gap:4px;max-width:55%;overflow:auto;z-index:5;padding:4px;background:#10242edb;border:1px solid #c2b07855;border-radius:5px;pointer-events:none;}
+#map-tabs span{flex-shrink:0;font-size:9px;white-space:nowrap;padding:6px 8px;color:#9eb5b8;border-radius:3px;}#map-tabs .active{color:#ffe4a3;background:#b59a5433;box-shadow:inset 0 -2px #d5b66a;}
+@media(max-width:640px){#map-tabs{bottom:8px;max-width:45%;}#map-tabs span{display:none;}#map-tabs .active{display:block;font-size:8px;}}
+
+.room-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:24px 0;}.room-mode-card{display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center;padding:24px 18px;background:linear-gradient(145deg,#24434b,#142631);border:1px solid #a78f57;border-radius:10px;color:#f1dfb6;cursor:pointer;}.room-mode-card>span{font-size:32px;color:#e1c77f}.room-mode-card strong{font-size:20px}.room-mode-card small{font-size:12px;color:#b9cccc;line-height:1.7}.room-mode-card:hover{border-color:#ffe2a0;background:#2b4b50}.room-mode-card:disabled{opacity:.5;cursor:wait}@media(max-width:480px){.room-mode-grid{grid-template-columns:1fr;gap:12px}.room-mode-card{padding:16px;gap:8px}}
+
+/* Keep the name in the text column, outside every portrait's face area. */
+#modal.npc-drawer .npc-nameplate{position:static;display:table;top:auto;right:auto;min-width:0;max-width:100%;box-sizing:border-box;margin:0 0 10px;padding:5px 14px;overflow-wrap:anywhere;text-align:left;}
+@media(max-width:640px){#modal.npc-drawer .npc-nameplate{min-width:0;margin-bottom:8px;padding:4px 10px;font-size:13px;}}

@@ -39,3 +39,16 @@ test('home walls and furniture block movement, and outdoor combat cannot target 
   const hp=g.p.hp,enemyHp=enemy.hp;g.action('attack');g.updateCombatAI(.1,[enemy]);
   assert.equal(g.p.hp,hp);assert.equal(enemy.hp,enemyHp);
 });
+
+test('Yuna cabin has its own door, saved interior identity and return location',async()=>{
+ const {YUNA_CABIN}=await import('../dist/src/snow.js');const {blocked}=await import('../dist/src/world.js');
+ const g=new Game();assert.equal(g.changeHome(true,'yuna'),false);
+ Object.assign(g.p,YUNA_CABIN.outside);assert.equal(g.nearestNPC().id,'yuna-home-entry');
+ assert.equal(g.changeHome(true),false);assert.equal(g.changeHome(true,'yuna'),true);assert.equal(g.p.homeId,'yuna');
+ const data=new Map();g.save({setItem:(k,v)=>data.set(k,v)});const restored=readSave({getItem:k=>data.get(k)});
+ assert.equal(restored.scene,'home');assert.equal(restored.homeId,'yuna');
+ Object.assign(g.p,HOME.exit);assert.equal(g.changeHome(false),true);assert.equal(g.p.scene,'world');
+ assert.equal(g.p.x,YUNA_CABIN.outside.x);assert.equal(g.p.y,YUNA_CABIN.outside.y);
+ assert.equal(blocked(g.p.x,g.p.y),false);assert.equal(blocked(YUNA_CABIN.x+60,YUNA_CABIN.y+80),true);
+ assert.equal(blocked(YUNA_CABIN.fire.x,YUNA_CABIN.fire.y),true);
+});

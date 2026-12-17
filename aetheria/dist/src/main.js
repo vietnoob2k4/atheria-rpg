@@ -1,3 +1,4 @@
+import {MAPS,mapAt} from './maps.js';
 import { HOME } from './home.js';
 import { drawGearIcon, drawHudPortrait } from './hero-art.js';
 import { GEAR, GEAR_SLOTS, gearDefense } from './equipment.js';
@@ -174,7 +175,7 @@ const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1]
 const renderer = new Renderer($('game'), $('minimap'));
 const network = new Network(game, (online, connection) => {
   const labels = {local:'● Chơi đơn · Lưu trên thiết bị', connecting:'◌ Đang kết nối', reconnecting:'◌ Mất mạng · Đang kết nối lại', 'signed-out':'○ Cần đăng nhập lại'};
-  document.querySelector('.server').textContent = online ? `● Online · Thời gian thực · ${connection.account ? 'Đã đăng nhập' : 'Chơi khách'}` : labels[connection.phase];
+  document.querySelector('.server').textContent = online ? `● ${connection.room?.mode==='solo'?'Phòng đơn':'Phòng online'} · ${connection.account ? 'Đã đăng nhập' : 'Chơi khách'}` : labels[connection.phase];
   document.querySelector('[data-chat=local]').textContent = connection.managed ? 'Trò chuyện phòng' : 'Trò chuyện cục bộ';
   $('account-button').textContent = connection.account ? 'Tài khoản' : 'Đăng nhập';
   $('save-status').textContent = connection.persistence?.error ? 'Chưa lưu được lên DB · đang thử lại' : connection.account ? 'Nhân vật được lưu trên DB online' : connection.managed ? 'Chơi khách · chưa lưu lên DB' : 'Lưu trên trình duyệt';
@@ -231,7 +232,7 @@ function accountPanel(mode='login') {
   open(`<div class="auth-scene"><section class="auth-legend"><div class="game-crest" aria-label="Biểu tượng Aetheria"><img src="assets/aetheria-crest.svg" alt="Huy hiệu hiệp sĩ Aetheria"></div><div class="auth-wordmark">AETHERIA</div><div class="auth-subtitle">KỶ NGUYÊN HIỆP SĨ</div><div class="legend-caption"><span>THUNG LŨNG ĐANG CHỜ BẠN</span><h2>Mỗi huyền thoại<br>bắt đầu từ một bước chân.</h2></div></section><section class="auth-card"><div class="eyebrow">AETHERIA · TÀI KHOẢN ONLINE</div><h2>${register?'Tạo hiệp sĩ mới':'Đăng nhập vào thế giới'}</h2><div class="auth-tabs"><button id="auth-login" class="${register?'':'selected'}">Đăng nhập</button><button id="auth-register" class="${register?'selected':''}">Tạo tài khoản</button></div><p>${register?'Tài khoản mới bắt đầu với nhân vật mới. Nhân vật chơi khách không chuyển sang tài khoản.':'Tiếp tục hành trình với nhân vật và hành trang đã lưu của bạn.'}</p><form id="auth-form"><label for="auth-user">Tên tài khoản</label><input id="auth-user" name="username" autocomplete="username" placeholder="3–24 chữ, số hoặc dấu gạch dưới" pattern="[A-Za-z0-9_]{3,24}" minlength="3" maxlength="24" required autocapitalize="none" spellcheck="false"><label for="auth-password">Mật khẩu (ít nhất 10 ký tự)</label><input id="auth-password" name="password" type="password" autocomplete="${register?'new-password':'current-password'}" minlength="10" maxlength="128" required>${register?'<label for="auth-confirm">Nhập lại mật khẩu</label><input id="auth-confirm" type="password" autocomplete="new-password" minlength="10" maxlength="128" required>':''}<button class="primary auth-submit" type="submit" ${ready?'':'disabled'}>${register?'Tạo tài khoản và vào game':'Đăng nhập và vào game'}</button><p id="auth-message" role="status"></p></form><button class="text-button" id="play-guest">${network.managed?'Tiếp tục chơi khách (không lưu DB)':'Tiếp tục chơi đơn'}</button></section></div>`);
   modal.classList.add('auth-modal');
   $('auth-login').onclick=()=>accountPanel('login');$('auth-register').onclick=()=>accountPanel('register');
-  $('play-guest').onclick=()=>{close();showScreen('world');};
+  $('play-guest').onclick=()=>{close();chooseRoom();};
   if (!ready) $('auth-message').textContent = network.managed?'Đăng nhập tạm thời chưa khả dụng. Bạn vẫn có thể khám phá bằng chế độ khách.':'Bạn đang chơi đơn. Kết nối máy chủ game để sử dụng tài khoản online.';
   $('auth-form').onsubmit = async event => {
     event.preventDefault();
@@ -241,7 +242,7 @@ function accountPanel(mode='login') {
     $('auth-message').textContent='Đang kết nối tài khoản…';
     try {
       await network.authenticate(register?'register':'login',$('auth-user').value.trim(),$('auth-password').value);
-      close();showScreen('world');toast(register?'Đã tạo tài khoản. Nhân vật sẽ được lưu online.':'Đã tải nhân vật từ database online.');
+      close();chooseRoom();toast(register?'Đã tạo tài khoản. Nhân vật sẽ được lưu online.':'Đã tải nhân vật từ database online.');
     } catch(error) {
       if($('auth-message')) {$('auth-password').value='';$('auth-message').textContent=error.message;button.disabled=false;}
     }
@@ -249,15 +250,25 @@ function accountPanel(mode='login') {
 }
 function updateRoomPanel() {
   if(!$('room-players')) return;
-  $('room-state').textContent=network.online?`Đã kết nối thời gian thực · ${network.room?.online || 1}/${network.room?.capacity || 20} người trong phòng`:network.managed?'Đang kết nối lại với máy chủ…':'Chưa kết nối máy chủ online.';
+  $('room-state').textContent=network.online?`Đã kết nối thời gian thực · ${network.room?.mode==='solo'?'Phòng đơn': 'Phòng online'} · ${network.room?.online || 1}/${network.room?.capacity || 20} người trong phòng`:network.managed?'Đang kết nối lại với máy chủ…':'Chưa kết nối máy chủ online.';
   const list=$('room-players');list.replaceChildren();
   if(network.online) for(const p of [{...game.p,self:true},...(game.others || [])]) {
     const row=document.createElement('li');row.textContent=`${p.self?'● Bạn: ':''}${p.name} · Cấp ${p.level}`;list.append(row);
   }
 }
+function chooseRoom() {
+  open(`<div class="eyebrow">CHỌN CHẾ ĐỘ CHƠI</div><h2>Hành trình của bạn</h2><div class="room-mode-grid"><button class="room-mode-card" data-room-mode="solo"><span>⌂</span><strong>Phòng đơn</strong><small>Khám phá và làm nhiệm vụ một mình. Quái và boss riêng.</small></button><button class="room-mode-card" data-room-mode="online" ${!network.managed?'disabled':''}><span>⚔</span><strong>Phòng online</strong><small>Gặp người chơi khác, phối hợp đánh boss và cùng nhận thưởng khi ở gần.</small></button></div><p>Nhân vật, hành trang và tiến độ nhiệm vụ được giữ khi đổi phòng.</p><p id="mode-message" role="status">${!network.managed?'Chế độ online cần máy chủ game đang chạy.':''}</p>`);
+  content.querySelectorAll('[data-room-mode]').forEach(button=>button.onclick=async()=>{
+    const buttons=[...content.querySelectorAll('[data-room-mode]')];buttons.forEach(b=>b.disabled=true);
+    $('mode-message').textContent='Đang vào phòng…';
+    try {await network.changeRoom(button.dataset.roomMode);close();showScreen('world');sync();}
+    catch(error){$('mode-message').textContent=error.message;buttons.forEach(b=>b.disabled=b.dataset.roomMode==='online'&&!network.managed);}
+  });
+}
 function roomPanel() {
   const internet=!!network.config?.publicUrl;
-  open(`<div class="eyebrow">CHƠI CÙNG BẠN BÈ</div><h2>Phòng online · ${internet?'Internet':'Wi-Fi/LAN'}</h2><p id="room-state" role="status"></p><p>${internet?'Mọi người có thể dùng các mạng khác nhau; chỉ cần Internet và cùng địa chỉ bên dưới.':'Mọi người dùng cùng Wi-Fi/LAN và mở cùng địa chỉ bên dưới.'} Mỗi người đăng ký một tài khoản riêng để lưu nhân vật.</p><label for="room-link">Link vào phòng</label><select id="room-link" aria-label="Địa chỉ phòng online"></select><div class="auth-actions"><button class="primary" id="copy-room">Sao chép link</button><button class="primary" id="room-account">${network.account?'Quản lý tài khoản':'Đăng nhập / Tạo tài khoản'}</button></div><p id="room-message" role="status"></p><ul class="room-players" id="room-players"></ul>${internet?'<p><a class="primary" href="/download/client.zip" download>Tải bản chơi online · Windows / Ubuntu</a></p><p>Bản tải về dùng cùng server này. Không cần cài database hoặc mở cổng router.</p>':'<p>Máy chủ phải tiếp tục chạy. Nếu máy khác không mở được link, kiểm tra cùng mạng, tường lửa và chế độ cách ly thiết bị Wi-Fi.</p>'}`);
+  open(`<div class="eyebrow">CHƠI CÙNG BẠN BÈ</div><h2>${network.room?.mode==='solo'?'Phòng đơn':'Phòng online'} · ${internet?'Internet':'Wi-Fi/LAN'}</h2><button class="primary" id="change-room-mode">Đổi phòng đơn / online</button><p id="room-state" role="status"></p><p>${network.room?.mode==='solo'?'Bạn đang ở phòng riêng. Đổi sang phòng online để gặp người chơi khác và cùng đánh boss.':internet?'Mọi người có thể dùng các mạng khác nhau; chỉ cần Internet và cùng địa chỉ bên dưới.':'Mọi người dùng cùng Wi-Fi/LAN và mở cùng địa chỉ bên dưới.'} Mỗi người đăng ký một tài khoản riêng để lưu nhân vật.</p><label for="room-link">Link vào phòng</label><select id="room-link" aria-label="Địa chỉ phòng online"></select><div class="auth-actions"><button class="primary" id="copy-room">Sao chép link</button><button class="primary" id="room-account">${network.account?'Quản lý tài khoản':'Đăng nhập / Tạo tài khoản'}</button></div><p id="room-message" role="status"></p><ul class="room-players" id="room-players"></ul>${internet?'<p><a class="primary" href="/download/client.zip" download>Tải bản chơi online · Windows / Ubuntu</a></p><p>Bản tải về dùng cùng server này. Không cần cài database hoặc mở cổng router.</p>':'<p>Máy chủ phải tiếp tục chạy. Nếu máy khác không mở được link, kiểm tra cùng mạng, tường lửa và chế độ cách ly thiết bị Wi-Fi.</p>'}`);
+  $('change-room-mode').onclick=chooseRoom;
   const local=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
   const links=network.managed?[...new Set([...(internet?[network.config.publicUrl]:local?[]:[location.origin]),...(network.config?.lanUrls || [])])]:[];
   for(const link of links) {const option=document.createElement('option');option.value=link;option.textContent=link;$('room-link').append(option);}
@@ -434,13 +445,14 @@ function decorateNpcDrawer(id) {
   const plate = document.createElement('div');
   plate.className = 'npc-nameplate';
   plate.textContent = npcObj?.name || id;
-  stage.append(body, bust, plate);
+  body.prepend(plate);
+  stage.append(body, bust);
   content.append(stage);
 }
 function npcPanel(id) {
-  if(id==='home-entry' || id==='home-exit') {
+  if(id==='home-entry' || id==='home-exit' || id==='yuna-home-entry') {
     game.keys.clear();game.target=null;game.analog=null;
-    if(network.managed) network.send(id==='home-entry'?'enter-home':'exit-home');else {game.changeHome(id==='home-entry');game.save(storage);}
+    if(network.managed) network.send(id==='yuna-home-entry'?'enter-yuna-home':id==='home-entry'?'enter-home':'exit-home');else {game.changeHome(id!=='home-exit',id==='yuna-home-entry'?'yuna':'player');game.save(storage);}
     sync();return;
   }
   if(activeScreen==='shop' && activeShopId===id) {shopPage(id);return;}
@@ -456,7 +468,10 @@ function npcPanel(id) {
 }
 function renderNpcPanel(id) {
   const p = game.p;
-  if(id==='petkeeper') {
+  if(id==='snow_ranger') {
+    open(`<div class="eyebrow">NỮ XẠ THỦ BẮC PHONG</div><h2>Cùng vượt qua bão tuyết?</h2><p>Mình là Yuna. Đường phía trước đầy sói tuyết và hộ vệ băng. Cho mình đi cùng nhé — khẩu súng trường này sẽ giúp bạn giữ khoảng cách với chúng.</p><p>Bắn <b>42 sát thương mỗi 1,4 giây</b>, tầm <b>21 m</b>. Đồng hành miễn phí đến khi bạn chết hoặc đăng xuất; sau đó hãy gặp lại Yuna.</p><button class="primary" id="invite-riflewoman" ${p.rifleAlly?'disabled':''}>${p.rifleAlly?'Yuna đang đồng hành':'Đồng ý, cùng đi nào!'}</button>`);
+    $('invite-riflewoman').onclick=async()=>{const button=$('invite-riflewoman');button.disabled=true;try{if(network.managed)await network.send('invite-riflewoman');else{game.inviteRiflewoman();game.save(storage);}npcPanel(id);sync();}catch(error){toast(error.message);button.disabled=false;}};
+  } else if(id==='petkeeper') {
     open(`<div class="eyebrow">CỬA HÀNG THÚ CƯNG · AN</div><p>Bạn có ${goldLabel()} vàng. Mua rồi mở túi đồ B để trang bị.</p>${petSection(true)}`);
     bindPets(()=>npcPanel(id));
   } else if (id === 'stable') {
@@ -776,6 +791,9 @@ function sync() {
   $('world-day').classList.toggle('night',sky.night);
   $('save-status').textContent = network.persistence?.error ? 'Chưa lưu được lên DB · đang thử lại' : network.account ? 'Nhân vật được lưu trên DB online' : network.managed ? 'Chơi khách · chưa lưu lên DB' : 'Lưu trên trình duyệt';
   const p = game.p;
+  const currentMap=mapAt(p);
+  $('map-tabs').hidden=p.scene==='home' || p.scene==='arena';
+  for(const tab of $('map-tabs').children) {const active=tab.dataset.map===currentMap.id;tab.classList.toggle('active',active);if(active)tab.setAttribute('aria-current','location');else tab.removeAttribute('aria-current');}
   $('utility-mount').hidden=!p.horse;
   const weapon=equippedWeapon(p);
   $('equipped-weapon').textContent=`${weapon.icon} ${weapon.name} · ${attackDamage(p)} sát thương · Tầm ${weapon.range}`;
@@ -784,7 +802,7 @@ function sync() {
   attackButton.title=`${weapon.name} · ${weapon.strength}`;
   const appearanceKey=JSON.stringify([p.armor,p.equippedGear]);
   if(appearanceKey!==portraitKey) {drawHudPortrait($('hero-portrait'),p);portraitKey=appearanceKey;}
-  document.querySelector('.map-card span').textContent=p.scene==='home'?'NHÀ CỦA BẠN':'THUNG LŨNG ÁNH DƯƠNG';
+  document.querySelector('.map-card span').textContent=p.scene==='home'?(p.homeId==='yuna'?'NHÀ CỦA YUNA':'NHÀ CỦA BẠN'):p.scene==='arena'?'ĐẤU TRƯỜNG':mapAt(p).name.toUpperCase();
   document.querySelector('.quest-float').hidden=p.scene==='home';
   $('hero-name').textContent = p.name;
   $('level').textContent = $('level-bottom').textContent = p.level;
@@ -823,7 +841,7 @@ function sync() {
   $('interact-hint').style.display = npc ? 'block' : 'none';
   $('interact-hint').textContent = npc ? `[E] ${npc.portal?npc.name:`Nói chuyện với ${npc.name}`}` : '';
 }
-$('go-home').onclick=()=>{const point=game.p.scene==='home'?HOME.exit:HOME.outside;navigate(point.x,point.y,game.p.scene==='home'?'Đến cửa và nhấn E để ra làng.':'Đang về nhà. Đến cửa và nhấn E để vào.');};
+$('go-home').onclick=()=>{const point=game.p.scene==='home'?HOME.exit:HOME.outside;navigate(point.x,point.y,game.p.scene==='home'?'Đến cửa và nhấn E để ra ngoài.':'Đang về nhà. Đến cửa và nhấn E để vào.');};
 function navigate(x, y, message) {
   if(game.p.scene==='home' && (x!==HOME.exit.x || y!==HOME.exit.y)) {toast('Ra khỏi nhà trước khi đi đến địa điểm khác.');return;}
   if(activeScreen !== 'world') showScreen('world');
@@ -991,10 +1009,12 @@ $('lobby-login').onclick = async () => {
     try {await network.join();} catch {toast('Chưa xác minh được phiên đăng nhập. Hãy kiểm tra kết nối rồi thử lại.');return;}
     finally {checkingSession=false;updateLobbySession();}
   }
-  if(network.account && network.phase!=='signed-out') showScreen('world');
+  if(network.account && network.phase!=='signed-out') chooseRoom();
   else accountPanel();
 };
+$('lobby-guest').onclick=()=>chooseRoom();
 $('lobby-room').onclick = roomPanel;
 document.querySelector('.quest-dropdown-body').append(document.querySelector('.quest-card'));
 $('lobby-info').append(document.querySelector('aside'));
+$('map-tabs').innerHTML=MAPS.map(m=>`<span data-map="${m.id}">${m.name}</span>`).join('');
 showScreen('lobby');

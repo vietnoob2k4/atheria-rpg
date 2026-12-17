@@ -1,11 +1,13 @@
+import {YUNA_CABIN} from './snow.js';
+import {mapAt,sameMap,transitionPoint,northPassage} from './maps.js';
 import { HOME, homeBlocked, homePortal } from './home.js';
 import { GEAR, normalizeGear, gearDefense } from './equipment.js';
 import { ATTRIBUTES, normalizeAttributes, attributeBonus } from './attributes.js';
 import { SAW_ORBIT, updateSawOrbit } from './saw-orbit.js';
 import { PETS, normalizePets, updatePet } from './pets.js';
 import { WEAPONS, equippedWeapon, weaponId, ownedWeapons, normalizeEquipment, attackDamage, WORLD_UNITS_PER_METRE } from './weapons.js';
-import { ALLIES, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
-import { bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
+import { ALLIES, updateRiflewoman, updateCompanion, updateHealer, updateSamuraiAlly, updateSpearAlly, updateDemonAlly } from './companion.js';
+import { frostPlan, frostImpact as applyFrostImpact, bossPlan, ogreImpact as applyOgreImpact, ogrePlan, samuraiPlan } from './boss-ai.js';
 import { WORLD, NPCS, npcPosition, OGRE_CAMP, SAMURAI_ARENA, ARENA, arenaBlocked, blocked, makeEnemies } from './world.js';
 import { makeGuards, updateGuards } from './guards.js';
 export const dayKey = (now = Date.now()) => Math.floor((now + 7 * 3600000) / 86400000);
@@ -58,6 +60,7 @@ export function freshPlayer() {
     companion: false,
     healer: false,
     samuraiAlly: false,
+    rifleAlly:false,
     spearAlly: false,
     demonAlly: false,
     skillLevels: {},
@@ -94,6 +97,7 @@ export function readSave(storage) {
     p.companion = s.player.companion === true;
     p.healer = s.player.healer === true;
     p.samuraiAlly = s.player.samuraiAlly === true;
+    p.rifleAlly=s.player.rifleAlly===true;
     p.spearAlly = s.player.spearAlly === true;
     p.demonAlly = s.player.demonAlly === true;
     const sl = s.player.skillLevels;
@@ -104,6 +108,7 @@ export function readSave(storage) {
     p.mounted = p.horse && s.player.mounted === true;
     Object.assign(p, normalizeEquipment(s.player),normalizePets(s.player),normalizeGear(s.player));
     p.scene=s.player.scene==='home'?'home':'world';
+    p.homeId=s.player.homeId==='yuna'?'yuna':'player';
     if(p.scene==='home') Object.assign(p,HOME.spawn);
     p.name = String(s.player.name || p.name).slice(0, 20);
     if (Number.isFinite(s.player.x) && Number.isFinite(s.player.y) && !(p.scene==='home'?homeBlocked(s.player.x,s.player.y):blocked(s.player.x,s.player.y))) {
@@ -153,6 +158,7 @@ export class Game {
     this.healer = player.healer ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.companion = player.companion ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.samuraiAlly = player.samuraiAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
+    this.rifleAlly=player.rifleAlly?{x:player.x,y:player.y,facing:player.facing||1,cooldown:0}:null;
     this.spearAlly = player.spearAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
     this.demonAlly = player.demonAlly ? {x:player.x, y:player.y, facing:player.facing || 1, cooldown:0} : null;
   }
@@ -212,18 +218,18 @@ export class Game {
   }
   combatTarget() {
     if(this.p.scene==='home') return null;
-    return this.enemies.find(e=>e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
+    return this.enemies.find(e=>sameMap(this.p,e) && e.id===this.combatTargetId && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600) || null;
   }
   selectTarget(id) {
     if(this.p.scene==='home') {this.combatTargetId=null;return false;}
     if(id===null) {this.combatTargetId=null;return true;}
-    const enemy=this.enemies.find(e=>e.id===id && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600);
+    const enemy=this.enemies.find(e=>sameMap(this.p,e) && e.id===id && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=600);
     if(!enemy) return false;
     this.combatTargetId=id;return true;
   }
   cycleTarget() {
     if(this.p.scene==='home') {this.combatTargetId=null;return;}
-    const enemies=this.enemies.filter(e=>!e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=400)
+    const enemies=this.enemies.filter(e=>sameMap(this.p,e) && !e.dead && e.hp>0 && Math.hypot(e.x-this.p.x,e.y-this.p.y)<=400)
       .sort((a,b)=>Math.hypot(a.x-this.p.x,a.y-this.p.y)-Math.hypot(b.x-this.p.x,b.y-this.p.y));
     if(!enemies.length) {this.combatTargetId=null;return;}
     const index=enemies.findIndex(e=>e.id===this.combatTargetId);
@@ -355,6 +361,7 @@ export class Game {
     }
     let hits = 0;
     for (const e of candidates) {
+      if(!sameMap(p,e)) continue;
       hits++;
       const critical=!skill && weapon.kind==='dagger' && this.weaponCombo%3===0;
       const damage=skill ? skill.damage+p.level*4+skillLv*12+weapon.skillBonus+attributeBonus(p,'attack') : Math.max(1,Math.round(attackDamage(p)*(critical?2:1)*(weapon.style==='shotgun'?1-.5*Math.hypot(e.x-p.x,e.y-p.y)/weapon.range:1)));
@@ -379,12 +386,12 @@ export class Game {
     if(e.dead) return;
     const p=this.p;
     e.dead = e.type === 'samurai' ? 240 : e.boss ? 180 : e.raider ? 45 : 12;
-    const gold = e.type === 'samurai' ? 1200 : e.boss ? 500 : e.type === 'oni' ? 35 : e.type === 'kitsune' ? 28 : e.type === 'slime' ? 8 : 18;
-    const xp = e.type === 'samurai' ? 3000 : e.boss ? 1200 : e.type === 'oni' ? 90 : e.type === 'kitsune' ? 70 : e.type === 'slime' ? 24 : 45;
+    const gold = e.goldReward || (e.type === 'samurai' ? 1200 : e.boss ? 500 : e.type === 'oni' ? 35 : e.type === 'kitsune' ? 28 : e.type === 'slime' ? 8 : 18);
+    const xp = e.xpReward || (e.type === 'samurai' ? 3000 : e.boss ? 1200 : e.type === 'oni' ? 90 : e.type === 'kitsune' ? 70 : e.type === 'slime' ? 24 : 45);
     p.gold += gold;
     this.gainXp(xp);
     if (e.type === 'slime' && p.quest === 1) p.kills++;
-    const label = e.type === 'oni' ? 'Quỷ Oni' : e.type === 'kitsune' ? 'Hồ ly' : e.type === 'slime' ? 'Slime xanh' : 'Sói rừng';
+    const label = e.name || (e.type === 'oni' ? 'Quỷ Oni' : e.type === 'kitsune' ? 'Hồ ly' : e.type === 'slime' ? 'Slime xanh' : 'Sói rừng');
     if (e.boss) this.emit('toast', `Bạn đã hạ ${e.name}! +${gold} vàng · +${xp} EXP`);
     else this.emit('log', `Hạ ${label} · +${gold} vàng`);
     if (p.quest === 1 && p.kills === 5) this.emit('toast', 'Đã hạ đủ 5 Slime! Trở về gặp Elara.');
@@ -452,6 +459,13 @@ export class Game {
     this.samuraiAlly={x:npc.x,y:npc.y,facing:1,cooldown:0};
     this.emit('toast','Ayaka đã đồng hành cùng bạn! Cô ấy sẽ theo sau và chém quái.');
     return true;
+  }
+  inviteRiflewoman() {
+    if(this.p.scene!=='world' || !this.nearNpc('snow_ranger','Yuna'))return false;
+    if(this.p.rifleAlly){this.emit('toast','Yuna đang đồng hành cùng bạn.');return false;}
+    const n=NPCS.find(n=>n.id==='snow_ranger');this.p.rifleAlly=true;
+    this.rifleAlly={x:n.x,y:n.y,facing:1,cooldown:0};
+    this.emit('toast','Yuna đã đồng hành. Cô ấy sẽ dùng súng trường hỗ trợ bạn!');return true;
   }
   toggleSpearAlly(follow = !this.p.spearAlly) {
     const npc = npcPosition(NPCS.find(n => n.id === 'pham_duc'),this.time);
@@ -590,7 +604,14 @@ export class Game {
     }
     return true;
   }
-  isBlocked(x,y) {return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
+  arriveAtMap(point,name) {
+    Object.assign(this.p,point);this.target=null;this.combatTargetId=null;this.orbitSaws=null;this.vfx=[];this.effects=[];
+    for(const [,key] of ALLIES) if(this[key])Object.assign(this[key],point,{path:[]});
+    if(this.petFollower)Object.assign(this.petFollower,point,{path:[]});
+    this.emit('toast',`Đã đến ${name}`);
+  }
+  frostImpact(e) {if(this.p.scene==='world' && sameMap(this.p,e))applyFrostImpact(this,e);}
+  isBlocked(x,y) {if((this.p.scene||'world')==='world' && !sameMap(this.p,{x,y})) return true;return this.p.scene==='arena'?arenaBlocked(x,y):this.p.scene==='home'?homeBlocked(x,y):blocked(x,y);}
   pvpStrike(type, opponentGame) {
     if (this.p.scene !== 'arena' || opponentGame?.p.scene !== 'arena') return false;
     const p = this.p, op = opponentGame.p;
@@ -609,21 +630,23 @@ export class Game {
     opponentGame.effects.push({ ...fx });
     return true;
   }
-  changeHome(enter) {
+  changeHome(enter,homeId='player') {
     if(enter && (this.p.scene||'world')!=='world') return false;
-    if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?'home-entry':'home-exit')) return false;
+    if((this.p.scene==='home')===enter || homePortal(this.p)?.id!==(enter?(homeId==='yuna'?'yuna-home-entry':'home-entry'):'home-exit')) return false;
     if(enter && this.p.mounted) this.toggleMount();
-    this.p.scene=enter?'home':'world';Object.assign(this.p,enter?HOME.spawn:HOME.outside);
+    const destination=this.p.homeId==='yuna'?YUNA_CABIN.outside:HOME.outside;
+    this.p.scene=enter?'home':'world';this.p.homeId=enter?homeId:null;Object.assign(this.p,enter?HOME.spawn:destination);
     this.keys.clear();this.analog=null;this.target=null;this.combatTargetId=null;
     this.orbitSaws=null;this.vfx=[];this.effects=[];this.attackAnim=0;
-    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.spearAlly,this.demonAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
-    this.emit('toast',enter?'Chào mừng về nhà!':'Bạn đã trở lại làng Ánh Dương.');return true;
+    for(const ally of [this.companion,this.healer,this.samuraiAlly,this.spearAlly,this.demonAlly,this.rifleAlly,this.petFollower]) if(ally) {ally.x=this.p.x;ally.y=this.p.y;ally.path=[];}
+    this.emit('toast',enter?(homeId==='yuna'?'Bạn đã vào nhà của Yuna.':'Chào mừng về nhà!'):'Bạn đã ra khỏi nhà.');return true;
   }
   nearestNPC() {
     const portal=homePortal(this.p);if(portal) return portal;
     if(this.p.scene==='home') return null;
     let best = null, bestD = 80;
     for (const raw of NPCS) {
+      if(!sameMap(this.p,raw)) continue;
       const n=npcPosition(raw,this.time);
       const d = Math.hypot(n.x - this.p.x, n.y - this.p.y);
       if (d < bestD) {best = n; bestD = d;}
@@ -676,12 +699,21 @@ export class Game {
       if (dx) p.facing = dx > 0 ? 1 : -1;
       const x = p.x + dx / n * step,
         y = p.y + dy / n * step;
+      const passage=(p.scene||'world')==='world'?northPassage(p,dy):null;
+      if(passage) {this.arriveAtMap(passage.point,passage.name);return;}
+      if((p.scene||'world')==='world' && mapAt(p).id!=='snow' && mapAt({x,y}).id!=='snow' && x>=0 && x<WORLD.width && y>=0 && y<WORLD.height && !sameMap(p,{x,y})) {
+        const from=mapAt(p),to=mapAt({x,y}),arrival=transitionPoint(from,to,{x,y},blocked);
+        if(arrival) {
+          this.arriveAtMap(arrival,to.name);return;
+        }
+      }
       if (!this.isBlocked(x, p.y)) p.x = x;
       if (!this.isBlocked(p.x, y)) p.y = y;
     }
     if(p.scene==='home') {this.effects=[];return;}
     updateSawOrbit(this,dt);
     updateCompanion(this,dt);
+    updateRiflewoman(this,dt);
     updateHealer(this,dt,maxHp(p));
     updateSamuraiAlly(this,dt);
     updateSpearAlly(this,dt);
@@ -700,7 +732,7 @@ export class Game {
   bossPlan(e, dt, p, distance) { return bossPlan(this, e, dt, p, distance); }
   ogrePlan(e, dt, p, distance) { return ogrePlan(this, e, dt, p, distance); }
   samuraiPlan(e, dt, p, distance) { return samuraiPlan(this, e, dt, p, distance); }
-  ogreImpact(e) { if(this.p.scene!=='home') applyOgreImpact(this, e); }
+  ogreImpact(e) { if(!sameMap(this.p,e)) return; if(this.p.scene!=='home') applyOgreImpact(this, e); }
   defeatPlayer() {
     this.dismissCompanions();
     const p = this.p;
@@ -716,6 +748,7 @@ export class Game {
     if(this.p.scene==='home') return;
     const p = this.p;
     for (const e of enemies) {
+      if(!sameMap(this.p,e)) continue;
       e.hit = Math.max(0, e.hit - dt);
       e.slow = Math.max(0, (e.slow || 0) - dt);
       e.stun = Math.max(0, (e.stun || 0) - dt);
@@ -725,6 +758,7 @@ export class Game {
           e.dead = 0;
           e.hp = e.maxHp;
           e.guardKill = false;
+          e.frostWind=0;e.frostCd=3;e.frostPulse=false;
           e.slamWind=0;e.slamBurst=0;e.slamPulse=false;e.slamCd=3;
           e.breathWind = 0;
           e.fire = 0;
@@ -749,10 +783,10 @@ export class Game {
         tx = p.x;
         ty = p.y;
       }
-      if (e.boss) ({tx,ty}=e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
+      if (e.boss) ({tx,ty}=e.type==='frostKing'?frostPlan(this,e,dt,p,distance):e.type==='ogre'?ogrePlan(this,e,dt,p,distance):e.type==='samurai'?samuraiPlan(this,e,dt,p,distance):bossPlan(this,e,dt,p,distance));
       const d = Math.hypot(tx - e.x, ty - e.y);
       if (d > 20) {
-        const speed = (e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38) * (e.slow > 0 ? .4 : 1);
+        const speed = (e.speed || (e.type==='samurai'?64:e.type==='ogre'?58:e.type === 'dragon' ? 52 : e.type === 'kitsune' ? 72 : e.type === 'oni' ? 56 : e.type === 'wolf' ? 65 : 38)) * (e.slow > 0 ? .4 : 1);
         const nx = e.x + (tx - e.x) / d * dt * speed,
           ny = e.y + (ty - e.y) / d * dt * speed;
         if (!blocked(nx, ny)) {
@@ -761,9 +795,10 @@ export class Game {
         }
       }
       e.attackTimer -= dt;
+      if(e.type==='frostKing' && (e.frostWind>0 || e.returning))continue;
       if(e.type==='ogre' && (e.slamWind>0 || e.slamPulse || e.returning)) continue;
       if (distance < (e.reach || 31) && e.attackTimer <= 0 && this.invulnerable <= 0) {
-        const damage = Math.max(1, (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8) - gearDefense(p) - attributeBonus(p,'defense'));
+        const damage = Math.max(1, (e.damage || (e.type==='samurai'?42:e.type==='ogre'?22:e.type === 'dragon' ? 30 : e.type === 'oni' ? 24 : e.type === 'kitsune' ? 20 : e.type === 'wolf' ? 14 : 8)) - gearDefense(p) - attributeBonus(p,'defense'));
         p.hp -= damage;
         e.attackTimer = 1.2;
         this.invulnerable = .45;

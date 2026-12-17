@@ -1,3 +1,5 @@
+import {SNOW,paintSnow,drawSnowEnemy,drawRiflewoman,drawYunaCampfire} from './snow.js';
+import {MAPS,mapAt,mapCamera,mapViewport} from './maps.js';
 import { HOME, VILLAGE_HOUSES, paintHome } from './home.js';
 import { drawKnight } from './hero-art.js';
 import { drawSawOrbits } from './saw-orbit.js';
@@ -156,6 +158,7 @@ export class Renderer {
     paintOgreCamp(c,(...args)=>this.rect(c,...args));
     paintSakuraLand(c,(...args)=>this.rect(c,...args),WORLD);
     buildCave(c, r);
+    paintSnow(c);
     // Village well and garden.
     r(585, 622, 45, 25, '#425951');
     r(581, 616, 52, 15, '#b8b29a');
@@ -639,6 +642,7 @@ export class Renderer {
     this.rect(c, bx - 1, by - 1, 122, 8, '#150a10'); this.rect(c, bx, by, Math.max(0, 120 * e.hp / e.maxHp), 6, '#d6422a'); this.rect(c, bx, by, Math.max(0, 120 * e.hp / e.maxHp), 2, '#ff8a6b');
   }
   enemy(c, e, t) {
+    if(['snowWolf','iceGolem','frostKing'].includes(e.type))return drawSnowEnemy(c,e,t);
     if(e.type==='ogre') return drawOgre(c,e,t,(...args)=>this.rect(c,...args));
     if(e.type==='samurai') return drawSamurai(c,e,t,(...args)=>this.rect(c,...args));
     if (e.type === 'dragon') return this.dragon(c, e, t);
@@ -692,9 +696,8 @@ export class Renderer {
   }
   render(game) {
     const box = this.canvas.getBoundingClientRect();
-    const w = Math.round(box.width),
-      h = Math.round(box.height),
-      dpr = Math.min(1.5, globalThis.window?.devicePixelRatio || 1);
+    let w = Math.max(1,Math.round(box.width)), h = Math.max(1,Math.round(box.height));
+    const dpr = Math.min(1.5, globalThis.window?.devicePixelRatio || 1);
     this.viewW = w;
     this.viewH = h;
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
@@ -702,21 +705,25 @@ export class Renderer {
       this.canvas.height = Math.round(h * dpr);
     }
     const c = this.ctx;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const scene=game.p.scene;
+    const bounds=scene==='home'?{w:HOME.width,h:HOME.height}:scene==='arena'?{w:ARENA.width,h:ARENA.height}:mapAt(game.p);
+    const viewport=mapViewport(bounds,w,h);
+    w=viewport.w;h=viewport.h;this.viewW=w;this.viewH=h;this.zoom=viewport.zoom;
+    c.setTransform(dpr*this.zoom,0,0,dpr*this.zoom,0,0);
     c.imageSmoothingEnabled = false;
     c.imageSmoothingQuality = 'high';
     this.player = game.p;
     const p = game.p;
     if(p.scene==='home') return this.renderHome(c,game,w,h);
     if (p.scene === 'arena') return this.renderArena(c, game, w, h);
-    this.cam.x = Math.max(0, Math.min(WORLD.width - w, p.x - w * .48));
-    this.cam.y = Math.max(0, Math.min(WORLD.height - h, p.y - h * .56));
-    const cx = Math.floor(this.cam.x), cy = Math.floor(this.cam.y);
-    c.clearRect(0, 0, w, h);
+    const region=mapAt(p);Object.assign(this.cam,mapCamera(region,p,w,h));
+    const cx = this.cam.x, cy = this.cam.y;
+    c.fillStyle='#0d1c26';c.fillRect(0,0,w,h);
     c.save();
     c.translate(-cx, -cy);
-    const sw = Math.min(w, WORLD.width - cx), sh = Math.min(h, WORLD.height - cy);
-    if (sw > 0 && sh > 0) c.drawImage(this.terrain, cx, cy, sw, sh, cx, cy, sw, sh);
+    c.beginPath();c.rect(region.x,region.y,region.w,region.h);c.clip();
+    const sx=Math.max(region.x,cx),sy=Math.max(region.y,cy),sw=Math.min(cx+w,region.x+region.w)-sx,sh=Math.min(cy+h,region.y+region.h)-sy;
+    if(sw>0 && sh>0)c.drawImage(this.terrain,sx,sy,sw,sh,sx,sy,sw,sh);
     // Animated water sparkles.
     for (let i = 0; i < 35; i++) {
       let y = (i * 33 + game.time * 10) % 1040,
@@ -724,6 +731,15 @@ export class Renderer {
       if (y > 470 && y < 548) continue;
       this.rect(c, x, y, 8, 1, '#bce5cb80');
     }
+    c.save();c.font='bold 11px sans-serif';c.fillStyle='#fff0b4';c.strokeStyle='#17313b';c.lineWidth=4;c.textAlign='center';
+    const edgeLabel=(text,x,y)=>{c.strokeText(text,x,y);c.fillText(text,x,y);};
+    const ri=MAPS.indexOf(region);
+    if(ri>0 && ri<4)edgeLabel('← '+MAPS[ri-1].name,region.x+100,510);
+    if(ri<3)edgeLabel(MAPS[ri+1].name+' →',region.x+region.w-100,510);
+    if(ri===0){edgeLabel('↓ Hang Rồng',610,1010);edgeLabel('↑ Bắc Phong · Rừng Tuyết',260,62);}
+    if(ri===4)edgeLabel('↑ Làng Ánh Dương',610,1090);
+    c.restore();
+    if(region.id==='snow')drawYunaCampfire(c,game.time);
     campAmbience(c,game.time,(...args)=>this.rect(c,...args));
     if (isTetSeason() && cx < 850 && cy < 950) {
       drawTetDecorations(c, (...args) => this.rect(c, ...args), game.time);
@@ -735,7 +751,8 @@ export class Renderer {
     })), ...NPCS.map(n=>npcPosition(n,game.time)).filter(n => vis(n.x, n.y)).map(n => ({
       y: n.y,
       draw: () => {
-        if(n.id==='healer') this.healer(c,n,0);
+        if(n.id==='snow_ranger') drawRiflewoman(c,n,0);
+        else if(n.id==='healer') this.healer(c,n,0);
         else if(n.id==='mercenary') this.soldier(c,n,0);
         else if(n.id==='sakura_samurai') drawFemaleSamurai(c,n,0,(...args)=>this.rect(c,...args));
         else if(n.id==='demon_queen') this.drawDemoness(c,n,game.time);
@@ -815,7 +832,8 @@ export class Renderer {
     }});
     const companions = game.companions || ALLIES.filter(([, key]) => game[key]).map(([kind, key]) => ({ ...game[key], kind, own: true }));
     for(const ally of companions) entities.push({y:ally.y,draw:()=>{
-      if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
+      if(ally.kind==='riflewoman')drawRiflewoman(c,ally,ally.walking?game.time:0);
+      else if(ally.kind==='healer') this.healer(c,ally,ally.walking?game.time:0);
       else if(ally.kind==='samurai') drawFemaleSamurai(c,ally,ally.walking?game.time:0,(...args)=>this.rect(c,...args));
       else if(ally.kind==='demon') this.drawDemoness(c,ally,game.time);
       else if(ally.kind==='spear') { this.person(c,ally.x,ally.y,'#3a6896',ally.walking?game.time:0,ally.facing,false); drawWeapon(c,'spear',ally.x,ally.y-12,1,ally.facing||1); }
@@ -892,10 +910,11 @@ export class Renderer {
     c.fillRect(0, 0, w, h);
     drawCaveAmbience(c, game, w, h, this.cam);
     this.drawDaylight(c,game,w,h);
+    if(region.id==='snow') {c.save();c.fillStyle='#f5fcffbb';for(let i=0;i<90;i++){const x=((hash(i+901)*w+game.time*(12+i%9))%w+w)%w,y=(hash(i+1201)*h+game.time*(20+i%17))%h;c.fillRect(x,y,i%4?2:3,i%4?2:3);}c.restore();}
     // Global rain & falling sakura petals in the eastern cherry blossom region.
     if (!this.reducedMotion) {
       c.save();
-      if ((worldSeconds(game) % 90) < 25) {
+      if (region.id!=='snow' && (worldSeconds(game) % 90) < 25) {
         c.strokeStyle = '#a8d8f055';
         c.lineWidth = 1;
         c.beginPath();
@@ -907,7 +926,7 @@ export class Renderer {
         }
         c.stroke();
       }
-      if (this.cam.x + w > 1950) {
+      if (region.id==='sakura') {
         for (let i = 0; i < 28; i++) {
           const px = ((hash(i * 19 + 5) * w + Math.sin(game.time * 1.4 + i) * 28 - game.time * 24) % w + w) % w;
           const py = ((hash(i * 23 + 9) * h + game.time * (28 + (i % 4) * 8)) % h + h) % h;
@@ -922,7 +941,7 @@ export class Renderer {
     const p = game.p;
     this.cam.x = Math.max(0, Math.min(ARENA.width - w, p.x - w * .5));
     this.cam.y = Math.max(0, Math.min(ARENA.height - h, p.y - h * .55));
-    const cx = Math.floor(this.cam.x), cy = Math.floor(this.cam.y);
+    const cx = this.cam.x, cy = this.cam.y;
     c.fillStyle = '#18141e';
     c.fillRect(0, 0, w, h);
     c.save();
@@ -996,7 +1015,7 @@ export class Renderer {
     c.restore();
   }
   renderHome(c,game,w,h) {
-    if(!this.homeTerrain) {this.homeTerrain=document.createElement('canvas');this.homeTerrain.width=HOME.width;this.homeTerrain.height=HOME.height;paintHome(this.homeTerrain.getContext('2d'));}
+    if(!this.homeTerrain || this.homeTerrainId!==(game.p.homeId||'player')) {this.homeTerrainId=game.p.homeId||'player';this.homeTerrain=document.createElement('canvas');this.homeTerrain.width=HOME.width;this.homeTerrain.height=HOME.height;paintHome(this.homeTerrain.getContext('2d'),game.p.homeId);}
     const p=game.p;
     this.cam.x=HOME.width>w?Math.max(0,Math.min(HOME.width-w,p.x-w/2)):(HOME.width-w)/2;
     this.cam.y=HOME.height>h?Math.max(0,Math.min(HOME.height-h,p.y-h/2)):(HOME.height-h)/2;
@@ -1010,31 +1029,16 @@ export class Renderer {
     const c = this.mini.getContext('2d'),
       w = this.mini.width,
       h = this.mini.height;
-    if (!this.miniBase || this.miniBase.width !== w || this.miniBase.height !== h) {
-      this.miniBase = document.createElement('canvas');
-      this.miniBase.width = w;
-      this.miniBase.height = h;
-      const mc = this.miniBase.getContext('2d');
-      mc.imageSmoothingEnabled = false;
-      mc.drawImage(this.terrain, 0, 0, w, h);
-      mc.fillStyle = '#264d35';
-      for (const t of TREES) mc.fillRect(t.x / WORLD.width * w - 2, t.y / WORLD.height * h - 2, 4, 4);
-      mc.fillStyle = '#f4d58c';
-      for (const n of NPCS) mc.fillRect(n.x / WORLD.width * w - 1, n.y / WORLD.height * h - 1, 3, 3);
-    }
-    c.imageSmoothingEnabled = false;
-    c.drawImage(this.miniBase, 0, 0);
-    c.fillStyle = '#7fb0ff';
-    for (const g of game.guards || []) c.fillRect(g.x / WORLD.width * w - 1, g.y / WORLD.height * h - 1, 3, 3);
-    for(const boss of game.enemies.filter(e=>e.boss && !e.dead)) {c.fillStyle=boss.type==='ogre'?'#ffc36d':'#ff7666';c.fillRect(boss.x/WORLD.width*w-2,boss.y/WORLD.height*h-2,5,5);}
-    c.fillStyle = '#f6edbc';
-    c.strokeStyle = '#314c40';
-    c.lineWidth = 1;
-    c.beginPath();
-    c.arc(game.p.x / WORLD.width * w, game.p.y / WORLD.height * h, 3, 0, 7);
-    c.fill();
-    c.stroke();
+    const m=mapAt(game.p);
+    c.imageSmoothingEnabled=false;c.clearRect(0,0,w,h);
+    c.drawImage(this.terrain,m.x,m.y,m.w,m.h,0,0,w,h);
+    const dot=(p,color,size=3)=>{if(mapAt(p).id!==m.id)return;c.fillStyle=color;c.fillRect((p.x-m.x)/m.w*w-size/2,(p.y-m.y)/m.h*h-size/2,size,size);};
+    for(const n of NPCS) dot(npcPosition(n,game.time),'#f4d58c');
+    for(const g of game.guards || [])dot(g,'#7fb0ff');
+    for(const e of game.enemies.filter(e=>e.boss && !e.dead))dot(e,'#ff7666',5);
+    dot(game.p,'#fff4bf',5);
   }
+
   screenToWorld(x, y) {
     const box = this.canvas.getBoundingClientRect();
     return {

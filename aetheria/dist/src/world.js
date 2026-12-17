@@ -1,6 +1,7 @@
+import {SNOW,snowBlocked,snowEnemies} from './snow.js';
 import { HOME, VILLAGE_HOUSES } from './home.js';
 export const WORLD = {
-  width: 3600,
+  width: 4800,
   height: 3100,
   spawn: {
     x: 520,
@@ -9,7 +10,7 @@ export const WORLD = {
 };
 export const SAMURAI_ARENA = Object.freeze({ x: 3300, y: 520, radius: 320 });
 export const OGRE_CAMP = Object.freeze({ x: 1710, y: 580, radius: 270, boss: { x: 1740, y: 570 }, fires: [{ x: 1560, y: 430 }, { x: 1870, y: 700 }], rocks: [{ x: 1470, y: 320, r: 24 }, { x: 1690, y: 290, r: 30 }, { x: 1910, y: 410, r: 26 }, { x: 1930, y: 790, r: 30 }, { x: 1620, y: 850, r: 25 }, { x: 1460, y: 770, r: 21 }] });
-export const NPCS = [{ id: 'petkeeper', name: 'An', role: 'Thú cưng · Mua và đồng hành', x: 680, y: 740, color: '#a99ec7' }, { id: 'stable', name: 'Dũng', role: 'Giữ ngựa · Thuê 200 vàng', x: 170, y: 480, color: '#bda070' }, { id: 'healer', name: 'Linh', role: 'Nữ pháp sư hồi máu · 100 vàng', x: 520, y: 710, color: '#b69acf' }, { id: 'mercenary', name: 'Bình', role: 'Lính thuê AK · 100 vàng', x: 640, y: 610, color: '#798b4e' }, { id: 'sakura_samurai', name: 'Ayaka', role: 'Nữ Samurai · Đồng hành miễn phí', x: 2075, y: 545, color: '#e8a2c8' }, { id: 'sakura_shrine', name: 'Đền Anh Đào', role: 'Thần kiếm · Nhấn E nhận kiếm', x: 2320, y: 420, color: '#ff96c5' }, { id: 'demon_queen', name: 'Kassy', role: 'Nữ Quỷ Hỏa Ngục · Kiếm lửa & Đồng hành', x: 720, y: 2845, color: '#d93842' }, { id: 'pham_duc', name: 'Phạm Đức Thi', role: 'Thương thủ · Đồng hành miễn phí', x: 1120, y: 850, color: '#3a6896' }, {
+export const NPCS = [{id:'snow_ranger',name:'Yuna',role:'Nữ xạ thủ Bắc Phong · Đồng hành miễn phí',x:4235,y:905,color:'#638da7'}, { id: 'petkeeper', name: 'An', role: 'Thú cưng · Mua và đồng hành', x: 680, y: 740, color: '#a99ec7' }, { id: 'stable', name: 'Dũng', role: 'Giữ ngựa · Thuê 200 vàng', x: 170, y: 480, color: '#bda070' }, { id: 'healer', name: 'Linh', role: 'Nữ pháp sư hồi máu · 100 vàng', x: 520, y: 710, color: '#b69acf' }, { id: 'mercenary', name: 'Bình', role: 'Lính thuê AK · 100 vàng', x: 640, y: 610, color: '#798b4e' }, { id: 'sakura_samurai', name: 'Ayaka', role: 'Nữ Samurai · Đồng hành miễn phí', x: 2075, y: 545, color: '#e8a2c8' }, { id: 'sakura_shrine', name: 'Đền Anh Đào', role: 'Thần kiếm · Nhấn E nhận kiếm', x: 2320, y: 420, color: '#ff96c5' }, { id: 'demon_queen', name: 'Kassy', role: 'Nữ Quỷ Hỏa Ngục · Kiếm lửa & Đồng hành', x: 720, y: 2845, color: '#d93842' }, { id: 'pham_duc', name: 'Phạm Đức Thi', role: 'Thương thủ · Đồng hành miễn phí', x: 1120, y: 850, color: '#3a6896' }, {
   id: 'alchemist',
   name: 'Mira',
   role: 'Nhà giả kim · Bình máu/mana',
@@ -94,6 +95,7 @@ export function arenaBlocked(x, y) {
   return x < 65 || x > 695 || y < 95 || y > 445;
 }
 export function blocked(x, y) {
+  if(x>=SNOW.x && x<SNOW.x+SNOW.w && y>=0 && y<SNOW.h) return snowBlocked(x,y);
   if(VILLAGE_HOUSES.some(h=>x>h.x+7 && x<h.x+h.width-7 && y>h.y+36 && y<h.y+h.height)) return true;
   const home = HOME.building; if (x > home.x && x < home.x + home.width && y > home.y + 30 && y < home.y + home.height) return true;
   if (y >= CAVE.top && (!inCave(x, y) || CAVE.pools.some(p => inEllipse(x, y, p.x, p.y, p.rx, p.ry)))) return true;
@@ -150,6 +152,7 @@ export function makeEnemies() {
     hp: type === 'slime' ? 45 : 85, maxHp: type === 'slime' ? 45 : 85,
     dead: 25 + (i - 11) * 20, hit: 0, attackTimer: 0, phase: hash(i) * 6.28, raider: true
   });
+  enemies.push(...snowEnemies());
   return enemies;
 }
 
@@ -163,3 +166,5 @@ for(let i=TREES.length-1;i>=0;i--) {
  const t=TREES[i];
  if((t.x>1020 && t.x<1220 && t.y>790 && t.y<910) || VILLAGE_HOUSES.some(h=>t.x>h.x-20 && t.x<h.x+h.width+20 && t.y>h.y-10 && t.y<h.y+h.height+50)) TREES.splice(i,1);
 }
+
+for(let i=TREES.length-1;i>=0;i--) if(Math.abs(TREES[i].x-260)<65 && TREES[i].y<115) TREES.splice(i,1);

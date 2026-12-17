@@ -102,3 +102,15 @@ export function samuraiPlan(game, e, dt, p, distance) {
   }
   return distance > 55 ? { tx: p.x, ty: p.y } : { tx: e.x, ty: e.y };
 }
+
+export function frostImpact(game,e) {
+ if(Math.hypot(game.p.x-e.frostX,game.p.y-e.frostY)<=155) hitPlayer(game,game.p,48,'#9ae4ff');
+}
+export function frostPlan(game,e,dt,p,distance) {
+ e.frostPulse=false;e.frostCd=Math.max(0,(e.frostCd||0)-dt);
+ if(distance>460 || Math.hypot(p.x-e.homeX,p.y-e.homeY)>470){e.returning=true;e.frostWind=0;e.hp=Math.min(e.maxHp,e.hp+25*dt);return {tx:e.homeX,ty:e.homeY};}
+ e.returning=false;
+ if(e.frostWind>0){e.frostWind=Math.max(0,e.frostWind-dt);if(!e.frostWind){e.frostPulse=true;frostImpact(game,e);game.vfx.push({type:'frost',x:e.frostX,y:e.frostY,radius:155,start:game.time,duration:1,color:'#9ae4ff'});}return {tx:e.x,ty:e.y};}
+ if(e.frostCd<=0 && distance<240){e.frostWind=1.3;e.frostCd=7;e.frostX=e.x;e.frostY=e.y;return {tx:e.x,ty:e.y};}
+ return distance>60?{tx:p.x,ty:p.y}:{tx:e.x,ty:e.y};
+}
