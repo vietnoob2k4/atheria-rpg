@@ -18,10 +18,10 @@ import { drawSkillEffects } from './vfx.js';
 import { WORLD, TREES, NPCS, npcPosition, OGRE_CAMP, ARENA, hash, riverX } from './world.js';
 const ALLY_NAMES = Object.fromEntries(ALLIES.map(([k, , name]) => [k, name]));
 const C = {
-  grass: '#66894e',
-  dark: '#567b43',
-  light: '#819d58',
-  path: '#b6ad77'
+  grass: '#6fa242',
+  dark: '#578734',
+  light: '#8bbd52',
+  path: '#c49d6e'
 };
 export class Renderer {
   constructor(canvas, mini) {
@@ -53,13 +53,25 @@ export class Renderer {
         y = hash(i * 5 + 2) * WORLD.height;
       r(x, y, hash(i) > 0.5 ? 3 : 2, 2, i % 3 === 0 ? C.dark : C.light);
     }
-    c.strokeStyle = '#9b9d68';
-    c.lineWidth = 83;
+    // Dense, clustered ground pixels break up the old flat green without
+    // obscuring the broad walkable lanes.
+    const grassShades=['#4d7844','#5d8948','#82aa54','#a5c668','#c3d277'];
+    for(let i=0;i<1750;i++) {
+      const x=hash(i*31+71)*WORLD.width, y=hash(i*37+19)*WORLD.height;
+      const size=2+Math.floor(hash(i*43+5)*4), shade=Math.floor(hash(i*47+3)*grassShades.length);
+      r(x,y,size+2,2,'#355d4138'); r(x,y-1,size,2,grassShades[shade]);
+      if(i%11===0) { r(x+2,y-3,2,2,'#d5df8a'); r(x-1,y-2,2,2,'#e8d99a'); }
+    }
+    c.strokeStyle = '#7e5c3d';
+    c.lineWidth = 85;
     c.lineCap = 'round';
     c.beginPath();
     c.moveTo(70, 610);
     c.bezierCurveTo(290, 700, 390, 480, 550, 510);
     c.bezierCurveTo(700, 510, 1000, 495, 1335, 600);
+    c.stroke();
+    c.strokeStyle = '#9e7a52';
+    c.lineWidth = 77;
     c.stroke();
     c.strokeStyle = C.path;
     c.lineWidth = 65;
@@ -87,10 +99,13 @@ export class Renderer {
     }
     for (let y = 0; y < 1040; y += 6) {
       const x = riverX(y);
-      r(x - 52, y, 104, 7, '#597d69');
-      r(x - 43, y, 86, 7, '#5eacb5');
-      r(x - 34, y, 65, 7, '#6bbec1');
-      for (let j = 0; j < 3; j++) r(x - 30 + hash(y + j) * 58, y + 2, 9, 2, '#9cd2c4');
+      r(x - 54, y, 108, 7, '#3f634f');
+      r(x - 45, y, 90, 7, '#4e8f99');
+      r(x - 36, y, 70, 7, '#5eb0b8');
+      r(x - 24, y, 46, 7, '#72c7c9');
+      r(x - 43, y + 1, 4, 5, '#b8e8dc88');
+      r(x + 39, y + 1, 4, 5, '#b8e8dc88');
+      for (let j = 0; j < 3; j++) r(x - 28 + hash(y + j) * 54, y + 2, 10, 2, '#b8ebe0aa');
     }
     r(722, 475, 150, 72, '#514b38');
     for (let x = 725; x < 871; x += 12) {
@@ -130,11 +145,25 @@ export class Renderer {
         r(x, 771, 41, 4, '#a39765');
       }
     }
-    for (const [x, y] of [[640, 430], [370, 720], [1300, 730], [1140, 240], [880, 830]]) {
-      r(x - 9, y - 4, 20, 12, '#556b62');
-      r(x - 6, y - 10, 14, 12, '#9ba696');
-      r(x - 3, y - 12, 8, 4, '#bac1a4');
-    }
+    // Outlined chunky boulders & fluffy pixel bushes.
+    const rock = (x, y, s = 1) => {
+      r(x - 11 * s, y - 2 * s, 24 * s, 10 * s, '#251a1e66');
+      r(x - 10 * s, y - 10 * s, 20 * s, 14 * s, '#251a1e');
+      r(x - 8 * s, y - 8 * s, 16 * s, 10 * s, '#6d5e59');
+      r(x - 7 * s, y - 10 * s, 12 * s, 7 * s, '#8d7f76');
+      r(x - 5 * s, y - 9 * s, 8 * s, 3 * s, '#b8aba0');
+    };
+    const bush = (x, y, s = 1) => {
+      r(x - 13 * s, y - 1 * s, 28 * s, 9 * s, '#1c2b1e55');
+      r(x - 12 * s, y - 12 * s, 24 * s, 14 * s, '#1f181c');
+      r(x - 9 * s, y - 15 * s, 18 * s, 15 * s, '#1f181c');
+      r(x - 10 * s, y - 10 * s, 20 * s, 10 * s, '#356c36');
+      r(x - 8 * s, y - 13 * s, 16 * s, 10 * s, '#4c8e3f');
+      r(x - 6 * s, y - 12 * s, 11 * s, 5 * s, '#74b54a');
+      r(x - 4 * s, y - 11 * s, 5 * s, 2 * s, '#9ad05e');
+    };
+    for (const [x, y] of [[640, 430], [370, 720], [1300, 730], [1140, 240], [880, 830], [395, 575], [565, 650]]) rock(x, y, 1);
+    for (const [x, y] of [[210, 430], [670, 390], [680, 620], [260, 795], [705, 445], [705, 565], [915, 445], [915, 575]]) bush(x, y, 1.1);
     // Baked details keep the animated scene inexpensive.
     for (let i = 0; i < 700; i++) {
       const x = 20 + hash(i * 19) * 1400, y = 20 + hash(i * 23) * 1000;
@@ -229,24 +258,93 @@ export class Renderer {
       r(x, 578, 10, 7, col);
       r(x + 2, 576, 4, 2, '#f1d68a');
     }
-    // Barrels, crates and sacks.
+    // Barrels, crates and sacks with crisp 16-bit dark outlines.
     const barrel = (x, y) => {
-      r(x + 2, y + 18, 20, 4, '#233a3440');
-      r(x, y, 18, 20, '#7a5636');
-      r(x + 2, y, 3, 20, '#a37a4b');
-      r(x, y + 4, 18, 2, '#4b3a2a');
-      r(x, y + 14, 18, 2, '#4b3a2a');
+      r(x + 1, y + 18, 20, 5, '#1e15184d');
+      r(x - 1, y - 1, 20, 22, '#25191d');
+      r(x, y, 18, 20, '#8d623b');
+      r(x + 2, y + 1, 4, 18, '#b5844e');
+      r(x + 13, y + 1, 4, 18, '#694529');
+      r(x, y + 4, 18, 2, '#3d3033');
+      r(x, y + 14, 18, 2, '#3d3033');
+      r(x + 2, y - 1, 14, 2, '#c89b60');
     };
     const crate = (x, y) => {
-      r(x + 2, y + 17, 22, 4, '#233a3440');
-      r(x, y, 22, 18, '#9a7648');
-      r(x + 2, y + 2, 18, 14, '#b88d57');
-      r(x, y, 22, 2, '#6c5232');
-      r(x + 10, y, 2, 18, '#6c5232');
+      r(x + 1, y + 17, 24, 5, '#1e15184d');
+      r(x - 1, y - 1, 24, 20, '#25191d');
+      r(x, y, 22, 18, '#9e7545');
+      r(x + 2, y + 2, 18, 14, '#bf9156');
+      r(x, y, 22, 2, '#694a2c');
+      r(x + 10, y, 2, 18, '#694a2c');
+      r(x + 2, y + 2, 18, 2, '#d9ad6c');
     };
+    const sack = (x, y) => {
+      r(x, y + 12, 18, 4, '#1e15184d');
+      r(x - 1, y + 2, 18, 13, '#25191d');
+      r(x + 3, y - 2, 10, 6, '#25191d');
+      r(x, y + 3, 16, 11, '#b5a27d');
+      r(x + 2, y + 4, 7, 7, '#d4c39c');
+      r(x + 4, y - 1, 8, 4, '#d4c39c');
+      r(x + 4, y + 2, 8, 2, '#735338');
+    };
+    const tent = (x, y, w, h, c1, c2, trim) => {
+      r(x + 4, y + h - 4, w, 10, '#1e151855');
+      r(x - 2, y + 12, w + 4, h - 10, '#25191d');
+      r(x + w * .2, y, w * .6, 16, '#25191d');
+      for (let i = 0; i < 6; i++) {
+        const sw = Math.ceil(w / 6), sx = x + i * sw;
+        r(sx, y + 14, sw, h - 14, i % 2 ? c2 : c1);
+        r(sx, y + h - 5, sw, 5, '#25191d');
+        r(sx + 1, y + h - 6, sw - 2, 4, trim);
+      }
+      r(x + w * .25, y + 2, w * .5, 14, c1);
+      r(x + w * .38, y + 2, w * .24, 14, c2);
+      // Dark tent interior opening
+      r(x + w * .35, y + h - 22, w * .3, 20, '#1e1720');
+      r(x + w * .38, y + h - 19, w * .24, 17, '#2d222d');
+      // Ridge pole finials
+      r(x + w * .48, y - 4, 4, 6, '#e2c67b');
+    };
+    // Adventurers' camp tents around the village outskirts
+    tent(585, 290, 86, 56, '#b8423a', '#e9dec0', '#d8a64e');
+    tent(625, 650, 84, 54, '#7d4b94', '#e5dcf0', '#c79ce0');
+    tent(110, 568, 76, 50, '#36586e', '#58824b', '#87a86b');
+    // Campfire + simmering iron cauldron + log benches in the plaza south
+    const fx = 472, fy = 626;
+    r(fx - 18, fy - 4, 36, 14, '#25191d');
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * Math.PI * 2;
+      r(fx + Math.cos(a) * 14 - 4, fy + Math.sin(a) * 5 - 2, 8, 6, i % 2 ? '#8d7f76' : '#6d5e59');
+    }
+    r(fx - 7, fy - 2, 14, 7, '#ff7a2b');
+    r(fx - 4, fy - 5, 8, 7, '#ffd25a');
+    r(fx - 11, fy - 16, 22, 14, '#25191d');
+    r(fx - 9, fy - 14, 18, 10, '#3f3842');
+    r(fx - 7, fy - 15, 14, 3, '#635c68');
+    r(fx - 6, fy - 14, 12, 2, '#62c47c');
+    // Log benches around campfire
+    r(fx - 28, fy + 10, 56, 8, '#25191d'); r(fx - 26, fy + 11, 52, 5, '#8a5d3b'); r(fx - 24, fy + 12, 48, 2, '#b07b4f');
+    // Crystal crate & glowing potion table near Mira (350, 520)
+    crate(310, 524);
+    r(313, 514, 5, 12, '#25191d'); r(314, 515, 3, 10, '#3dc5e0');
+    r(319, 511, 6, 15, '#25191d'); r(320, 512, 4, 13, '#7ef5ff');
+    r(326, 516, 5, 10, '#25191d'); r(327, 517, 3, 8, '#b474e8');
+    r(372, 514, 24, 16, '#25191d'); r(374, 516, 20, 12, '#9a6d43');
+    r(376, 508, 6, 9, '#25191d'); r(377, 509, 4, 7, '#e85d75');
+    r(384, 506, 6, 11, '#25191d'); r(385, 507, 4, 9, '#5ec9f0');
+    // Grindstone & weapon rack near Gorn (180, 620)
+    r(140, 616, 24, 14, '#25191d'); r(142, 622, 20, 6, '#7a5232');
+    r(146, 608, 12, 14, '#25191d'); r(148, 610, 8, 10, '#9ba0a6'); r(150, 611, 4, 4, '#cfd5db');
+    r(198, 602, 22, 22, '#25191d'); r(200, 604, 18, 18, '#7a5232');
+    r(203, 598, 3, 22, '#b9c4cc'); r(211, 598, 4, 22, '#9aa6b0'); r(210, 598, 8, 6, '#d96b52');
+    // Stacked books & treasure chest near Elara / plaza
+    r(438, 434, 24, 16, '#25191d'); r(440, 436, 20, 12, '#7d4e2d'); r(440, 436, 20, 3, '#d9b563'); r(448, 441, 4, 4, '#f5d77f');
+    r(385, 448, 14, 10, '#25191d'); r(386, 449, 12, 4, '#b8423a'); r(386, 454, 12, 3, '#3f6d86');
+    // Monster skull trophy on rock near camp
+    r(688, 314, 16, 12, '#25191d'); r(690, 316, 12, 8, '#ebe3cc'); r(692, 319, 2, 2, '#25191d'); r(698, 319, 2, 2, '#25191d');
     barrel(402, 606); barrel(422, 610); crate(398, 580);
     barrel(330, 680); crate(325, 705);
-    r(224, 646, 16, 14, '#d4c9a0'); r(228, 642, 8, 6, '#c2b78c');
+    sack(224, 646); sack(392, 622); sack(608, 692);
     // Notice board near the plaza.
     r(396, 506, 4, 36, '#6c5232'); r(432, 506, 4, 36, '#6c5232');
     r(392, 496, 48, 30, '#8b6650');
@@ -328,72 +426,38 @@ export class Renderer {
     drawWeapon(c, 'infernoBlade', x, y - 14, .9, s);
   }
   house(c, x, y, w, h, roof) {
-    c.save();
-    // Soft ground shadow
-    c.fillStyle = 'rgba(20, 34, 28, 0.28)';
-    c.beginPath();
-    c.roundRect(x + 8, y + h - 8, w, 18, 8);
-    c.fill();
-    // Timber-framed wall with gradient
-    const wg = c.createLinearGradient(0, y + 36, 0, y + h);
-    wg.addColorStop(0, '#dfd2ab');
-    wg.addColorStop(1, '#b8a880');
-    c.fillStyle = wg;
-    c.beginPath();
-    c.roundRect(x + 7, y + 36, w - 14, h - 36, 4);
-    c.fill();
-    // Stone foundation
-    c.fillStyle = '#7d7660';
-    c.fillRect(x + 7, y + h - 14, w - 14, 14);
-    // Wooden door
-    c.fillStyle = '#5e442f';
-    c.beginPath();
-    c.roundRect(x + w * .42, y + h - 48, 29, 48, [12, 12, 0, 0]);
-    c.fill();
-    c.fillStyle = '#8a6745';
-    c.beginPath();
-    c.roundRect(x + w * .44, y + h - 44, 23, 44, [10, 10, 0, 0]);
-    c.fill();
-    c.fillStyle = '#f0cf7b';
-    c.beginPath();
-    c.arc(x + w * .54, y + h - 22, 2.5, 0, Math.PI * 2);
-    c.fill();
-    // Warm glowing windows
-    for (const xx of [x + 25, x + w - 48]) {
-      c.fillStyle = '#524938';
-      c.beginPath();
-      c.roundRect(xx, y + h - 51, 23, 27, 4);
-      c.fill();
-      const win = c.createRadialGradient(xx + 11, y + h - 38, 2, xx + 11, y + h - 38, 14);
-      win.addColorStop(0, '#fff0b3');
-      win.addColorStop(1, '#689aa0');
-      c.fillStyle = win;
-      c.fillRect(xx + 3, y + h - 48, 17, 20);
-      c.fillStyle = '#c0b68c';
-      c.fillRect(xx + 11, y + h - 48, 2, 20);
-      c.fillRect(xx + 3, y + h - 39, 17, 2);
+    const r=(a,b,d,e,col)=>this.rect(c,a,b,d,e,col), cx=Math.round(x), cy=Math.round(y), ww=Math.round(w), hh=Math.round(h);
+    // Crisp, hand-built cottage silhouette with a deep cast shadow.
+    r(cx+10,cy+hh-7,ww-2,13,'#354b3b'); r(cx+17,cy+hh-4,ww-20,5,'#263d35');
+    r(cx+7,cy+36,ww-14,hh-48,'#5a4938');
+    r(cx+11,cy+39,ww-22,hh-54,'#d5c49a');
+    r(cx+14,cy+43,ww-28,hh-60,'#e4d6b3');
+    // Timber framing and stone footing.
+    r(cx+8,cy+38,ww-16,5,'#604a36'); r(cx+10,cy+hh-17,ww-20,9,'#75664e');
+    for(let i=0;i<ww-24;i+=18) { r(cx+12+i,cy+hh-15,12,2,'#9b8965'); r(cx+12+i,cy+hh-11,8,2,'#514d40'); }
+    r(cx+14,cy+43,5,hh-62,'#795c3f'); r(cx+ww-19,cy+43,5,hh-62,'#795c3f');
+    // Recessed door, plank highlights and warm pixel windows.
+    const dx=cx+Math.round(ww*.44), doorY=cy+hh-47;
+    r(dx-3,doorY-2,31,49,'#4c3b30'); r(dx,doorY,25,47,'#80583a'); r(dx+3,doorY+3,18,43,'#956a43');
+    r(dx+5,doorY+7,2,36,'#69492f'); r(dx+17,doorY+7,2,36,'#69492f'); r(dx+19,doorY+24,3,3,'#f0cd72');
+    for(const xx of [cx+24,cx+ww-47]) {
+      r(xx-3,cy+hh-53,27,31,'#514337'); r(xx,cy+hh-50,21,25,'#d89954');
+      r(xx+3,cy+hh-47,15,19,'#f3cc78'); r(xx+9,cy+hh-47,3,19,'#76533a'); r(xx+3,cy+hh-38,15,3,'#76533a');
+      r(xx+5,cy+hh-45,4,4,'#fff0b0');
     }
-    // Pitched shingled roof
-    const rg = c.createLinearGradient(0, y, 0, y + 56);
-    rg.addColorStop(0, roof);
-    rg.addColorStop(1, '#2c2224');
-    c.fillStyle = rg;
-    c.beginPath();
-    c.moveTo(x + 26, y);
-    c.lineTo(x + w - 26, y);
-    c.lineTo(x + w + 6, y + 54);
-    c.lineTo(x - 6, y + 54);
-    c.closePath();
-    c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.16)';
-    c.lineWidth = 1.5;
-    c.stroke();
-    // Chimney
-    c.fillStyle = '#7c7b6a';
-    c.fillRect(x + 18, y + 2, 19, 23);
-    c.fillStyle = '#aaa28b';
-    c.fillRect(x + 15, y - 2, 24, 7);
-    c.restore();
+    // Layered roof planes, dark eaves, ridge and staggered shingles.
+    r(cx-9,cy+47,ww+18,10,'#25191e');
+    c.fillStyle='#25191e'; c.beginPath(); c.moveTo(cx+23,cy-2); c.lineTo(cx+ww/2,cy-10); c.lineTo(cx+ww-23,cy-2); c.lineTo(cx+ww+10,cy+49); c.lineTo(cx-10,cy+49); c.closePath(); c.fill();
+    c.fillStyle=roof; c.beginPath(); c.moveTo(cx+25,cy); c.lineTo(cx+ww/2,cy-8); c.lineTo(cx+ww-25,cy); c.lineTo(cx+ww+7,cy+48); c.lineTo(cx-7,cy+48); c.closePath(); c.fill();
+    c.fillStyle='rgba(20,24,25,.34)'; c.beginPath(); c.moveTo(cx+ww/2,cy-8); c.lineTo(cx+ww-25,cy); c.lineTo(cx+ww+7,cy+48); c.lineTo(cx+ww/2,cy+40); c.closePath(); c.fill();
+    r(cx+25,cy+2,ww-50,4,'#ffffff30');
+    for(let row=0;row<4;row++) { const yy=cy+10+row*9, inset=14+row*3; for(let xx=cx-inset+(row%2?8:0);xx<cx+ww+inset;xx+=16) {
+      const shade=(xx+row*7)%3===0?'#ffffff24':(xx+row)%2?'#17182025':'#ffffff12';
+      r(xx,yy,13,2,shade); r(xx+2,yy+2,9,1,'#302a2a55');
+    }}
+    r(cx+ww/2-3,cy-7,6,50,'#ffffff17');
+    // Small chimney tucked behind the roof.
+    r(cx+16,cy+3,22,26,'#25191e'); r(cx+18,cy+5,18,23,'#6b6256'); r(cx+15,cy,24,6,'#25191e'); r(cx+16,cy+1,22,5,'#b5aa91'); r(cx+20,cy+8,4,14,'#8f8472');
   }
   tree(c, t) {
     const x = t.x,
@@ -408,23 +472,40 @@ export class Renderer {
       sprite.height = 124;
       const sc = sprite.getContext('2d');
       const block = (a, b, w, h, col) => this.rect(sc, a + 50, b + 112, w, h, col);
-      block(-7, -47, 15, 49, '#354335');
-      block(-4, -43, 7, 44, '#795b3d');
-      block(-2, -39, 3, 39, '#b08b51');
-      block(-12, -1, 10, 4, '#4a5135');
-      block(5, -2, 10, 5, '#4a5135');
-      const colors = ['#213f39', '#2c5440', '#396b45', '#4b8050', '#639451', '#8eae62'];
-      for (const [cx, cy, radius] of [[-19, -49, 23], [19, -53, 25], [0, -78, 28], [-19, -73, 20], [8, -96, 17]]) {
+      // Outlined gnarled trunk and flared roots
+      block(-9, -48, 19, 50, '#1e1518');
+      block(-15, -3, 12, 6, '#1e1518');
+      block(4, -3, 12, 6, '#1e1518');
+      block(-6, -45, 13, 46, '#7a4b2b');
+      block(-4, -43, 6, 43, '#a06a3f');
+      block(-13, -1, 9, 4, '#7a4b2b');
+      block(5, -1, 9, 4, '#7a4b2b');
+      const colors = ['#1e3e27', '#2b5930', '#3d7939', '#569c42', '#78be4c', '#a2d45e'];
+      const blobs = [[-19, -49, 23], [19, -53, 25], [0, -78, 28], [-19, -73, 20], [8, -96, 17]];
+      // Outer dark pixel border
+      for (const [cx, cy, radius] of blobs) {
+        for (let row = -radius - 2; row <= radius + 2; row += 3) {
+          const r2 = (radius + 3) * (radius + 3) - row * row;
+          if (r2 <= 0) continue;
+          const half = Math.floor(Math.sqrt(r2) / 3) * 3;
+          block(cx - half, cy + row, half * 2 + 3, 4, '#1b1417');
+        }
+      }
+      for (const [cx, cy, radius] of blobs) {
         for (let row = -radius; row <= radius; row += 4) {
           const half = Math.floor(Math.sqrt(radius * radius - row * row) / 4) * 4;
-          block(cx - half, cy + row, half * 2 + 4, 4, colors[1]);
+          const rim=Math.abs(row)>radius-5?colors[0]:colors[1];
+          block(cx - half, cy + row, half * 2 + 4, 4, rim);
+          if(Math.abs(row)<radius-5 && half>8) block(cx-half+4,cy+row,half*2-4,3,colors[2]);
         }
         for (let j = 0; j < 46; j++) {
           const dx = (hash(j * 7 + cx + variant) - .5) * radius * 1.7;
           const dy = (hash(j * 11 + cy + variant) - .5) * radius * 1.6;
           if (dx * dx + dy * dy > radius * radius * .7) continue;
           const shade = Math.max(0, Math.min(5, Math.floor(3 - dy / radius * 2 - dx / radius)));
-          block(cx + Math.round(dx / 3) * 3, cy + Math.round(dy / 3) * 3, 7, 4, colors[shade]);
+          const px=cx + Math.round(dx / 3) * 3, py=cy + Math.round(dy / 3) * 3;
+          block(px,py,7,4,colors[shade]);
+          if(shade>=4 && j%3===0) block(px+1,py,3,2,colors[5]);
         }
       }
       this.treeSprites.set(variant, sprite);
@@ -437,96 +518,49 @@ export class Renderer {
   }
   person(c, x, y, color, time = 0, facing = 1, hero = false, weapon = 'sword', appearance = {}) {
     if(hero) return drawKnight(c,x,y,time,facing,weapon,color,appearance);
-    const walk = Math.sin(time * 12) * 3;
+    const walk = time ? Math.sin(time * 12) * 2.5 : 0;
     const bob = time ? Math.abs(Math.sin(time * 12)) * -1.5 : 0;
+    const r = (dx, dy, w, h, col) => this.rect(c, dx, dy, w, h, col);
     c.save();
-    // Soft ground shadow
-    c.fillStyle = 'rgba(14, 24, 22, 0.35)';
+    // Crisp dark ground shadow
+    c.fillStyle = 'rgba(22, 14, 18, 0.38)';
     c.beginPath();
     c.ellipse(x, y + 1, 14, 5, 0, 0, Math.PI * 2);
     c.fill();
-    c.translate(x, y + bob);
+    c.translate(Math.round(x), Math.round(y + bob));
     c.scale(facing, 1);
 
-    // Legs & boots
-    c.fillStyle = '#2d3442';
-    c.beginPath();
-    c.roundRect(-7, -14, 5, 13 + walk * .4, 2.5);
-    c.roundRect(2, -14, 5, 13 - walk * .4, 2.5);
-    c.fill();
-    c.fillStyle = '#4e4237';
-    c.beginPath();
-    c.ellipse(-4.5, -1 + walk * .4, 4.5, 2.5, 0, 0, Math.PI * 2);
-    c.ellipse(4.5, -1 - walk * .4, 4.5, 2.5, 0, 0, Math.PI * 2);
-    c.fill();
-
-    // Flowing cape for hero
-    if (hero) {
-      const flutter = Math.sin(time * 8) * 3;
-      const cg = c.createLinearGradient(-14, -32, -6, -4);
-      cg.addColorStop(0, '#2c5375');
-      cg.addColorStop(1, '#1b344d');
-      c.fillStyle = cg;
-      c.beginPath();
-      c.moveTo(-6, -31);
-      c.quadraticCurveTo(-18 + flutter, -18, -15 + flutter, -4);
-      c.lineTo(4, -5);
-      c.closePath();
-      c.fill();
+    // Outlined legs & boots
+    for (const [lx, step] of [[-7, walk * .5], [2, -walk * .5]]) {
+      r(lx - 1, -15, 7, 15 + step, '#23171b');
+      r(lx, -14, 5, 11 + step, '#363b4a');
+      r(lx - 1, -4 + step, 8, 5, '#23171b');
+      r(lx, -3 + step, 6, 3, '#6b4730');
     }
-
-    // Torso / tunic with shading
-    const tg = c.createLinearGradient(0, -32, 0, -12);
-    tg.addColorStop(0, color);
-    tg.addColorStop(1, '#26303d');
-    c.fillStyle = tg;
-    c.beginPath();
-    c.roundRect(-10, -31, 20, 19, 6);
-    c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.18)';
-    c.lineWidth = 1;
-    c.stroke();
-
-    // Belt & buckle
-    c.fillStyle = '#5a4632';
-    c.fillRect(-9, -17, 18, 3.5);
-    c.fillStyle = '#e8c872';
-    c.fillRect(-2, -17.5, 4, 4.5);
-
-    // Shoulders
-    c.fillStyle = hero ? '#b8c7c9' : '#c9b489';
-    c.beginPath();
-    c.ellipse(-10, -28, 4.5, 3.5, 0, 0, Math.PI * 2);
-    c.ellipse(10, -28, 4.5, 3.5, 0, 0, Math.PI * 2);
-    c.fill();
-
-    // Head
-    c.fillStyle = '#ebcaa0';
-    c.beginPath();
-    c.arc(0, -39, 8.5, 0, Math.PI * 2);
-    c.fill();
-
-    // Hair / Helmet
-    c.fillStyle = hero ? '#cad2cc' : '#5e4b36';
-    c.beginPath();
-    c.arc(0, -41, 9.2, Math.PI * .95, Math.PI * 2.05);
-    c.fill();
-
-    // Eye
-    c.fillStyle = '#253138';
-    c.beginPath();
-    c.ellipse(4, -38.5, 1.4, 2, 0, 0, Math.PI * 2);
-    c.fill();
-
-    if (hero) {
-      // Knight plume
-      c.fillStyle = '#c94c4c';
-      c.beginPath();
-      c.ellipse(-1, -52, 4, 5, -0.3, 0, Math.PI * 2);
-      c.fill();
-    }
+    // Outlined tunic & arms
+    r(-12, -34, 24, 21, '#23171b');
+    r(-10, -32, 20, 17, color);
+    r(-8, -31, 10, 12, 'rgba(255,255,255,0.16)');
+    r(-10, -21, 20, 6, 'rgba(20,14,18,0.18)');
+    r(-14, -31, 4, 13, '#23171b'); r(-13, -30, 3, 9, color); r(-13, -21, 3, 3, '#efc599');
+    r(10, -31, 4, 13, '#23171b'); r(10, -30, 3, 9, color); r(10, -21, 3, 3, '#efc599');
+    // Belt & gold buckle
+    r(-10, -19, 20, 4, '#4e3524');
+    r(-2, -19, 5, 4, '#f0cc6c');
+    // Outlined chibi head & expressive pixel eyes
+    r(-10, -52, 20, 19, '#23171b');
+    r(-8, -50, 16, 15, '#e8b68c');
+    r(-6, -47, 13, 11, '#f4cba4');
+    // Hair cap with highlight
+    r(-9, -53, 18, 7, '#23171b');
+    r(-8, -52, 16, 5, '#6b4630');
+    r(-6, -51, 10, 2, '#916345');
+    r(-9, -48, 3, 6, '#563725');
+    // Expressive 16-bit eyes
+    r(0, -44, 3, 4, '#23171b'); r(0, -44, 1, 1, '#ffffff');
+    r(5, -44, 3, 4, '#23171b'); r(5, -44, 1, 1, '#ffffff');
+    r(2, -38, 4, 1, '#b8765c');
     c.restore();
-    if (hero) drawWeapon(c, weapon, x, y - 12, 1, facing);
   }
   healer(c, ally, time) {
     const {x,y}=ally;
@@ -648,29 +682,40 @@ export class Renderer {
     if (e.type === 'dragon') return this.dragon(c, e, t);
     const r = (x, y, w, h, col) => this.rect(c, e.x + x, e.y + y, w, h, col);
     if (e.type === 'oni' || e.type === 'kitsune') { drawYokai(c, e, t, (...args) => this.rect(c, ...args)); } else {
-    r(-17, -2, 35, 8, '#244a3655');
+    r(-17, -2, 35, 8, '#1e151855');
     if (e.type === 'slime') {
       let b = Math.round(Math.sin(t * 4 + e.phase) * 2);
-      r(-17, -17 + b, 34, 16 - b, e.hit ? '#f1e1a4' : '#5b9e65');
-      r(-13, -26 + b, 26, 20, e.hit ? '#fff4d1' : '#89c47b');
-      r(-8, -29 + b, 15, 8, '#b8db8e');
-      r(-9, -16 + b, 4, 5, '#233f40');
-      r(6, -16 + b, 4, 5, '#233f40');
-      r(-3, -7 + b, 6, 2, '#467551');
-      r(-12, -23 + b, 6, 4, '#e6f4c7');
-      r(9, -10 + b, 4, 4, '#68a477');
-      r(-11, -2, 23, 2, '#356a59');
-      r(-7, -15 + b, 1, 2, '#ffffff');
-      r(7, -15 + b, 1, 2, '#ffffff');
+      r(-19, -19 + b, 38, 20 - b, '#1e1518');
+      r(-15, -28 + b, 30, 24, '#1e1518');
+      r(-10, -31 + b, 19, 10, '#1e1518');
+      r(-17, -17 + b, 34, 16 - b, e.hit ? '#f1e1a4' : '#4f9658');
+      r(-13, -26 + b, 26, 20, e.hit ? '#fff4d1' : '#7ec46f');
+      r(-8, -29 + b, 15, 8, '#b4e386');
+      r(-9, -16 + b, 4, 5, '#1e2c2e');
+      r(6, -16 + b, 4, 5, '#1e2c2e');
+      r(-3, -7 + b, 6, 2, '#3d6947');
+      r(-12, -23 + b, 6, 4, '#eefad2');
+      r(9, -10 + b, 4, 4, '#5fa16d');
+      r(-11, -2, 23, 2, '#2d5c46');
+      r(-8, -16 + b, 2, 2, '#ffffff');
+      r(7, -16 + b, 2, 2, '#ffffff');
     } else {
-      r(-22, -25, 36, 20, e.hit ? '#c6d7d3' : '#87958d');
-      r(8, -32, 18, 20, '#a2aaa0');
-      r(10, -38, 6, 12, '#657b75');
-      r(21, -37, 5, 11, '#657b75');
-      r(17, -25, 3, 3, '#e2c878');
-      r(22, -19, 9, 5, '#4c625e');
-      r(-21, -10, 6, 13, '#5c716e');
-      r(4, -10, 6, 13, '#5c716e');
+      r(-24, -27, 40, 23, '#1e1518');
+      r(6, -34, 22, 24, '#1e1518');
+      r(8, -40, 10, 14, '#1e1518');
+      r(19, -39, 9, 13, '#1e1518');
+      r(-23, -12, 10, 16, '#1e1518');
+      r(2, -12, 10, 16, '#1e1518');
+      r(-32, -32, 17, 11, '#1e1518');
+      r(-22, -25, 36, 20, e.hit ? '#c6d7d3' : '#7a8882');
+      r(-18, -25, 28, 7, e.hit ? '#dce8e4' : '#9ba89f');
+      r(8, -32, 18, 20, e.hit ? '#dce8e4' : '#9ca69d');
+      r(10, -38, 6, 12, '#5c706a');
+      r(21, -37, 5, 11, '#5c706a');
+      r(17, -25, 3, 3, '#ffd24d');
+      r(22, -19, 9, 5, '#3b4f4c');
+      r(-21, -10, 6, 13, '#526663');
+      r(4, -10, 6, 13, '#526663');
       r(-30, -30, 13, 8, '#a7b1a4');
     }
     }
@@ -697,7 +742,7 @@ export class Renderer {
   render(game) {
     const box = this.canvas.getBoundingClientRect();
     let w = Math.max(1,Math.round(box.width)), h = Math.max(1,Math.round(box.height));
-    const dpr = Math.min(1.5, globalThis.window?.devicePixelRatio || 1);
+    const dpr = Math.min(2, globalThis.window?.devicePixelRatio || 1);
     this.viewW = w;
     this.viewH = h;
     if (this.canvas.width !== Math.round(w * dpr) || this.canvas.height !== Math.round(h * dpr)) {
@@ -724,12 +769,23 @@ export class Renderer {
     c.beginPath();c.rect(region.x,region.y,region.w,region.h);c.clip();
     const sx=Math.max(region.x,cx),sy=Math.max(region.y,cy),sw=Math.min(cx+w,region.x+region.w)-sx,sh=Math.min(cy+h,region.y+region.h)-sy;
     if(sw>0 && sh>0)c.drawImage(this.terrain,sx,sy,sw,sh,sx,sy,sw,sh);
-    // Animated water sparkles.
-    for (let i = 0; i < 35; i++) {
-      let y = (i * 33 + game.time * 10) % 1040,
-        x = riverX(y) + Math.sin(i * 8) * 25;
+    // Animated water sparkles & river caustics.
+    for (let i = 0; i < 48; i++) {
+      let y = (i * 23 + game.time * 14) % 1040,
+        x = riverX(y) + Math.sin(i * 8 + game.time * .7) * 26;
       if (y > 470 && y < 548) continue;
-      this.rect(c, x, y, 8, 1, '#bce5cb80');
+      this.rect(c, x, y, 10, 2, i % 3 ? '#c8f5e488' : '#ffffffaa');
+    }
+    // Animated campfire glow & rising embers in the village camp.
+    if (vis(472, 626)) {
+      const flick = Math.sin(game.time * 14) * 1.5;
+      this.rect(c, 466, 622 + flick * .5, 12, 6, '#ff8d36');
+      this.rect(c, 469, 619 + flick, 6, 7, '#ffe066');
+      for (let i = 0; i < 6; i++) {
+        const ey = 616 - ((game.time * 22 + i * 11) % 34);
+        const ex = 472 + Math.sin(game.time * 4 + i * 2) * 7;
+        this.rect(c, ex, ey, 2, 2, i % 2 ? '#ffd26a' : '#ff7b3b');
+      }
     }
     c.save();c.font='bold 11px sans-serif';c.fillStyle='#fff0b4';c.strokeStyle='#17313b';c.lineWidth=4;c.textAlign='center';
     const edgeLabel=(text,x,y)=>{c.strokeText(text,x,y);c.fillText(text,x,y);};
@@ -908,6 +964,19 @@ export class Renderer {
     c.fillRect(0, 0, w, h);
     c.fillStyle = this.screenGrads.vignette;
     c.fillRect(0, 0, w, h);
+    // 32-bit additive ambient glow on campfire, crystals & potions even in daylight.
+    c.save();
+    c.globalCompositeOperation = 'screen';
+    for (const [wx, wy, rad, col] of [[472, 620, 95, '255,145,60'], [320, 514, 48, '90,230,255'], [380, 508, 42, '255,130,180']]) {
+      const gx = wx - cx, gy = wy - cy;
+      if (gx < -rad || gy < -rad || gx > w + rad || gy > h + rad) continue;
+      const g = c.createRadialGradient(gx, gy, 2, gx, gy, rad);
+      g.addColorStop(0, `rgba(${col},.24)`);
+      g.addColorStop(1, `rgba(${col},0)`);
+      c.fillStyle = g;
+      c.fillRect(gx - rad, gy - rad, rad * 2, rad * 2);
+    }
+    c.restore();
     drawCaveAmbience(c, game, w, h, this.cam);
     this.drawDaylight(c,game,w,h);
     if(region.id==='snow') {c.save();c.fillStyle='#f5fcffbb';for(let i=0;i<90;i++){const x=((hash(i+901)*w+game.time*(12+i%9))%w+w)%w,y=(hash(i+1201)*h+game.time*(20+i%17))%h;c.fillRect(x,y,i%4?2:3,i%4?2:3);}c.restore();}
@@ -1005,7 +1074,7 @@ export class Renderer {
     c.fillStyle=`rgba(12,20,57,${darkness*.46})`;c.fillRect(0,0,w,h);
     // Village lamps and a small pool of light keep paths and characters readable.
     c.globalCompositeOperation='screen';
-    const lights=[[game.p.x,game.p.y-20,100,'172,203,240'],[300,365,115,'255,191,103'],[525,330,100,'255,202,119'],[725,505,65,'255,212,128'],[865,505,65,'255,212,128']];
+    const lights=[[game.p.x,game.p.y-20,100,'172,203,240'],[472,626,130,'255,155,75'],[300,365,115,'255,191,103'],[525,330,100,'255,202,119'],[725,505,65,'255,212,128'],[865,505,65,'255,212,128']];
     for(const [wx,wy,rgbRadius,color] of lights) {
       const x=wx-Math.floor(this.cam.x),y=wy-Math.floor(this.cam.y);
       const glow=c.createRadialGradient(x,y,3,x,y,rgbRadius);
