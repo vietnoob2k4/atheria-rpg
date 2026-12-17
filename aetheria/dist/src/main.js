@@ -172,8 +172,9 @@ document.querySelectorAll('[data-utility]').forEach(button=>button.onclick=()=>{
 
 const primaryAttack=document.querySelector('[data-action="attack"]');
 primaryAttack.innerHTML='<kbd>SPACE / E</kbd><span class="action-icon">⚔</span><small>Tấn công</small>';
-const ringPositions=[[1,4],[1,3],[2,4],[1,2],[2,3],[3,2],[4,2],[1,1],[2,1],[3,1],[4,1],[3,3],[4,3],[4,4],[3,4]];
+const ringPositions=[[1,5],[2,5],[1,4],[2,4],[3,3],[4,3],[1,3],[2,3],[3,2],[4,2],[1,2],[2,2],[3,1],[4,1],[1,1],[2,1]];
 [...skillsBar.children].filter(b=>b!==primaryAttack).forEach((b,i)=>{
+  if(!ringPositions[i]) return;
   const [row,col]=ringPositions[i];b.style.gridRow=row;b.style.gridColumn=col;
 });
 const renderer = new Renderer($('game'), $('minimap'));
